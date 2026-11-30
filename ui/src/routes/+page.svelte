@@ -459,7 +459,7 @@
     <div class="py-8 sm:py-12 text-center space-y-4">
       <h2 class="text-[1.1rem] font-bold" style="color:var(--t-ink)">Find a registered pharmacist</h2>
       <p class="text-[0.85rem] max-w-md mx-auto" style="color:var(--t-muted)">
-        Search the registry by name, or by the RPC number printed on the certificate (format: <span class="tabular-nums">TG + 6 digits</span>).
+        Search the registry by name, or by the RPC number printed on the certificate (format: TG followed by 6 digits).
       </p>
     </div>
   {/if}
