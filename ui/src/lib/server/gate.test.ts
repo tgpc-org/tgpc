@@ -41,6 +41,7 @@ describe('gatePath', () => {
 	});
 
 	it('denies admin APIs and redirects gated pages', () => {
+		assert.equal(gatePath('/api').kind, 'api-deny');
 		assert.equal(gatePath('/api/usage').kind, 'api-deny');
 		// Session endpoints re-check auth themselves (defence in depth);
 		// the hook denies strangers before they get there.

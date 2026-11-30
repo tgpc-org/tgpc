@@ -52,6 +52,9 @@ export type GateDecision =
 
 export function gatePath(pathname: string): GateDecision {
 	if (OPEN_EXACT.has(pathname) || isOpenAsset(pathname)) return { kind: 'open' };
+	if (pathname === '/api') {
+		return { kind: 'api-deny' };
+	}
 	if (pathname.startsWith('/api/')) {
 		// /api/dispatch/<name> serves a single dispatch PDF (binding-backed,
 		// rate-limited). The listing endpoint /api/dispatch is gone — dispatch
