@@ -50,7 +50,7 @@
     try {
       const r = await fetch(`/api/admin/contacts?reg=${encodeURIComponent(reg)}`);
       if (r.status === 400) {
-        lookupError = 'Enter a valid registration number (format: TG followed by 6 digits)';
+        lookupError = 'Enter a valid registration number (as printed on the certificate)';
       } else if (r.status === 403) {
         lookupError = 'Unauthorized';
       } else if (r.status === 404) {
@@ -327,7 +327,7 @@
           <form onsubmit={(e) => { e.preventDefault(); lookupContact(); }} class="flex items-center gap-2 mb-3">
             <input
               bind:value={lookupReg}
-              placeholder="Registration number (format: TG followed by 6 digits)"
+              placeholder="Registration number (as printed on the certificate)"
               disabled={lookupLoading}
               autocomplete="off"
               spellcheck={false}

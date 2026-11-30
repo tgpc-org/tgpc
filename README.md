@@ -12,7 +12,7 @@ profile URLs.
 
 ## What it does
 
-- **Search** by name or RPC number (format: TG followed by 6 digits), debounced, ranked by
+- **Search** by name or RPC number (as printed on the certificate), debounced, ranked by
   prefix match; refine by RPC / name / father's name / gender / category /
   status / validity; filter by six categories (BPharm, DPharm, MPharm, PharmD,
   QC, QP); sort any column; export the current result set as CSV or PDF.
