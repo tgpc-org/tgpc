@@ -1,5 +1,7 @@
 import { lookupRecord } from '#lib/server/records.js';
 import { rateLimitedStrict } from '#lib/server/rateLimitShared.js';
+import { mintPhotoToken } from '#lib/server/photoToken.js';
+import { envVal } from '#lib/server/appEnv.js';
 import type { RequestHandler } from './$types';
 
 /**
@@ -32,9 +34,12 @@ export const GET: RequestHandler = async (event) => {
 			return new Response('Upstream error', { status: 502 });
 		case 'not-found':
 			return new Response('No such record', { status: 404 });
-		case 'ok':
-			return new Response(JSON.stringify(result.record), {
+		case 'ok': {
+			const secretKey = envVal(platform, 'SUPABASE_SECRET_KEY') ?? '';
+			const record = { ...result.record, photo_sig: mintPhotoToken(result.record.registration_number, secretKey) };
+			return new Response(JSON.stringify(record), {
 				headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
 			});
+		}
 	}
 };

@@ -397,7 +397,7 @@
   let drawerErrorHeading = $state('');
 
   let drawerPhoto = $derived(drawerRecord
-    ? `/api/photo/${drawerRecord.registration_number}`
+    ? `/api/photo/${drawerRecord.registration_number}${drawerRecord.photo_sig ? `?sig=${drawerRecord.photo_sig}` : ''}`
     : '');
 
   let drawerSeq = 0;

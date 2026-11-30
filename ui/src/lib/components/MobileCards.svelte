@@ -53,7 +53,7 @@
     <div class="relative flex gap-3 p-3 rounded-xl border border-[var(--t-surface)] bg-[var(--t-surface-3)] text-[0.875rem]" style="content-visibility:auto;contain-intrinsic-size:150px">
       <div class="relative w-12 h-14 rounded-md bg-[var(--t-surface)] flex items-center justify-center text-[0.875rem] font-semibold text-[var(--t-muted)] flex-shrink-0" aria-hidden="true">
         {initials(r.name)}
-        <img src="/api/photo/{r.registration_number}" alt="" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.display = 'none')} loading="lazy" decoding="async" width="48" height="58" class="absolute inset-0 w-full h-full rounded-md object-cover" />
+        <img src={r.photo_sig ? `/api/photo/${r.registration_number}?sig=${r.photo_sig}` : `/api/photo/${r.registration_number}`} alt="" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.display = 'none')} loading="lazy" decoding="async" width="48" height="58" class="absolute inset-0 w-full h-full rounded-md object-cover" />
       </div>
       <div class="min-w-0 flex-1">
         <div class="flex items-center justify-between gap-2">

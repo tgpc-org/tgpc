@@ -1,8 +1,9 @@
 import { error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { edgeCache } from '#lib/server/edgeCache.js';
-import { dispatchBucket } from '#lib/server/appEnv.js';
+import { dispatchBucket, envVal } from '#lib/server/appEnv.js';
 import { rateLimitedStrict } from '#lib/server/rateLimitShared.js';
+import { verifyPhotoToken } from '#lib/server/photoToken.js';
 
 /**
  * Photo proxy backed by the R2 binding (bucket `tgpc`, key `photos/<reg>.webp`).
@@ -13,10 +14,16 @@ import { rateLimitedStrict } from '#lib/server/rateLimitShared.js';
  * Cached hits bypass both the throttle and the R2 read.
  */
 export const GET: RequestHandler = async (event) => {
-	const { platform } = event;
+	const { platform, url } = event;
 	const reg = event.params.registration_number?.toUpperCase().trim();
 	if (!reg || !/^[A-Z0-9]+$/.test(reg)) {
 		throw error(400, 'Bad registration number');
+	}
+
+	const secretKey = envVal(platform, 'SUPABASE_SECRET_KEY') ?? '';
+	const sig = url.searchParams.get('sig') ?? '';
+	if (!verifyPhotoToken(reg, sig, secretKey)) {
+		return new Response('Forbidden', { status: 403 });
 	}
 
 	const cache = edgeCache();

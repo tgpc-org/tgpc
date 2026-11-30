@@ -8,6 +8,7 @@ export interface PharmacistRecord {
   validity_date?: string | null;
   status?: string | null;
   photo_url?: string | null;
+  photo_sig?: string;
   score?: number;
   education?: EducationEntry[];
   work_experience?: WorkExperience;

@@ -1,5 +1,6 @@
 import { envVal } from '#lib/server/appEnv.js';
 import { rateLimitedStrict } from '#lib/server/rateLimitShared.js';
+import { mintPhotoToken } from '#lib/server/photoToken.js';
 import type { RequestHandler } from './$types';
 
 const MAX_LIM = 200;
@@ -48,7 +49,16 @@ export const GET: RequestHandler = async (event) => {
       return new Response('Upstream error', { status: 502 });
     }
     const rows = await r.json();
-    return new Response(JSON.stringify(Array.isArray(rows) ? rows : []), {
+    const enriched = Array.isArray(rows)
+      ? rows.map((row) => {
+          const rec = row as Record<string, unknown>;
+          return {
+            ...rec,
+            photo_sig: mintPhotoToken(String(rec.registration_number ?? ''), serviceKey)
+          };
+        })
+      : [];
+    return new Response(JSON.stringify(enriched), {
       headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
     });
   } catch {
