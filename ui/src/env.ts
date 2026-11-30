@@ -14,13 +14,9 @@ const str = { schema: (input: string | undefined) => input ?? '' };
 // without the binding still start.
 // Public values are resolved at RUNTIME, never inlined at build time. A
 // `static` var is validated *during the build*, so any environment that lacks
-// it fails the entire build instead of the one page that needs it. That is
-// exactly what happened to the `dev` preview branch: every preview build since
-// the Kit 3 migration died with `env_invalid: PUBLIC_R2_PHOTO_BASE - Value is
-// missing`, even though the deployment carries the value at runtime. Serving a
-// page with a missing CDN base (r2.ts already degrades to '') is a far better
-// failure than refusing to deploy at all. Keep this in line with
-// PUBLIC_SUPABASE_URL.
+// it fails the entire build instead of the one page that needs it. Keep public
+// env vars runtime-resolved (no `static`) so preview/prod builds do not fail on
+// missing build-time placeholders.
 export const variables = defineEnvVars({
 	PUBLIC_SUPABASE_URL: { public: true, ...str },
 	SUPABASE_URL: str,
@@ -35,8 +31,6 @@ export const variables = defineEnvVars({
 	R2_ACCESS_KEY_ID: str,
 	R2_SECRET_ACCESS_KEY: str,
 	TGPC_R2_DG_BUCKET: str,
-	GITHUB_TOKEN: str,
-	GITHUB_PAT: str,
 
 	// R2 binding from wrangler.toml (audit F13). Read via dispatchBucket().
 	DISPATCH: {

@@ -127,9 +127,6 @@
     // $page.state here would throw DataCloneError (reactive proxies can't
     // be structured-cloned) and kill the render flush on every keystroke.
     history.replaceState(history.state, '', qs ? `/?${qs}` : '/');
-    // The profile page's back button restores this when there's no history
-    // to go back to (direct/shared links).
-    if (qs) { try { sessionStorage.setItem('tgpc_last_search', qs); } catch { /* private mode */ } }
   }
 
   $effect(() => {
@@ -144,7 +141,6 @@
     const useRefiners = hasAnyRefiner();
     if (q.length < 3 && !useRefiners) return;
     const mySeq = ++searchSeq;
-    console.log('doSearch start, seq=' + mySeq, 'useRefiners=' + useRefiners, 'q=' + q, 'searchSeq=' + searchSeq);
     loading = true;
     searched = true;
     try {
@@ -157,7 +153,6 @@
         : await searchRecords(query);
       if (mySeq !== searchSeq) return; // superseded by newer keystroke
       if (outcome.kind === 'ok') {
-        console.log('doSearch seq=' + mySeq + ' ok, records=' + outcome.records.length, 'searchSeq now=' + searchSeq, 'mySeq===searchSeq:', mySeq === searchSeq);
         results = outcome.records;
         searchError = null;
       } else {

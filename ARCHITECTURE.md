@@ -110,7 +110,7 @@ tgpc/
 │   │       ├── exporters.ts        # PDF (jsPDF) + CSV export with formula-injection guard (+ exporters.test.ts)
 │   │       ├── fitToViewport.ts    # availableHeight() + `use:fitToViewport` action: list sizing above the fixed footer (+ fitToViewport.test.ts)
 │   │       ├── motion.ts           # prefersReducedMotion() helper
-│   │       ├── r2.ts              # R2 public URLs from PUBLIC_R2_PHOTO_BASE
+│   │       ├── r2.ts              # R2 public asset URL helpers
 │   │       ├── recent.ts           # Recently-viewed records (localStorage) (+ recent.test.ts)
 │   │       ├── searchLimits.ts     # MAX_SEARCH_RESULTS cap + isTruncated() hint (+ searchLimits.test.ts)
 │   │       ├── searchUrl.ts        # URL <-> search-state serialization (+ searchUrl.test.ts)
@@ -647,7 +647,6 @@ top-level `[[r2_buckets]]` from applying, so `DISPATCH` is redeclared under
 | Variable | Scope | Purpose |
 |---|---|---|
 | `PUBLIC_SUPABASE_URL` | public | Supabase project URL (health check); runtime-resolved |
-| `PUBLIC_R2_PHOTO_BASE` | public | R2 public photo/notice/dispatch base URL; runtime-resolved, never `static` |
 | `SUPABASE_URL` / `SUPABASE_SECRET_KEY` | private | Service-role access for the data proxies |
 | `SUPABASE_PAT` | private | Account PAT for `/api/usage` and the admin contacts join |
 | `ADMIN_SECRET` (preferred) / `QUOTA_SECRET` | private | Signs the admin session cookie; absent = nobody is authorized |
@@ -663,10 +662,9 @@ accident). `@supabase/supabase-js` stays a dependency: `/api/health` still uses
 it server-side.
 
 CI deliberately defines **no** `PUBLIC_*` placeholders. Every public variable
-is non-static, so the build needs no values; supplying placeholders is what let
-CI stay green while every Cloudflare preview build failed on a missing
-`PUBLIC_R2_PHOTO_BASE`. A variable declared `static` again will now fail CI the
-same way it fails a preview build.
+is non-static, so the build needs no values; supplying placeholders would let
+CI pass while a preview build fails on missing build-time config. A variable
+declared `static` again will now fail CI the same way it fails a preview build.
 
 ---
 
@@ -682,7 +680,7 @@ Built with SvelteKit 3 + Tailwind CSS v4 + TypeScript.
 | Styling | Tailwind CSS v4 |
 | Database | Supabase via server-side proxies (service key, RLS read-only for anon) |
 | Hosting | Cloudflare Pages (build: `ui/.svelte-kit/cloudflare`) |
-| Env vars | Public: `PUBLIC_SUPABASE_URL`, `PUBLIC_R2_PHOTO_BASE` — declared non-static, so they resolve per request instead of failing the build (CI provides no placeholder values, so a regression here fails CI). Server-side (Pages dashboard, stored as secrets): `ADMIN_SECRET` (preferred) or `QUOTA_SECRET` for the admin session; `ADMIN_LINK_PHARMACIST_URL` / `ADMIN_LINK_EMAIL_VERIFY_URL` for the two credential-bearing admin links (no token fallbacks exist in code). Preview deployments read their public values from `[env.preview.vars]` in `ui/wrangler.toml` (with `DISPATCH` redeclared under `[env.preview].r2_buckets`) |
+| Env vars | Public: `PUBLIC_SUPABASE_URL` — declared non-static, so it resolves per request instead of failing the build (CI provides no placeholder values, so a regression here fails CI). Server-side (Pages dashboard, stored as secrets): `ADMIN_SECRET` (preferred) or `QUOTA_SECRET` for the admin session; `ADMIN_LINK_PHARMACIST_URL` / `ADMIN_LINK_EMAIL_VERIFY_URL` for the two credential-bearing admin links (no token fallbacks exist in code). Preview deployments read their public values from `[env.preview.vars]` in `ui/wrangler.toml` (with `DISPATCH` redeclared under `[env.preview].r2_buckets`) |
 
 ### Routes
 
