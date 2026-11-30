@@ -135,7 +135,10 @@ def _run_update(manager, args) -> str:
             if new_regs:
                 with Phase("Enrich new records", 3, 4):
                     print(f"Enriching {len(new_regs)} new records...")
-                    manager.enrich_new_records(force=args.force)
+                    failures = manager.enrich_new_records(force=args.force)
+                    if failures:
+                        print(f"{failures} enriched records failed to write — see the run log", file=sys.stderr)
+                        return "enrich_failed"
             if not args.no_sync:
                 with Phase("Refresh merged columns", 4, 4):
                     stats = manager.refresh_merged_columns()
@@ -185,6 +188,7 @@ _STATUS_DETAIL = {
     "empty_scrape": "scrape returned no records — existing data kept",
     "restore_failed": "data/rph.json is missing and the R2 backup restore failed",
     "sync_failed": "a cloud destination failed — see the run log",
+    "enrich_failed": "one or more enriched records failed to write — see the run log",
     "dispatch_failed": "a dispatch list failed to upload — see the run log",
 }
 
@@ -506,6 +510,8 @@ def main():
             # propagating so the scheduler and the alert see the same outcome.
             _finish_run("sync_failed", started, exit_code=1, host_egress=host_egress, command=args.command)
             raise
+        if status == "enrich_failed":
+            _finish_run(status, started, exit_code=1, host_egress=host_egress, command=args.command)
         # Dispatch runs after a successful update in the SAME process, so the
         # WARP tunnel stays up instead of being torn down between two commands.
         if args.command == "scrape":
@@ -531,7 +537,10 @@ def main():
                 raise SystemExit(1)
     elif args.command == "enrich":
         with Phase("Enrich new records", 1, 1):
-            manager.enrich_new_records(force=args.force)
+            failures = manager.enrich_new_records(force=args.force)
+            if failures:
+                print(f"{failures} enriched records failed to write — see the run log", file=sys.stderr)
+                raise SystemExit(1)
     elif args.command == "retry-photos":
         with Phase("Retry failed photos", 1, 1):
             manager.retry_photos()

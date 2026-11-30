@@ -263,7 +263,7 @@ def enrich_new_records(manager, force: bool = False):
                 f"SAFETY ABORT: {len(records)} candidate records (limit 1000). "
                 "Run with --force to enrich all records missing enrichment data."
             )
-            return
+            return 1
         logger.info(f"Standalone enrich: checking {len(records)} records for enrichment needs")
     elif force:
         records = manager.file_manager.load()
@@ -278,16 +278,16 @@ def enrich_new_records(manager, force: bool = False):
                 "causing all records to appear as 'new'. "
                 "Run with --force to override and enrich all."
             )
-            return
+            return 1
 
         if not regs:
             logger.info("No new records to enrich")
-            return
+            return 0
 
         records = [r for r in manager.file_manager.load() if r.registration_number in regs]
     if not records:
         logger.info("No matching records found in rph.json")
-        return
+        return 0
 
     # Check Supabase for already-enriched records (filtered by registration number)
     url = os.environ.get("SUPABASE_URL")
@@ -327,7 +327,7 @@ def enrich_new_records(manager, force: bool = False):
 
     if not records:
         logger.info("All records already enriched — nothing to do")
-        return
+        return 0
 
     # Setup shared resources
     img_dir = Path(manager.config.enrichment_directory) / "webp"
@@ -336,22 +336,38 @@ def enrich_new_records(manager, force: bool = False):
     logger.info(f"Enriching {len(records)} records...")
     rph_lookup = {r.registration_number: r for r in records}
     no_details: list[str] = []
+    failed: set[str] = set()
 
     processed = process_records_sequential(
-        manager, records, rph_lookup, img_dir, supabase=supabase, no_details=no_details
+        manager, records, rph_lookup, img_dir, supabase=supabase, no_details=no_details, failed=failed
     )
     report_no_details(no_details, len(records), path=_no_details_path(manager))
     logger.info(f"Enrich complete: {processed} records processed")
 
+    # Return the number of records that failed an upload or an upsert so the
+    # CLI can fail the run instead of recording `updated` on a partial write.
+    if failed:
+        logger.critical(f"Enrichment failures for {len(failed)} records: " + ", ".join(sorted(failed)))
+    return len(failed)
+
 
 def process_records_sequential(
-    manager, pending_records, rph_lookup, img_dir, ip_rotation_interval=500, supabase=None, no_details=None
+    manager,
+    pending_records,
+    rph_lookup,
+    img_dir,
+    ip_rotation_interval=500,
+    supabase=None,
+    no_details=None,
+    failed=None,
 ):
     """Process records sequentially.
 
     `no_details`, when given, collects the registrations the source lists but
     serves no detail page for, so the caller can report them once per run
     instead of relying on a warning buried among thousands of log lines.
+    `failed`, when given, collects registrations whose photo upload or
+    Supabase upsert did not land, so the caller can fail the run.
     """
     total_processed = 0
     failed_photos = []
@@ -385,6 +401,8 @@ def process_records_sequential(
                         logger.info(f"Photo uploaded + verified + local deleted: {reg_no}")
                     else:
                         failed_photos.append(reg_no)
+                        if failed is not None:
+                            failed.add(reg_no)
                         logger.error(f"FAILED after 5 attempts: {reg_no} — local file kept at {photo_file}")
 
                 # Never store a public R2/council photo URL: photos are served
@@ -455,11 +473,15 @@ def process_records_sequential(
                     try:
                         supabase.table("rph").upsert(data, on_conflict="registration_number").execute()
                     except Exception as e:
-                        logger.warning(f"Failed to upsert enriched record {reg_no} to Supabase: {e}")
+                        if failed is not None:
+                            failed.add(reg_no)
+                        logger.error(f"Failed to upsert enriched record {reg_no} to Supabase: {e}")
 
             except DataIntegrityError:
                 raise
             except Exception as e:
+                if failed is not None:
+                    failed.add(reg_no)
                 logger.error(f"Enrichment failed for {reg_no}: {e}")
             finally:
                 bar.update(1, detail=reg_no)

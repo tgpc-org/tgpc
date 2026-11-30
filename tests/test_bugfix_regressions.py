@@ -282,6 +282,29 @@ class StandaloneEnrichTests(unittest.TestCase):
             regs = sorted(c.args[0] for c in calls)
             self.assertEqual(regs, ["RPH001", "RPH002"])
 
+    def test_upsert_failure_is_reported_to_the_caller(self):
+        """A failed Supabase upsert must not be reported as a clean run."""
+        with tempfile.TemporaryDirectory() as temp_dir:
+            manager = make_manager(temp_dir)
+            manager.file_manager.save([record("RPH001")])
+            manager.scraper = MagicMock()
+            manager.scraper.extract_detailed_info.side_effect = lambda reg, img=None: self._details(reg)
+            fake_client = MagicMock()
+            fake_client.table.return_value.select.return_value.in_.return_value.execute.return_value = MagicMock(
+                data=[]
+            )
+            fake_client.table.return_value.upsert.return_value.execute.side_effect = RuntimeError("db down")
+            env = {
+                "SUPABASE_URL": "https://test.supabase.co",
+                "SUPABASE_SECRET_KEY": "test-key",
+            }
+            with (
+                patch("tgpc.enrichment.os.environ", env),
+                patch("tgpc.manager.create_client", return_value=fake_client),
+            ):
+                failures = manager.enrich_new_records()
+            self.assertEqual(failures, 1)
+
     def test_standalone_enrich_safety_abort_above_1000(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             manager = make_manager(temp_dir)

@@ -478,48 +478,40 @@ CREATE TABLE metadata (
 -- search_pharmacists(q text, lim int) → ranked rows via ts_rank + similarity
 ```
 
-RLS is enabled on `rph` and `metadata` with read-only (`SELECT`) policies. Note
-(re-verified 2026-10-21): the `anon` role holds **no SELECT grant** on `rph` at
-all, so the policy is inert — the publishable key cannot read the table. That is
-the stronger posture, not the documented one, and it matters because `rph`
-carries DG PII columns (`dob`, `mobile_no`, `email_id`, `home_address`). The
-schema, policies and RPC functions now live in version control under
-`supabase/migrations/`; see that README for the drift that was found.
+RLS is enabled on `rph` and `metadata`, and (since 2026-10-21) the
+`anon`/`authenticated` roles hold **no table grants at all** on either table —
+not even SELECT. The publishable key cannot read or write them. That matters
+because `rph` carries DG PII columns (`dob`, `mobile_no`, `email_id`,
+`home_address`). The schema, policies and RPC functions now live in version
+control under `supabase/migrations/`; `20260101000003_security_hardening.sql`
+revoked the leftover write grants and is applied. Do not re-grant SELECT as
+"defence in depth": every browser read goes through the service-role proxies.
 
-> **Note (2026-10):** the browser no longer holds the anon key. The "Layer 2" refactor moved every data read behind a rate-limited server proxy (`/api/search`, `/api/refine`, `/api/record`, `/api/stats`) that queries with the **service** key server-side. `ui/src/lib/supabase.ts` was deleted and `PUBLIC_SUPABASE_PUBLISHABLE_KEY` is no longer read by the app. The anon `SELECT` policies below are retained as defence in depth — if the key is ever reintroduced, they still permit read-only access and nothing more.
+> **Note (2026-10):** the browser no longer holds the anon key. The "Layer 2" refactor moved every data read behind a rate-limited server proxy (`/api/search`, `/api/refine`, `/api/record`, `/api/stats`) that queries with the **service** key server-side. `ui/src/lib/supabase.ts` was deleted and `PUBLIC_SUPABASE_PUBLISHABLE_KEY` is no longer read by the app. The anon `SELECT` policies were revoked for the same reason; there is no browser-side fallback path to preserve.
 
 `rph_dg_contacts` is the deliberate exception. It holds captcha-gated PII (mobile, email, home address) that TGPC gates behind a captcha on `getdetailsdg`, so it carries no anon grant at all — the publishable key cannot read it, and the enrichment pipeline is its only consumer (service role). See `tgpc/dg_migration.sql`.
 
-**⚠️ RLS verification (do this in the Supabase dashboard → SQL Editor):**
+**RLS verification (do this in the Supabase dashboard → SQL Editor):**
 
-The anon key is not used by the deployed app, but the tables remain publicly
-readable by it, so protection from unauthorized writes/deletes still depends
-entirely on RLS being enabled. Run this to confirm the right posture (public
-**read-only**, no writes from anon):
+The anon key is not used by the deployed app. Confirm the current posture:
+RLS on, and zero grants for browser-reachable roles on all three tables.
+Do **not** create `anon select ...` policies — that would expose the DG PII
+columns on `rph` if the publishable key is ever reintroduced.
 
 ```sql
--- Confirm RLS is enabled and anon can only SELECT
+-- Expect rowsecurity = true for each table.
 select schemaname, tablename, rowsecurity
 from pg_tables
-where schemaname = 'public' and tablename in ('rph', 'metadata');
+where schemaname = 'public'
+  and tablename in ('rph', 'metadata', 'rph_dg_contacts');
 
--- Anon should have a SELECT (read) policy and NO insert/update/delete policy.
--- If the query below returns any rows for rph/metadata, tighten it:
-select polname, polcmd, pg_get_expr(polqual, polrelid)
-from pg_policy
-join pg_class on pg_class.oid = polrelid
-join pg_namespace on pg_namespace.oid = relnamespace
-where nspname = 'public' and relname in ('rph', 'metadata');
-
--- Correct anon posture — read-only. Run these if the SELECT policy is missing:
-alter table public.rph enable row level security;
-alter table public.metadata enable row level security;
-
-create policy "anon select rph" on public.rph
-  for select to anon using (true);
-
-create policy "anon select metadata" on public.metadata
-  for select to anon using (true);
+-- Expect ZERO rows: no SELECT/INSERT/UPDATE/DELETE/TRUNCATE for anon or
+-- authenticated. postgres and service_role keep their grants.
+select table_name, grantee, privilege_type
+from information_schema.role_table_grants
+where table_schema = 'public'
+  and table_name in ('rph', 'metadata', 'rph_dg_contacts')
+  and grantee in ('anon', 'authenticated');
 ```
 
 The service-role key (used server-side / by the Python pipeline) bypasses RLS, so
