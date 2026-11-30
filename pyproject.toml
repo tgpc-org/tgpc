@@ -63,8 +63,19 @@ warn_redundant_casts = true
 # boto3/botocore ship no py.typed marker and pyzipper has no stubs at all.
 # storage.py wraps both in a deliberately thin adapter, so the value of full
 # stubs is low; the alternative (boto3-stubs) is a large dependency for CI.
+# requests, bs4, tenacity, PIL and supabase are the same story: no py.typed
+# marker, so the import family fires on every use site.
 [[tool.mypy.overrides]]
-module = ["boto3", "boto3.*", "botocore", "botocore.*", "pyzipper", "pyzipper.*"]
+module = [
+    "boto3", "boto3.*",
+    "botocore", "botocore.*",
+    "pyzipper", "pyzipper.*",
+    "requests", "requests.*",
+    "bs4", "bs4.*",
+    "tenacity", "tenacity.*",
+    "PIL", "PIL.*",
+    "supabase", "supabase.*",
+]
 ignore_missing_imports = true
 
 [tool.setuptools.packages.find]
