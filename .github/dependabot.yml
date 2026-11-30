@@ -36,6 +36,11 @@ updates:
     ignore:
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # v9 of the adapter requires Cloudflare Workers and refuses to build
+      # with `pages_build_output_dir`. This app deploys to Pages, so the major
+      # stays pinned until there is an explicit Workers migration (PR #42).
+      - dependency-name: "@sveltejs/adapter-cloudflare"
+        update-types: ["version-update:semver-major"]
     groups:
       npm-minor-patch:
         patterns: ["*"]

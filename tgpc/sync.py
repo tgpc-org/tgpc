@@ -73,7 +73,8 @@ def sync_to_supabase(manager, delta_records=None):
         logger.info("Supabase sync complete")
 
         # Post-sync verification: compare counts. head=True keeps this a
-        # cheap COUNT query instead of fetching every row.
+        # cheap COUNT query instead of fetching every row. An unresolved
+        # mismatch is a failed sync — never report success on drift.
         local_records = manager.file_manager.load()
         local_count = len(local_records)
         try:
@@ -98,7 +99,9 @@ def sync_to_supabase(manager, delta_records=None):
                 elif remote_count is not None and remote_count > local_count:
                     # Upsert-only repair cannot remove remote orphans —
                     # delete them explicitly so the drift actually heals.
-                    delete_supabase_orphans(supabase, {r.registration_number for r in all_records})
+                    if not delete_supabase_orphans(supabase, {r.registration_number for r in all_records}):
+                        logger.critical("Orphan cleanup failed — Supabase drift is unresolved")
+                        return False
                     result = supabase.table("rph").select("registration_number", count="exact", head=True).execute()
                     remote_count = result.count
                     if local_count == remote_count:
@@ -108,14 +111,17 @@ def sync_to_supabase(manager, delta_records=None):
                             f"SUPABASE STILL MISMATCHED after full sync + orphan cleanup: "
                             f"local={local_count}, remote={remote_count}"
                         )
+                        return False
                 else:
                     logger.critical(
                         f"SUPABASE STILL MISMATCHED after full sync: local={local_count}, remote={remote_count}"
                     )
+                    return False
             else:
                 logger.info(f"Supabase verification OK: {local_count} records match")
         except Exception as e:
-            logger.warning(f"Could not verify Supabase count: {e}")
+            logger.critical(f"Could not verify Supabase count: {e}")
+            return False
 
     except Exception as e:
         logger.error(f"Sync failed: {e}")

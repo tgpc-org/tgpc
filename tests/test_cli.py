@@ -30,6 +30,8 @@ def run_main(argv, **patches):
     tests must neither touch `data/last_run.json` nor the network.
     """
     mgr = MagicMock()
+    # `enrich_new_records` returns a failure count (0 = all writes landed).
+    mgr.enrich_new_records.return_value = 0
     defaults = {
         "Manager": MagicMock(return_value=mgr),
         "_warp_connect": MagicMock(return_value=False),
@@ -94,6 +96,13 @@ class DispatchTests(unittest.TestCase):
         mgr = run_main(["retry-photos"])
         mgr.retry_photos.assert_called_once()
 
+    def test_enrich_failure_exits_non_zero(self):
+        mgr = MagicMock()
+        mgr.enrich_new_records.return_value = 1
+        with self.assertRaises(SystemExit) as ctx:
+            run_main(["enrich"], Manager=MagicMock(return_value=mgr))
+        self.assertEqual(ctx.exception.code, 1)
+
     def test_quota_dispatches(self):
         with (
             patch.object(sys, "argv", ["tgpc", "quota"]),
@@ -140,6 +149,7 @@ class DispatchTests(unittest.TestCase):
 class UpdateFlowTests(unittest.TestCase):
     def _manager(self, status="updated", new=(), modified=(), removed=(), records=()):
         mgr = MagicMock()
+        mgr.enrich_new_records.return_value = 0
         mgr.run_daily_update.return_value = status
         mgr._last_new_regs = set(new)
         mgr._last_modified_regs = set(modified)
@@ -162,6 +172,23 @@ class UpdateFlowTests(unittest.TestCase):
             "review_skipped": 4,
         }
         return mgr
+
+    def test_enrichment_failure_fails_and_records_the_run(self):
+        mgr = self._manager(new=["R1"], records=["R1"])
+        mgr.enrich_new_records.return_value = 2
+        write = MagicMock(return_value={})
+        alert = MagicMock()
+
+        with self.assertRaises(SystemExit) as ctx:
+            run_main(
+                ["update"],
+                Manager=MagicMock(return_value=mgr),
+                write_run_status=write,
+                send_alert=alert,
+            )
+        self.assertEqual(ctx.exception.code, 1)
+        self.assertEqual(write.call_args.args[0], "enrich_failed")
+        alert.assert_called_once()
 
     def test_source_unavailable_skips_every_sync(self):
         mgr = self._manager(status="source_unavailable")
@@ -284,6 +311,7 @@ class ScrapeFlowTests(unittest.TestCase):
 
     def _manager(self, new=(), records=()):
         mgr = MagicMock()
+        mgr.enrich_new_records.return_value = 0
         mgr.run_daily_update.return_value = "updated"
         mgr._last_new_regs = set(new)
         mgr._last_modified_regs = set()
