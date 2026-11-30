@@ -457,7 +457,7 @@
   {#if !searched}
     <!-- First-visit empty state: show the way in, not a blank page. -->
     <div class="py-8 sm:py-12 text-center space-y-4">
-      <h2 class="text-[1.1rem] font-bold" style="color:var(--t-ink)">Find a registered pharmacist</h2>
+      <h2 class="text-[1.1rem] font-bold" style="color:var(--t-ink)">Find a Registered Pharmacist</h2>
       <p class="text-[0.85rem] max-w-md mx-auto" style="color:var(--t-muted)">
         Search the registry by name, or by the RPC number exactly as printed on the registration certificate.
       </p>
