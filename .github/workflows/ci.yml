@@ -208,16 +208,17 @@ jobs:
 
   secrets:
     # Full-history secret scan. Catches a key committed once and later
-    # removed — the case a scan of the current tree cannot see.
+    # removed — the case a scan of the current tree cannot see. TruffleHog
+    # OSS is free for organisations; the gitleaks *action* now needs a paid
+    # licence, so it cannot be used here.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITLEAKS_ENABLE_COMMENTS: 'false'
+      - uses: trufflesecurity/trufflehog@main
+        with:
+          extra_args: --only-verified
 
   gate:
     # Single required check for branch protection. Always runs, even when
