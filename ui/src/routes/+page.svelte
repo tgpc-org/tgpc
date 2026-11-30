@@ -2,8 +2,7 @@
   import type { PharmacistRecord, CategoryFilter } from '#lib/types.js';
   import { searchRecords, searchWithRefiners, getRecord, type AdvancedFilters, type ApiFailure } from '#lib/api.js';
   import { parseDDMonYYYY, formatDDMonYYYY } from '#lib/dates.js';
-  import { CATEGORIES as CAT_NAMES, CATEGORY_COLORS } from '#lib/colors.js';
-  import { recentRecords, recordViewed } from '#lib/recent.js';
+  import { CATEGORIES as CAT_NAMES } from '#lib/colors.js';
   import { MAX_SEARCH_RESULTS, isTruncated } from '#lib/searchLimits.js';
   import { fly } from 'svelte/transition';
   import { page } from '$app/state';
@@ -330,20 +329,7 @@
     return 'background:#00cc66;color:var(--t-ink)';
   }
 
-  /** Category colour as a dot: the hues fail AA as small text. */
-  function categoryDot(cat: string): string {
-    const c = CATEGORY_COLORS[cat as keyof typeof CATEGORY_COLORS];
-    if (!c || c === '#111827') return 'var(--t-ink)';
-    return c;
-  }
-
   // ---- Empty landing state -------------------------------------------------
-  // The first visit used to be a bare search input over ~450px of blank
-  // space. These starter chips carry verified live examples so every tap
-  // lands on results; a missed tap falls through to the existing actionable
-  // "No results" state. Kept an <h2> so smoke.spec.ts's single-h1 rule holds.
-  const STARTER_SEARCHES = ['reddy', 'sharma', 'kumar', 'TG061874'];
-
   // ---- Exports ------------------------------------------------------------
   function exportContext(): ExportContext {
     const filters: string[] = [];
@@ -406,12 +392,6 @@
   // Loaded client-side only (localStorage); entries record on successful
   // drawer fetches and the strip re-opens the drawer by RPC number, with the
   // full record refetched so stale entries can't show outdated data.
-  // localStorage isn't reactive, so a version bump drives re-reads.
-  let recentVersion = $state(0);
-  let recent = $derived.by(() => {
-    void recentVersion;
-    return recentRecords();
-  });
 
   async function openDrawer(reg: string) {
     const clean = reg.trim().toUpperCase();
@@ -431,8 +411,6 @@
       switch (outcome.kind) {
         case 'ok':
           drawerRecord = outcome.record;
-          recordViewed({ registration_number: outcome.record.registration_number, name: outcome.record.name, category: outcome.record.category });
-          recentVersion++;
           break;
         case 'invalid':
           drawerErrorHeading = 'Not found';
@@ -482,41 +460,6 @@
       <h2 class="text-[1.1rem] font-bold" style="color:var(--t-ink)">Find a registered pharmacist</h2>
       <p class="text-[0.85rem] max-w-md mx-auto" style="color:var(--t-muted)">
         Search the registry by name, or by the RPC number printed on the certificate (e.g. <span class="tabular-nums">TG061874</span>).
-      </p>
-      <div class="flex flex-wrap justify-center gap-2">
-        {#each STARTER_SEARCHES as s (s)}
-          <button
-            onclick={() => { query = s; void doSearch(); }}
-            class="px-3 py-1.5 rounded-full text-[0.75rem] font-semibold cursor-pointer border-none transition-colors tabular-nums hover:bg-[rgba(0,204,102,0.14)]"
-            style="background:var(--t-surface-3);color:var(--t-ink-soft)"
-          >
-            {s}
-          </button>
-        {/each}
-      </div>
-      {#if recent.length > 0}
-        <div class="space-y-2 pt-1">
-          <p class="text-[0.65rem] font-semibold uppercase tracking-widest" style="color:var(--t-muted)">Recently viewed</p>
-          <div class="flex flex-wrap justify-center gap-2">
-            {#each recent as r (r.registration_number)}
-              <button
-                onclick={() => openDrawer(r.registration_number)}
-                class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[0.75rem] font-semibold cursor-pointer border-none transition-colors hover:bg-[rgba(0,204,102,0.14)]"
-                style="background:var(--t-surface-3);color:var(--t-ink-soft)"
-                aria-label="Open profile for {r.name}, {r.registration_number}"
-              >
-                <span class="h-1.5 w-1.5 rounded-full shrink-0" style="background:{categoryDot(r.category)}" aria-hidden="true"></span>
-                {r.name}
-              </button>
-            {/each}
-          </div>
-        </div>
-      {/if}
-      <p class="text-[0.75rem]">
-        <!-- inline-block + py-1.5 lifts this 15px-tall link to a real tap target
-             (WCAG 2.5.8), and the underline makes it read as a link rather than
-             as body text. -->
-        <a href="/notice" class="inline-block py-1.5 underline underline-offset-2" style="color:var(--t-link)">Browse the latest council notices</a>
       </p>
     </div>
   {/if}
