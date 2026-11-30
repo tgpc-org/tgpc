@@ -1,10 +1,11 @@
 import { formatDDMonYYYY } from '#lib/dates.js';
 import { envVal } from '#lib/server/appEnv.js';
 import { rateLimitedStrict } from '#lib/server/rateLimitShared.js';
+import { withoutPhotoUrl } from '#lib/server/publicRow.js';
 import type { RequestHandler } from './$types';
 
 const SELECT_COLS =
-  'registration_number,name,father_name,category,gender,validity_date,status,photo_url';
+  'registration_number,name,father_name,category,gender,validity_date,status';
 const HARD_LIMIT = 200;
 const CATEGORIES = ['BPharm', 'DPharm', 'MPharm', 'PharmD', 'QC', 'QP'];
 const GENDERS = ['Male', 'Female'];
@@ -98,7 +99,10 @@ export const GET: RequestHandler = async (event) => {
       return new Response('Upstream error', { status: 502 });
     }
     const rows = await r.json();
-    return new Response(JSON.stringify(Array.isArray(rows) ? rows : []), {
+    const safeRows = Array.isArray(rows)
+      ? rows.map((row) => withoutPhotoUrl(row as Record<string, unknown>))
+      : [];
+    return new Response(JSON.stringify(safeRows), {
       headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
     });
   } catch {

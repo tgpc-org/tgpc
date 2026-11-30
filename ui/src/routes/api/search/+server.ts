@@ -1,6 +1,7 @@
 import { envVal } from '#lib/server/appEnv.js';
 import { rateLimitedStrict } from '#lib/server/rateLimitShared.js';
 import { mintPhotoToken } from '#lib/server/photoToken.js';
+import { withoutPhotoUrl } from '#lib/server/publicRow.js';
 import type { RequestHandler } from './$types';
 
 const MAX_LIM = 200;
@@ -53,7 +54,7 @@ export const GET: RequestHandler = async (event) => {
       ? rows.map((row) => {
           const rec = row as Record<string, unknown>;
           return {
-            ...rec,
+            ...withoutPhotoUrl(rec),
             photo_sig: mintPhotoToken(String(rec.registration_number ?? ''), serviceKey)
           };
         })

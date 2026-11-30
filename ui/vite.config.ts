@@ -30,7 +30,8 @@ export default defineConfig({
           // Svelte transitions + inline style attributes need unsafe-inline;
           // SvelteKit appends nonces alongside it.
           'style-src': ['self', 'unsafe-inline'],
-          'img-src': ['self', 'data:', 'https://*.r2.dev'],
+          // The R2 bucket is private; no public r2.dev image source is needed.
+          'img-src': ['self', 'data:'],
           // wss: for Supabase realtime channel
           'connect-src': ['self', 'https://*.supabase.co', 'wss://*.supabase.co'],
           'font-src': ['self'],
