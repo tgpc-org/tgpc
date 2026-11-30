@@ -190,11 +190,40 @@ jobs:
         env:
           E2E_ADMIN_SECRET: ${{ secrets.E2E_ADMIN_SECRET }}
 
+  codeql:
+    # Static analysis for both languages. Runs on every push/PR regardless of
+    # the ecosystem path filters: a vulnerability can cross the Python/UI
+    # boundary, and a skipped scan looks exactly like a passing one.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript, python
+      - uses: github/codeql-action/analyze@v3
+
+  secrets:
+    # Full-history secret scan. Catches a key committed once and later
+    # removed — the case a scan of the current tree cannot see.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: 'false'
+
   gate:
     # Single required check for branch protection. Always runs, even when
     # python/ui are skipped, so a skipped job never looks like a missing
     # check. Fails only if a job that actually ran failed or was cancelled.
-    needs: [changes, python, ui, e2e]
+    needs: [changes, python, ui, e2e, codeql, secrets]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -204,7 +233,9 @@ jobs:
             "${{ needs.changes.result }}" \
             "${{ needs.python.result }}" \
             "${{ needs.ui.result }}" \
-            "${{ needs.e2e.result }}"; do
+            "${{ needs.e2e.result }}" \
+            "${{ needs.codeql.result }}" \
+            "${{ needs.secrets.result }}"; do
             if [ "$result" = "failure" ] || [ "$result" = "cancelled" ]; then
               echo "A job failed or was cancelled: $result"
               exit 1

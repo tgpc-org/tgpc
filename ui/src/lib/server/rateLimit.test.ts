@@ -170,6 +170,18 @@ describe('rateLimitedStrict', () => {
     assert.equal(await rateLimitedStrict(key, 60, { shared: SHARED, call: fake.call }), true);
   });
 
+  it('passes a custom window to the shared counter (hourly budgets)', async () => {
+    resetRateLimits();
+    const key = 'strict-window-' + Math.random();
+    const fake = fakeCall(() => true);
+    await rateLimitedStrict(key, 120, {
+      shared: SHARED,
+      call: fake.call,
+      windowMs: 3_600_000
+    });
+    assert.equal(fake.seen[0].p_window_seconds, 3600);
+  });
+
   it('falls back to the local budget when the shared counter errors', async () => {
     resetRateLimits();
     const key = 'strict-down-' + Math.random();

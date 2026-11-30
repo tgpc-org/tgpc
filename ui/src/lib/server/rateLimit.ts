@@ -53,6 +53,8 @@ export interface RateLimitOptions {
   requireShared?: boolean;
   /** Injectable fetch, for tests. */
   call?: typeof fetch;
+  /** Override the 60s window (used by the hourly photo budget). */
+  windowMs?: number;
 }
 
 /** Each key holds the timestamps of its hits inside the current window. */
@@ -212,7 +214,10 @@ export function rateLimitedStrict(
   max: number,
   options: RateLimitOptions = {}
 ): Promise<boolean> {
-  return limited(key, max, WINDOW_MS, { ...options, requireShared: true });
+  return limited(key, max, options.windowMs ?? WINDOW_MS, {
+    ...options,
+    requireShared: true
+  });
 }
 
 /** Test seam: forget every local window. */

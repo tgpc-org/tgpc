@@ -51,7 +51,11 @@ export function rateLimitedSearch(
 export function rateLimitedStrict(
 	key: string,
 	platform: App.Platform | undefined,
-	max: number
+	max: number,
+	windowMs?: number
 ): Promise<boolean> {
-	return rateLimitedStrictCore(key, max, { shared: sharedCounter(platform) });
+	return rateLimitedStrictCore(key, max, {
+		shared: sharedCounter(platform),
+		windowMs
+	});
 }

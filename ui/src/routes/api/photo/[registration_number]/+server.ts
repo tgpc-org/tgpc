@@ -39,7 +39,17 @@ export const GET: RequestHandler = async (event) => {
 	}
 
 	// Only throttle on a cache miss (a real R2 read). Cached views are free.
-	if (await rateLimitedStrict('photo:' + event.getClientAddress(), platform, 200)) {
+	// 30/min is plenty for in-person guidance; 120/hour stops a token-harvesting
+	// bot from walking the whole registry one photo at a time. Distinct key
+	// prefixes keep the two fixed windows in separate local/shared buckets.
+	const ip = event.getClientAddress();
+	if (await rateLimitedStrict('photo-hour:' + ip, platform, 120, 3_600_000)) {
+		return new Response('Too Many Requests', {
+			status: 429,
+			headers: { 'Retry-After': '3600' }
+		});
+	}
+	if (await rateLimitedStrict('photo:' + ip, platform, 30)) {
 		return new Response('Too Many Requests', {
 			status: 429,
 			headers: { 'Retry-After': '60' }
