@@ -130,7 +130,11 @@
 
   $effect(() => {
     const tab = activeTab;
-    const el = tab === 'search' ? searchRef : tab === 'notice' ? noticeRef : dispatchRef;
+    // An empty tab means the page is not one of the three sections (a
+    // profile page, /admin, /sandbox). Previously the ternary fell through
+    // to dispatchRef, so the green slider parked under "DISPATCH LIST" on
+    // every non-section page. Hide it instead.
+    const el = tab === 'search' ? searchRef : tab === 'notice' ? noticeRef : tab === 'dispatch' ? dispatchRef : undefined;
     if (!el) {
       slider = { left: 0, width: 0, ready: false };
       return;
