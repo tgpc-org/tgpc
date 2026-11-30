@@ -32,12 +32,12 @@ describe('gatePath', () => {
 			'/api/record',
 			'/api/refine',
 			'/api/notice',
-			'/api/dispatch',
 			'/api/dispatch/DL14072026.pdf',
 			'/api/health'
 		]) {
 			assert.equal(gatePath(p).kind, 'open');
 		}
+		assert.equal(gatePath('/api/dispatch').kind, 'api-deny');
 	});
 
 	it('denies admin APIs and redirects gated pages', () => {

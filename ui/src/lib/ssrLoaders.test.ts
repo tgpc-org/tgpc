@@ -20,8 +20,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const LOADERS = [
-  { path: '../routes/notice/+page.ts', call: 'fetchNotices' },
-  { path: '../routes/dispatch/+page.ts', call: 'fetchDispatchFiles' }
+  { path: '../routes/notice/+page.ts', call: 'fetchNotices' }
 ];
 
 for (const { path, call } of LOADERS) {

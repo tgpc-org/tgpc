@@ -53,13 +53,15 @@ export type GateDecision =
 export function gatePath(pathname: string): GateDecision {
 	if (OPEN_EXACT.has(pathname) || isOpenAsset(pathname)) return { kind: 'open' };
 	if (pathname.startsWith('/api/')) {
-		// /api/dispatch has a [name] file sub-route, so the whole subtree
-		// is public; every other /api/ path is denied unless allowlisted.
-		if (pathname === '/api/dispatch' || pathname.startsWith('/api/dispatch/')) {
+		// /api/dispatch/<name> serves a single dispatch PDF (binding-backed,
+		// rate-limited). The listing endpoint /api/dispatch is gone — dispatch
+		// data is loaded server-side in +page.server.ts, so the JSON API is
+		// not publicly scrapable.
+		if (pathname.startsWith('/api/dispatch/')) {
 			return { kind: 'open' };
 		}
-		if (pathname === '/api/dispatch' || pathname.startsWith('/api/dispatch/')) {
-			return { kind: 'open' };
+		if (pathname === '/api/dispatch') {
+			return { kind: 'api-deny' };
 		}
 		if (pathname === '/api/photo' || pathname.startsWith('/api/photo/')) {
 			return { kind: 'open' };
