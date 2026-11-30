@@ -66,11 +66,17 @@ export function gatePath(pathname: string): GateDecision {
 		if (pathname === '/api/dispatch') {
 			return { kind: 'api-deny' };
 		}
-		if (pathname === '/api/photo' || pathname.startsWith('/api/photo/')) {
+		if (pathname.startsWith('/api/photo/')) {
 			return { kind: 'open' };
 		}
-		if (pathname === '/api/notice-file' || pathname.startsWith('/api/notice-file/')) {
+		if (pathname === '/api/photo') {
+			return { kind: 'api-deny' };
+		}
+		if (pathname.startsWith('/api/notice-file/')) {
 			return { kind: 'open' };
+		}
+		if (pathname === '/api/notice-file') {
+			return { kind: 'api-deny' };
 		}
 		return { kind: 'api-deny' };
 	}
