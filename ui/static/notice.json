@@ -7,11 +7,11 @@
     "links": [
       {
         "label": "Circular",
-        "url": "https://pub-4591c8c5282040459ade2ed1e5e3d5be.r2.dev/notice/20261119PCICircularBlockingDuplicateBHPIDs.pdf"
+        "url": "/api/notice-file/20261119PCICircularBlockingDuplicateBHPIDs.pdf"
       },
       {
         "label": "Annexure-1",
-        "url": "https://pub-4591c8c5282040459ade2ed1e5e3d5be.r2.dev/notice/20261119PCIAnnexure1BlockedBHPIDs.pdf"
+        "url": "/api/notice-file/20261119PCIAnnexure1BlockedBHPIDs.pdf"
       },
       {
         "label": "Blocked BH-P lookup (searchable)",
@@ -27,7 +27,7 @@
     "links": [
       {
         "label": "Circular",
-        "url": "https://pub-4591c8c5282040459ade2ed1e5e3d5be.r2.dev/notice/20261110TGPCCircular1228.jpeg"
+        "url": "/api/notice-file/20261110TGPCCircular1228.jpeg"
       }
     ]
   },
@@ -39,7 +39,7 @@
     "links": [
       {
         "label": "Guidelines",
-        "url": "https://pub-4591c8c5282040459ade2ed1e5e3d5be.r2.dev/notice/20260827TGPCBasicGuidelines.pdf"
+        "url": "/api/notice-file/20260827TGPCBasicGuidelines.pdf"
       }
     ]
   },
@@ -51,7 +51,7 @@
     "links": [
       {
         "label": "Rules – 1955",
-        "url": "https://pub-4591c8c5282040459ade2ed1e5e3d5be.r2.dev/notice/TelanganaPharmacyCouncilRules1955.pdf"
+        "url": "/api/notice-file/TelanganaPharmacyCouncilRules1955.pdf"
       }
     ]
   },
@@ -63,7 +63,7 @@
     "links": [
       {
         "label": "Circular",
-        "url": "https://pub-4591c8c5282040459ade2ed1e5e3d5be.r2.dev/notice/20260820HPRGoLive.pdf"
+        "url": "/api/notice-file/20260820HPRGoLive.pdf"
       }
     ]
   },
@@ -75,7 +75,7 @@
     "links": [
       {
         "label": "Gazette",
-        "url": "https://pub-4591c8c5282040459ade2ed1e5e3d5be.r2.dev/notice/20260610PCIPharmacistRecruitmentPromotionServiceRegulations2025.pdf"
+        "url": "/api/notice-file/20260610PCIPharmacistRecruitmentPromotionServiceRegulations2025.pdf"
       }
     ]
   },
@@ -87,7 +87,7 @@
     "links": [
       {
         "label": "Gazette",
-        "url": "https://pub-4591c8c5282040459ade2ed1e5e3d5be.r2.dev/notice/20260610PCIBPharmSyllabus2026.pdf"
+        "url": "/api/notice-file/20260610PCIBPharmSyllabus2026.pdf"
       }
     ]
   },
@@ -99,11 +99,11 @@
     "links": [
       {
         "label": "Circular",
-        "url": "https://pub-4591c8c5282040459ade2ed1e5e3d5be.r2.dev/notice/20260223TGPCDPharmRegRenewal.jpg"
+        "url": "/api/notice-file/20260223TGPCDPharmRegRenewal.jpg"
       },
       {
         "label": "Notification",
-        "url": "https://pub-4591c8c5282040459ade2ed1e5e3d5be.r2.dev/notice/20260223TGPCDPharmRegRenewalPCI.jpg"
+        "url": "/api/notice-file/20260223TGPCDPharmRegRenewalPCI.jpg"
       }
     ]
   },
@@ -115,11 +115,11 @@
     "links": [
       {
         "label": "Circular",
-        "url": "https://pub-4591c8c5282040459ade2ed1e5e3d5be.r2.dev/notice/20260212TGPCDPharmRenewal.jpg"
+        "url": "/api/notice-file/20260212TGPCDPharmRenewal.jpg"
       },
       {
         "label": "Notification",
-        "url": "https://pub-4591c8c5282040459ade2ed1e5e3d5be.r2.dev/notice/20260212TGPCDPharmRenewalPCI.jpg"
+        "url": "/api/notice-file/20260212TGPCDPharmRenewalPCI.jpg"
       }
     ]
   },
@@ -131,7 +131,7 @@
     "links": [
       {
         "label": "Notice",
-        "url": "https://pub-4591c8c5282040459ade2ed1e5e3d5be.r2.dev/notice/20251111TGPCByElectionNotice.jpeg"
+        "url": "/api/notice-file/20251111TGPCByElectionNotice.jpeg"
       }
     ]
   },
@@ -143,7 +143,7 @@
     "links": [
       {
         "label": "Circular",
-        "url": "https://pub-4591c8c5282040459ade2ed1e5e3d5be.r2.dev/notice/20251006APYellowToTGPC.pdf"
+        "url": "/api/notice-file/20251006APYellowToTGPC.pdf"
       }
     ]
   },
@@ -155,7 +155,7 @@
     "links": [
       {
         "label": "Circular",
-        "url": "https://pub-4591c8c5282040459ade2ed1e5e3d5be.r2.dev/notice/20250313TGPCVocationalEligibility.pdf"
+        "url": "/api/notice-file/20250313TGPCVocationalEligibility.pdf"
       }
     ]
   },
@@ -173,11 +173,11 @@
     "links": [
       {
         "label": "Circular",
-        "url": "https://pub-4591c8c5282040459ade2ed1e5e3d5be.r2.dev/notice/20250113PCIBlockedPharmacists.pdf"
+        "url": "/api/notice-file/20250113PCIBlockedPharmacists.pdf"
       },
       {
         "label": "Blocked list",
-        "url": "https://pub-4591c8c5282040459ade2ed1e5e3d5be.r2.dev/notice/20250113PCIBlockedPharmacistsList.pdf"
+        "url": "/api/notice-file/20250113PCIBlockedPharmacistsList.pdf"
       }
     ]
   },
@@ -195,11 +195,11 @@
     "links": [
       {
         "label": "Circular",
-        "url": "https://pub-4591c8c5282040459ade2ed1e5e3d5be.r2.dev/notice/20250104TGPCDPharm1YearRegistration.jpeg"
+        "url": "/api/notice-file/20250104TGPCDPharm1YearRegistration.jpeg"
       },
       {
         "label": "Proforma",
-        "url": "https://pub-4591c8c5282040459ade2ed1e5e3d5be.r2.dev/notice/20250104TGPCDPharmProforma.jpeg"
+        "url": "/api/notice-file/20250104TGPCDPharmProforma.jpeg"
       }
     ]
   },
@@ -211,11 +211,11 @@
     "links": [
       {
         "label": "Circular",
-        "url": "https://pub-4591c8c5282040459ade2ed1e5e3d5be.r2.dev/notice/20241227PCIDuplicatePharmacistProfiles.pdf"
+        "url": "/api/notice-file/20241227PCIDuplicatePharmacistProfiles.pdf"
       },
       {
         "label": "Blocked list",
-        "url": "https://pub-4591c8c5282040459ade2ed1e5e3d5be.r2.dev/notice/20241227PCIDuplicateProfileData.pdf"
+        "url": "/api/notice-file/20241227PCIDuplicateProfileData.pdf"
       }
     ]
   },
@@ -227,7 +227,7 @@
     "links": [
       {
         "label": "Notice",
-        "url": "https://pub-4591c8c5282040459ade2ed1e5e3d5be.r2.dev/notice/20241211TGPCEmailChange.jpeg"
+        "url": "/api/notice-file/20241211TGPCEmailChange.jpeg"
       }
     ]
   },
@@ -239,7 +239,7 @@
     "links": [
       {
         "label": "Circular",
-        "url": "https://pub-4591c8c5282040459ade2ed1e5e3d5be.r2.dev/notice/20241210APYellowSurrender.jpeg"
+        "url": "/api/notice-file/20241210APYellowSurrender.jpeg"
       }
     ]
   },
@@ -251,7 +251,7 @@
     "links": [
       {
         "label": "Process Document",
-        "url": "https://pub-4591c8c5282040459ade2ed1e5e3d5be.r2.dev/notice/20241115SIDHCandidateRegistration.pdf"
+        "url": "/api/notice-file/20241115SIDHCandidateRegistration.pdf"
       }
     ]
   },
@@ -263,7 +263,7 @@
     "links": [
       {
         "label": "Notice",
-        "url": "https://pub-4591c8c5282040459ade2ed1e5e3d5be.r2.dev/notice/20241106TGPCUpskillsExtension.jpeg"
+        "url": "/api/notice-file/20241106TGPCUpskillsExtension.jpeg"
       },
       {
         "label": "Enrollment Portal",
@@ -291,7 +291,7 @@
     "links": [
       {
         "label": "Govt Order",
-        "url": "https://pub-4591c8c5282040459ade2ed1e5e3d5be.r2.dev/notice/20240518TSToTGOrder.jpg"
+        "url": "/api/notice-file/20240518TSToTGOrder.jpg"
       }
     ]
   },
@@ -303,7 +303,7 @@
     "links": [
       {
         "label": "Gazette",
-        "url": "https://pub-4591c8c5282040459ade2ed1e5e3d5be.r2.dev/notice/20231215TSPCElectionResults.pdf"
+        "url": "/api/notice-file/20231215TSPCElectionResults.pdf"
       }
     ]
   },

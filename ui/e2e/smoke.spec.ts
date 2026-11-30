@@ -81,9 +81,15 @@ test('dispatch page renders index', async ({ page }) => {
 	await expect(page.locator('#dispatch-search')).toBeVisible();
 });
 
-test('unknown RPC degrades to 404, not 500', async ({ request }) => {
-	const res = await request.get('/rph/TEST123');
+test('direct profile URLs are no longer served', async ({ request, page }) => {
+	// A record opens in the search page's drawer; `/rph/<reg>` was removed and
+	// is excluded from Functions in vite.config.ts, so Pages answers a static
+	// 404 instead of rendering a profile page (or spending an invocation).
+	const res = await request.get('/rph/TG084492');
 	expect(res.status()).toBe(404);
+
+	await page.goto('/');
+	expect(await page.content()).not.toContain('/rph/');
 });
 
 test('usage API stays locked', async () => {

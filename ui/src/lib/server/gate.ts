@@ -1,12 +1,18 @@
 /**
  * Site-wide gate path classification (used by hooks.server.ts).
  *
- * TGPC RPh Index is a PUBLIC search portal: search, profiles, notices,
- * dispatch lists, stats and health are reachable without a session (the
- * data APIs are rate-limited per IP inside their handlers). Only the admin
- * surface needs a session: the login endpoint's siblings (/api/admin/*
- * below the login route, /api/usage) and the dev /sandbox page.
- * Everything else under /api/ answers 403; gated pages redirect to /admin.
+ * TGPC RPh Index is a PUBLIC search portal: search, notices, dispatch lists,
+ * stats and health are reachable without a session (the data APIs are
+ * rate-limited per IP inside their handlers). Only the admin surface needs a
+ * session: the login endpoint's siblings (/api/admin/* below the login
+ * route, /api/usage) and the dev /sandbox page. Everything else under /api/
+ * answers 403; gated pages redirect to /admin.
+ *
+ * There are deliberately no public profile URLs: records open in the search
+ * page's drawer, and `/rph/<reg>` plus the sitemap routes were removed. Their
+ * `_routes.json` exclusion (vite.config.ts) answers those paths with a static
+ * 404 without invoking a Function, so an old crawler cannot burn the daily
+ * request quota again.
  *
  * Pure so it is unit-testable.
  */
@@ -17,7 +23,6 @@ const OPEN_EXACT = new Set([
 	'/notice',
 	'/dispatch',
 	'/blocked',
-	'/sitemap.xml',
 	'/api/admin',
 	'/api/stats',
 	'/api/search',
@@ -47,18 +52,22 @@ export type GateDecision =
 
 export function gatePath(pathname: string): GateDecision {
 	if (OPEN_EXACT.has(pathname) || isOpenAsset(pathname)) return { kind: 'open' };
-	// Sitemap chunks (/sitemap/<n>.xml): public XML, no registry data beyond
-	// registration numbers; the route 404s anything out of range.
-	if (pathname.startsWith('/sitemap/')) return { kind: 'open' };
 	if (pathname.startsWith('/api/')) {
 		// /api/dispatch has a [name] file sub-route, so the whole subtree
 		// is public; every other /api/ path is denied unless allowlisted.
 		if (pathname === '/api/dispatch' || pathname.startsWith('/api/dispatch/')) {
 			return { kind: 'open' };
 		}
+		if (pathname === '/api/dispatch' || pathname.startsWith('/api/dispatch/')) {
+			return { kind: 'open' };
+		}
+		if (pathname === '/api/photo' || pathname.startsWith('/api/photo/')) {
+			return { kind: 'open' };
+		}
+		if (pathname === '/api/notice-file' || pathname.startsWith('/api/notice-file/')) {
+			return { kind: 'open' };
+		}
 		return { kind: 'api-deny' };
 	}
-	// Public profile pages live under /rph/<registration_number>.
-	if (pathname.startsWith('/rph/')) return { kind: 'open' };
 	return { kind: 'page-login' };
 }

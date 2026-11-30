@@ -1,21 +1,14 @@
 /**
  * Server-side single-record reader (service key, PostgREST).
  *
- * Why this exists instead of calling `/api/record`:
+ * `/api/record` delegates to this so the row query and outcome mapping live in
+ * one place (`$lib/recordQuery`). It reads with the service key in-process
+ * rather than rounding through its own HTTP API: a relative URL in a Worker's
+ * global `fetch` throws, and a second request would consume the same per-IP
+ * budget twice.
  *
- *  - SSR must not round-trip through its own HTTP API. The profile page used
- *    to do `fetch('/api/record?...')` from `+page.server.ts`, but the global
- *    `fetch` in the Workers runtime cannot resolve a relative URL — it throws
- *    `TypeError: Invalid URL: /api/record?reg=...`. The old helper swallowed
- *    that and returned null, so every profile page rendered a 404 while the
- *    API answered 200 for the same record. Only `event.fetch` resolves
- *    relative URLs, and using it would still cost a second request.
- *  - `/api/record` rate-limits per client IP. Routing SSR through it means a
- *    burst of profile views from one NAT (campus, office) returns 429s that
- *    the old helper reported as "record not found".
- *
- * The route keeps its own rate limit for public callers; it shares the query
- * shape (see `$lib/recordQuery`) and maps outcomes onto status codes.
+ * The route keeps its own rate limit for public callers; this module never
+ * throttles.
  */
 import { envVal } from './appEnv.js';
 import { normalizeReg } from './contacts.js';

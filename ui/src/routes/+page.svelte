@@ -2,7 +2,6 @@
   import type { PharmacistRecord, CategoryFilter } from '#lib/types.js';
   import { searchRecords, searchWithRefiners, getRecord, type AdvancedFilters, type ApiFailure } from '#lib/api.js';
   import { parseDDMonYYYY, formatDDMonYYYY } from '#lib/dates.js';
-  import { PUBLIC_R2_PHOTO_BASE } from '$app/env/public';
   import { CATEGORIES as CAT_NAMES, CATEGORY_COLORS } from '#lib/colors.js';
   import { recentRecords, recordViewed } from '#lib/recent.js';
   import { MAX_SEARCH_RESULTS, isTruncated } from '#lib/searchLimits.js';
@@ -398,7 +397,7 @@
   let drawerErrorHeading = $state('');
 
   let drawerPhoto = $derived(drawerRecord
-    ? drawerRecord.photo_url || `${PUBLIC_R2_PHOTO_BASE}/${drawerRecord.registration_number}.webp`
+    ? `/api/photo/${drawerRecord.registration_number}`
     : '');
 
   let drawerSeq = 0;

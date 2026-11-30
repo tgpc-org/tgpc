@@ -13,19 +13,21 @@ test.beforeEach(() => {
 // copy/stat changes.
 
 // On mobile the results render as cards (the desktop table isn't mounted at
-// all). This locator targets the card list only.
+// all). This locator targets the card list only. A record opens in the drawer
+// via a button — there is no `/rph/` link any more.
 function resultsLocator(page: Page) {
 	// The empty state may append the query ("No results for “xyz”"), so match
 	// by substring, not exact text.
-	return page.locator('[data-testid="mobile-results"] a[href^="/rph/"]').first().or(page.getByText('No results'));
+	return page
+		.locator('[data-testid="mobile-results"] button[aria-label^="Open profile"]')
+		.first()
+		.or(page.getByText('No results'));
 }
 
-// The two record pages below carry some of the longest names in the registry
-// (33 and 25 characters). They used to push the whole document ~60-108px wide
-// on phones: the record header is a column with `items-start`, so the name
-// column sized to max-content instead of wrapping. Keep at least one long name
-// in this list — short names hide the regression.
-const OVERFLOW_PATHS = ['/', '/notice', '/dispatch', '/rph/TG074218', '/rph/TG072355'];
+// Profiles no longer have a page of their own: records open in the drawer over
+// the search page. The long names that used to widen a page (33 and 25
+// characters) are exercised by the drawer test below.
+const OVERFLOW_PATHS = ['/', '/notice', '/dispatch'];
 
 test('no horizontal overflow on key pages', async ({ page }) => {
 	for (const path of OVERFLOW_PATHS) {
@@ -39,9 +41,9 @@ test('no horizontal overflow on key pages', async ({ page }) => {
 });
 
 test('axe: no serious/critical violations at phone width', async ({ page }) => {
-	// This project is the only one that exercises phone widths, and the record
-	// page is not in a11y.spec.ts — without this, mobile-only violations (e.g.
-	// the header stats strip being unscrollable by keyboard) ship unnoticed.
+	// This project is the only one that exercises phone widths — without this,
+	// mobile-only violations (e.g. the header stats strip being unscrollable by
+	// keyboard) ship unnoticed.
 	for (const path of OVERFLOW_PATHS) {
 		await page.goto(path);
 		const results = await new AxeBuilder({ page }).disableRules(['color-contrast']).analyze();
@@ -85,13 +87,13 @@ test('profile drawer is a full-width bottom sheet', async ({ page }) => {
 	await page.goto('/');
 	await page.locator('#tgpc-search').fill('ram');
 	await page.getByRole('button', { name: 'SEARCH' }).click();
-	const link = page.locator('[data-testid="mobile-results"] a[href^="/rph/"]').first().or(page.getByText('No results'));
-	await expect(link).toBeVisible({ timeout: 30_000 });
+	const results = resultsLocator(page);
+	await expect(results).toBeVisible({ timeout: 30_000 });
 	if (await page.getByText('No results', { exact: true }).isVisible()) test.skip(true, 'no results to open');
-	const profileLink = page.locator('[data-testid="mobile-results"] a[aria-label^="View profile"]').first();
+	const profileButton = page.locator('[data-testid="mobile-results"] button[aria-label^="Open profile"]').first();
 	// Retry: hydration may not have attached the click handler yet.
 	await expect(async () => {
-		await profileLink.click();
+		await profileButton.click();
 		await expect(page.locator('[role="dialog"]')).toBeVisible({ timeout: 5_000 });
 	}).toPass({ timeout: 30_000 });
 	const dlg = page.locator('[role="dialog"]');
@@ -106,6 +108,14 @@ test('profile drawer is a full-width bottom sheet', async ({ page }) => {
 		expect(box!.x).toBeLessThanOrEqual(1);
 		expect(box!.width).toBeGreaterThanOrEqual(vp.width - 1);
 	}).toPass({ timeout: 10_000 });
+
+	// The open drawer must not widen the phone layout: a long pharmacist name
+	// is the case that used to break this when profiles had a page of their own.
+	const overflow = await page.evaluate(() => {
+		const el = document.documentElement;
+		return el.scrollWidth - el.clientWidth;
+	});
+	expect(overflow).toBeLessThanOrEqual(1);
 });
 
 test('footer does not overlay the results list', async ({ page }) => {

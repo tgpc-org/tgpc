@@ -1,5 +1,5 @@
 import { lookupRecord } from '#lib/server/records.js';
-import { rateLimitedSearch } from '#lib/server/rateLimitShared.js';
+import { rateLimitedStrict } from '#lib/server/rateLimitShared.js';
 import type { RequestHandler } from './$types';
 
 /**
@@ -7,14 +7,14 @@ import type { RequestHandler } from './$types';
  * returns the same eleven safe columns the pinned search RPC emits.
  * Rate-limited per IP; no login required.
  *
- * The profile page reads the same columns through `#lib/server/records`
- * directly — it must never call this route over HTTP from SSR (relative URLs
- * throw in the Workers runtime and the per-IP limit would surface as 404s).
+ * The search page's drawer reads a record through this route. There is no
+ * public profile page: `/rph/<reg>` was removed, so nothing server-renders a
+ * single record.
  */
 export const GET: RequestHandler = async (event) => {
 	const { platform, url } = event;
 
-	if (await rateLimitedSearch('record:' + event.getClientAddress(), platform)) {
+	if (await rateLimitedStrict('record:' + event.getClientAddress(), platform, 60)) {
 		return new Response('Too Many Requests', {
 			status: 429,
 			headers: { 'Retry-After': '60' }

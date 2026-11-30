@@ -1,3 +1,7 @@
+# Search-only portal: there are no public profile URLs to crawl.
+# `/rph/*` and the old sitemap routes are removed and excluded from
+# Functions in vite.config.ts, so these lines are belt-and-braces.
 User-agent: *
 Allow: /
-Sitemap: https://tgpc.pages.dev/sitemap.xml
+Disallow: /rph/
+Disallow: /sitemap

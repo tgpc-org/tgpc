@@ -1,15 +1,15 @@
 /**
- * PostgREST query shape for a single pharmacist record, shared by the public
- * `/api/record` route and the profile page's server load.
+ * PostgREST query shape for a single pharmacist record, used by the public
+ * `/api/record` route.
  *
- * The two callers must return identical shapes: the profile page renders the
- * same eleven columns the API advertises, so the list and the URL builder live
- * here instead of being duplicated per route.
+ * The route returns the safe columns listed below; the drawer renders a
+ * subset of them. The list and the URL builder live here instead of being
+ * duplicated per caller.
  *
  * Pure module (no `$app/env`), so `node --test` can import it directly.
  */
 
-/** The eleven safe columns the public API and profile page may expose. */
+/** The ten safe columns the public API may expose. */
 export const RECORD_COLUMNS = [
 	'registration_number',
 	'name',
@@ -18,7 +18,6 @@ export const RECORD_COLUMNS = [
 	'gender',
 	'validity_date',
 	'status',
-	'photo_url',
 	'serial_number',
 	'education',
 	'work_experience'

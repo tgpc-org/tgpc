@@ -1,6 +1,5 @@
 <script lang="ts">
   import { cachedOrNull, setCache } from '#lib/cache.js';
-  import { R2_NOTICES } from '#lib/r2.js';
   import type { Notice } from '#lib/types.js';
   import { fetchNotices } from '#lib/api.js';
   import { fitToViewport } from '#lib/fitToViewport.js';
@@ -31,7 +30,7 @@
   }
 
   function resolve(url: string) {
-    return url.startsWith('http') ? url : `${R2_NOTICES}${url}`;
+    return url;
   }
 
   // Rows are keyed by index: notice titles and link URLs are not guaranteed

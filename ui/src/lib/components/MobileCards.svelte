@@ -1,7 +1,6 @@
 <script lang="ts">
   import type { PharmacistRecord } from '#lib/types.js';
   import { CATEGORY_COLORS } from '#lib/colors.js';
-  import { PUBLIC_R2_PHOTO_BASE } from '$app/env/public';
 
   let {
     rows,
@@ -11,8 +10,9 @@
     onopen: (_reg: string) => void;
   } = $props();
 
-  function photoUrl(r: PharmacistRecord): string {
-    return r.photo_url || `${PUBLIC_R2_PHOTO_BASE}/${r.registration_number}.webp`;
+  function initials(name: string | null | undefined): string {
+    if (!name) return '—';
+    return name.trim().split(/\s+/).slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join('') || '—';
   }
 
   function statusTint(status: string): string {
@@ -45,15 +45,19 @@
 
 <div class="space-y-2" data-testid="mobile-results">
   {#each rows as r (r.registration_number)}
-    <!-- 'relative' + the link's stretched ::after make the whole card the tap
-         target: the bare RPC text link was only ~21px tall, under the 24px
-         WCAG 2.5.8 minimum and far under the 44px app guideline. No other
-         interactive element lives inside a card, so the overlay is safe. -->
+    <!-- 'relative' + the button's stretched ::after make the whole card the tap
+         target: the bare RPC text was only ~21px tall, under the 24px WCAG
+         2.5.8 minimum and far under the 44px app guideline. A button (not a
+         link) because a record opens in the drawer and has no page URL. No
+         other interactive element lives inside a card, so the overlay is safe. -->
     <div class="relative flex gap-3 p-3 rounded-xl border border-[var(--t-surface)] bg-[var(--t-surface-3)] text-[0.875rem]" style="content-visibility:auto;contain-intrinsic-size:150px">
-      <img src={photoUrl(r)} alt="" loading="lazy" decoding="async" width="48" height="58" class="w-12 h-14 rounded-md object-cover bg-[var(--t-surface)] flex-shrink-0" />
+      <div class="relative w-12 h-14 rounded-md bg-[var(--t-surface)] flex items-center justify-center text-[0.875rem] font-semibold text-[var(--t-muted)] flex-shrink-0" aria-hidden="true">
+        {initials(r.name)}
+        <img src="/api/photo/{r.registration_number}" alt="" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.display = 'none')} loading="lazy" decoding="async" width="48" height="58" class="absolute inset-0 w-full h-full rounded-md object-cover" />
+      </div>
       <div class="min-w-0 flex-1">
         <div class="flex items-center justify-between gap-2">
-          <a href="/rph/{r.registration_number}" onclick={(e) => { e.preventDefault(); onopen(r.registration_number); }} class="inline-flex items-center h-6 text-[var(--t-link)] hover:underline no-underline cursor-pointer tabular-nums font-semibold after:content-[''] after:absolute after:inset-0 after:rounded-xl" aria-label="View profile for {r.registration_number}">{r.registration_number}</a>
+          <button type="button" onclick={() => onopen(r.registration_number)} class="inline-flex items-center h-6 text-[var(--t-link)] hover:underline cursor-pointer tabular-nums font-semibold bg-transparent border-0 p-0 after:content-[''] after:absolute after:inset-0 after:rounded-xl" aria-label="Open profile for {r.registration_number}">{r.registration_number}</button>
           {#if r.status}
             <span class="flex-shrink-0">{@render statusBadge(r.status)}</span>
           {/if}

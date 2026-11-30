@@ -40,7 +40,7 @@ The design problem is therefore not "build a search box". It is:
 
 | User | Job | Design consequence |
 |---|---|---|
-| Member of the public | "Is this person a registered pharmacist?" | Search by name or RPC number; profile page that can be linked and crawled |
+| Member of the public | "Is this person a registered pharmacist?" | Search by name or RPC number; record opens in an in-page drawer |
 | Employer / hospital | "Verify a candidate's registration and validity" | Status, validity date, category, registration date on one screen |
 | Pharmacist | "What does the council hold about me?" | Same profile page; no login, no paywall |
 | Researcher / journalist | "How many BPharm registrants are active?" | Category stats, CSV/PDF export of a result set |
@@ -56,7 +56,10 @@ saved search, and no write path exposed to the public.
 
 **Goals**
 
-1. A record is addressable — `/rph/TG061874` is a permalink with SEO metadata.
+1. Records are **not** addressable: there is no public profile URL, so the
+   registry is not indexed and cannot be walked by a crawler. A record opens
+   in the search page's drawer (photo, education, work experience, DG
+   contact section, print) over the search page.
 2. The index is queryable in well under a second on a mid-range phone.
 3. Freshness is visible, not assumed — the shell shows last sync and a status pill.
 4. The pipeline fails safe: never replace a good dataset with a bad scrape,
@@ -107,9 +110,9 @@ saved search, and no write path exposed to the public.
           ▼               ▼
   ┌──────────────────────────────────────────────────────────────┐
   │ SvelteKit on Cloudflare Pages  `ui/`                         │
-  │  /  /rph/[reg]  /notice  /dispatch  /admin                   │
+  │  /  /notice  /dispatch  /admin                               │
   │  /api/{search,refine,record,stats,health,dispatch,notice}    │
-  │  edge cache (profiles 1h, sitemaps 6h, stats 120s)           │
+  │  edge cache (stats 120s)                                     │
   └───────────────────────────┬──────────────────────────────────┘
                               ▼
                     browser (no database key)
@@ -302,15 +305,16 @@ reads — so CI and production cannot drift.
 | Route | Rendering | Notes |
 |---|---|---|
 | `/` | client search | Query, refiners and sort are mirrored to the URL, so links and back/forward restore the same result set |
-| `/rph/[reg]` | SSR + edge cache 1h | SEO metadata, education/work sections, sitemap-discoverable |
 | `/notice`, `/dispatch` | SSR with load-`fetch` | Data fetched during SSR so crawlers and no-JS visitors see content, not an empty shell |
-| `/sitemap.xml`, `/sitemap/[n].xml` | server | Index + 10k-URL chunks, active registrations only |
 | `/admin` | gated | Usage, internal links, DG contact lookup |
 | `/api/*` | proxies | See §7.3 |
 
-The profile page is the SEO surface. Search itself is client-side (200-row cap),
-so profiles are only crawlable because the sitemap enumerates them and the
-profile route is server-rendered.
+There is no public profile URL and no sitemap. Records open in the drawer over the
+search page, which keeps the registry out of search engines and bulk crawlers.
+`/rph/*` and `/sitemap*` are excluded from Cloudflare Functions (see
+`vite.config.ts`), so those paths answer a static 404 with zero invocations —
+the mitigation for the 2026-11-28 sweep that consumed 79% of the free daily
+quota.
 
 ### 7.3 Data access ("Layer 2")
 
@@ -336,10 +340,11 @@ retry block instead of a false negative.
 
 | Layer | TTL | Why |
 |---|---|---|
-| Rendered `/rph/*` HTML (`caches.default`) | 1h | A full crawl of ~77k profiles costs ~8 cold builds/day, not 77k DB reads |
-| Sitemap chunks | 6h | Same reasoning; changes daily at most |
 | `/api/stats` | 120s | Polled every 60s; one pair of Postgres reads per PoP per window |
-| Photo/dispatch PDFs | R2 + browser | Immutable objects; no app-level cache needed |
+| `/api/photo/*` | 24h | Immutable-ish photos; misses throttled per IP |
+
+There is no profile or sitemap cache any more: both routes were removed, and
+`/rph/*` plus `/sitemap*` are excluded from Functions in `vite.config.ts`.
 
 Cache keys, security headers and the CSP nonce travel with the cached response,
 so a HIT is byte-identical to a MISS (`X-Cache` reports which).
@@ -578,7 +583,6 @@ endpoint you check when you care.
 | Immutable dispatch filenames | Keep council filenames | The download route has one accepted grammar; normalising at capture time makes every future file serveable |
 | 404s as debug, not failure | Fail the run | Seven links are permanently dead; a daily red run teaches the operator to ignore red |
 | Profile HTML edge-cached | Re-query Postgres per request | 77k crawlable pages would otherwise be 77k reads/day |
-| Sitemap chunks | One giant sitemap | 50k-URL protocol limit; chunking also makes caching and 503 behaviour clean |
 | No scheduled health prober | 6-hourly cron | Nobody read the result; `/api/health` is the check of record |
 | Auto-merge all dependency PRs | Manual review of majors | Audit gates fail only after an advisory exists; a red bump is auto-closed and retried |
 

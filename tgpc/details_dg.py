@@ -746,10 +746,10 @@ def pending_ids(
 # by reg number.
 DG_TABLE = "rph_dg_contacts"
 
-# The pipeline's public bucket: photos + notices, served anonymously from
-# Config.r2_public_base, so *every* key in it is world-readable. DG artifacts
-# are captcha-gated PII and belong in a separate private bucket instead
-# (audit lead 2: raw PII snapshots pushed to R2).
+# The pipeline's R2 bucket: photos + notices + dispatch, all served only
+# through binding-backed proxies in the portal (never via a public URL).
+# DG artifacts are captcha-gated PII and belong in a separate private bucket
+# instead (audit lead 2: raw PII snapshots pushed to R2).
 PUBLIC_R2_BUCKET = "tgpc"
 R2_DG_BUCKET_ENV = "TGPC_R2_DG_BUCKET"
 

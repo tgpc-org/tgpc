@@ -46,7 +46,6 @@ class EnrichActivesTests(unittest.TestCase):
         supabase = MagicMock()
         mgr = MagicMock()
         mgr.config.enrichment_directory = str(tmp)
-        mgr.config.r2_public_base = "https://photos.example"
         mgr.upload_and_verify_photo = MagicMock(return_value=photo_ok)
 
         scraped = []
@@ -152,7 +151,6 @@ class EnrichActivesTests(unittest.TestCase):
         supabase = MagicMock()
         mgr = MagicMock()
         mgr.config.enrichment_directory = str(tmp)
-        mgr.config.r2_public_base = "https://photos.example"
         mgr.upload_and_verify_photo = MagicMock(return_value=True)
 
         with (
@@ -175,7 +173,7 @@ class EnrichActivesTests(unittest.TestCase):
 
         mgr.upload_and_verify_photo.assert_called_once()
         payload = supabase.table.return_value.upsert.call_args.args[0]
-        self.assertEqual(payload["photo_url"], "https://photos.example/photos/R1.webp")
+        self.assertEqual(payload["photo_url"], "", "no public photo URL may be stored")
         self.assertFalse((tmp / "webp" / "R1.webp").exists(), "verified photos are removed locally")
 
     def test_failed_photo_is_kept_and_reported(self):
@@ -190,7 +188,6 @@ class EnrichActivesTests(unittest.TestCase):
         supabase = MagicMock()
         mgr = MagicMock()
         mgr.config.enrichment_directory = str(tmp)
-        mgr.config.r2_public_base = "https://photos.example"
         mgr.upload_and_verify_photo = MagicMock(return_value=False)
 
         out = io.StringIO()

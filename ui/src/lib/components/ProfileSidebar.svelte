@@ -36,7 +36,7 @@ let flyFrom = $derived(
   const SKELETON_WIDTHS = [92, 70, 84, 60, 78, 66];
 
   $effect(() => {
-    if (open) { photoError = false; photoLoaded = false; }
+    if (open) { photoError = !photo; photoLoaded = false; }
   });
 
   function handlePhotoError() { photoError = true; photoLoaded = false; }
@@ -177,7 +177,7 @@ let flyFrom = $derived(
                   <span class="text-sm font-bold" style="color:var(--t-faint)">{initials(record.name)}</span>
                 </div>
               {/if}
-              {#if !photoError}
+              {#if photo && !photoError}
                 <img src={photo} alt={`${record.name}'s photo`} onerror={handlePhotoError} onload={() => (photoLoaded = true)} decoding="async" class="w-full h-full object-cover relative {photoLoaded ? '' : 'opacity-0'}" />
               {:else}
                 <div class="w-full h-full flex items-center justify-center bg-[var(--t-surface)]">

@@ -383,11 +383,14 @@ def process_records_sequential(
                     if manager.upload_and_verify_photo(photo_file, r2_key):
                         photo_file.unlink()
                         logger.info(f"Photo uploaded + verified + local deleted: {reg_no}")
-                        if os.environ.get("CLOUDFLARE_ACCOUNT_ID"):
-                            details.photo_url = f"{manager.config.r2_public_base}/{r2_key}"
                     else:
                         failed_photos.append(reg_no)
                         logger.error(f"FAILED after 5 attempts: {reg_no} — local file kept at {photo_file}")
+
+                # Never store a public R2/council photo URL: photos are served
+                # only through the binding-backed /api/photo/<reg> proxy, so the
+                # bucket can be made private and no URL is exposed in the DB.
+                details.photo_url = ""
 
                 # Get basic info from rph.json lookup for validation
                 basic_info = rph_lookup.get(reg_no)

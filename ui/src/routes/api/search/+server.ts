@@ -1,5 +1,5 @@
 import { envVal } from '#lib/server/appEnv.js';
-import { rateLimitedSearch } from '#lib/server/rateLimitShared.js';
+import { rateLimitedStrict } from '#lib/server/rateLimitShared.js';
 import type { RequestHandler } from './$types';
 
 const MAX_LIM = 200;
@@ -14,7 +14,7 @@ const MAX_LIM = 200;
 export const GET: RequestHandler = async (event) => {
   const { platform, url } = event;
 
-  if (await rateLimitedSearch('search:' + event.getClientAddress(), platform)) {
+  if (await rateLimitedStrict('search:' + event.getClientAddress(), platform, 40)) {
     return new Response('Too Many Requests', {
       status: 429,
       headers: { 'Retry-After': '60' }

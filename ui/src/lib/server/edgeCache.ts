@@ -1,6 +1,5 @@
 /**
- * Workers Cache API access (`caches.default`), shared by `hooks.server.ts`
- * and the sitemap routes.
+ * Workers Cache API access (`caches.default`), used by `/api/stats`.
  *
  * Available on `*.pages.dev` (per data centre, no tiered replication) and in
  * `wrangler pages dev`; absent under plain Node, where every helper degrades

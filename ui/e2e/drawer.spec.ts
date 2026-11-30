@@ -15,11 +15,11 @@ async function openProfile(page: Page) {
 	await page.goto('/');
 	await page.locator('#tgpc-search').fill('ram');
 	await page.getByRole('button', { name: 'SEARCH' }).click();
-	const link = page.locator('a[aria-label^="View profile"]').first();
+	const row = page.locator('button[aria-label^="Open profile"]').first();
 	// Retry the click: the row renders from client search state, and the
 	// handler attaches at hydration — a fast fetch can beat it.
 	await expect(async () => {
-		await link.click();
+		await row.click();
 		await expect(page.locator('[role="dialog"]')).toBeVisible({ timeout: 5_000 });
 	}).toPass({ timeout: 30_000 });
 }

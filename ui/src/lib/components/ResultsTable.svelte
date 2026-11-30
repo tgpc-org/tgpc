@@ -2,7 +2,6 @@
   import type { PharmacistRecord } from '#lib/types.js';
   import { fitToViewport } from '#lib/fitToViewport.js';
   import { CATEGORY_COLORS } from '#lib/colors.js';
-  import { PUBLIC_R2_PHOTO_BASE } from '$app/env/public';
 
   let {
     rows,
@@ -18,8 +17,9 @@
     onopen: (_reg: string) => void;
   } = $props();
 
-  function photoUrl(r: PharmacistRecord): string {
-    return r.photo_url || `${PUBLIC_R2_PHOTO_BASE}/${r.registration_number}.webp`;
+  function initials(name: string | null | undefined): string {
+    if (!name) return '—';
+    return name.trim().split(/\s+/).slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join('') || '—';
   }
 
   // Sortable column header button: the colour lives on the button so the
@@ -90,14 +90,17 @@
       {#each rows as r (r.registration_number)}
         <tr class="text-[0.875rem] text-[var(--t-ink-soft)] border-b border-[var(--t-surface)] transition-colors hover:bg-[var(--t-surface-3)]" style="content-visibility:auto;contain-intrinsic-size:56px">
           <td class="py-1.5 align-top">
-            <img src={photoUrl(r)} alt="" loading="lazy" decoding="async" width="36" height="44" class="w-9 h-11 rounded object-cover bg-[var(--t-surface)]" />
+            <div class="relative w-9 h-11 rounded bg-[var(--t-surface)] flex items-center justify-center text-[0.7rem] font-semibold text-[var(--t-muted)]" aria-hidden="true">
+              {initials(r.name)}
+              <img src="/api/photo/{r.registration_number}" alt="" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.display = 'none')} loading="lazy" decoding="async" width="36" height="44" class="absolute inset-0 w-full h-full rounded object-cover" />
+            </div>
           </td>
           <td class="py-2.5 align-top text-[var(--t-link)]" style="font-weight:600">
-            <!-- min-h-6 mirrors MobileCards: the bare link was 17px tall, under
-                 the 24px WCAG 2.5.8 target minimum. -->
-            <a href="/rph/{r.registration_number}" onclick={(e) => { e.preventDefault(); onopen(r.registration_number); }} class="inline-flex items-center min-h-6 hover:underline no-underline cursor-pointer tabular-nums" aria-label="View profile for {r.registration_number}">
+            <!-- A button, not a link: a record opens in the drawer and has no
+                 public page URL. min-h-6 keeps the 24px WCAG 2.5.8 target. -->
+            <button type="button" onclick={() => onopen(r.registration_number)} class="inline-flex items-center min-h-6 hover:underline cursor-pointer tabular-nums bg-transparent border-0 p-0" aria-label="Open profile for {r.registration_number}">
               {r.registration_number}
-            </a>
+            </button>
           </td>
           <td class="py-2.5 align-top" style="color:var(--t-ink)">{r.name}</td>
           <td class="py-2.5 align-top hidden lg:table-cell">{r.father_name || '—'}</td>

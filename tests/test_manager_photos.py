@@ -88,7 +88,7 @@ class PhotoPathTests(unittest.TestCase):
             self.assertFalse(photo.exists(), "local photo must be deleted after verified upload")
             data = supabase.table.return_value.upsert.call_args.args[0]
             self.assertEqual(data["registration_number"], "RPH001")
-            self.assertTrue(data["photo_url"].endswith("/photos/RPH001.webp"))
+            self.assertEqual(data["photo_url"], "", "no public photo URL may be stored")
             self.assertEqual(data["gender"], "Male")
 
     @patch("tgpc.manager.os.environ", {"CLOUDFLARE_ACCOUNT_ID": "acct"})

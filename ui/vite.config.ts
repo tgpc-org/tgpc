@@ -7,7 +7,15 @@ export default defineConfig({
   plugins: [
     tailwindcss(),
     sveltekit({
-      adapter: adapter(),
+      adapter: adapter({
+        // Removed public profile URLs (`/rph/<reg>`) and the sitemap that
+        // published them must never reach a Function: Cloudflare answers an
+        // excluded path with a static 404, so an old crawler walking 78k
+        // profile URLs costs zero invocations instead of a day's quota.
+        routes: {
+          exclude: ['<all>', '/rph/*', '/sitemap.xml', '/sitemap/*']
+        }
+      }),
       // Native CSP: SvelteKit injects per-request nonces into the inline
       // scripts it renders AND sends the matching header itself. This is the
       // single source of CSP truth for HTML — do NOT also set

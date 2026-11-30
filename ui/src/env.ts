@@ -22,7 +22,6 @@ const str = { schema: (input: string | undefined) => input ?? '' };
 // failure than refusing to deploy at all. Keep this in line with
 // PUBLIC_SUPABASE_URL.
 export const variables = defineEnvVars({
-	PUBLIC_R2_PHOTO_BASE: { public: true, ...str },
 	PUBLIC_SUPABASE_URL: { public: true, ...str },
 	SUPABASE_URL: str,
 	SUPABASE_SECRET_KEY: str,

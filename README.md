@@ -7,7 +7,8 @@ The council publishes its register through a form-based lookup. This project
 scrapes it into a queryable dataset — **91,048 registrations** as of 2026-10-23
 (77,049 active, 13,998 inactive, 1 unstatused) — enriches every record with
 photo, gender, validity and status, and serves it through a fast, mobile-first
-search UI with per-record profile pages.
+search UI. A record opens in an in-page drawer; the portal has no public
+profile URLs.
 
 ## What it does
 
@@ -15,11 +16,10 @@ search UI with per-record profile pages.
   prefix match; refine by RPC / name / father's name / gender / category /
   status / validity; filter by six categories (BPharm, DPharm, MPharm, PharmD,
   QC, QP); sort any column; export the current result set as CSV or PDF.
-- **Profile pages** at `/rph/<RPC>` — server-rendered, indexed, edge-cached.
-  The same record opens in a drawer from the results list.
+- **Record drawer** — selecting a result opens the profile (photo, education,
+  work experience, DG contact section) over the search page, with print. No
+  address-bar URL, no separate page: profiles are deliberately not addressable.
 - **Notices** and **dispatch lists** from the council, with PDF links.
-- **Sitemap** (`/sitemap.xml`) covering every active registration, so profiles
-  are crawlable even though search itself is client-side.
 - **Health**: `/api/health` reports database latency and data freshness. Check
   it in a browser when you want to know whether the portal is working.
 
@@ -40,7 +40,7 @@ search UI with per-record profile pages.
 tgpc/
 ├── ui/                  # SvelteKit app (search, profiles, notices, dispatch, admin)
 │   └── src/
-│       ├── routes/      # pages + /api/* proxies + sitemaps
+│       ├── routes/      # pages + /api/* proxies
 │       └── lib/         # shared client code, server-only helpers, tests
 ├── tgpc/                # Python pipeline: scrape → enrich → sync
 ├── scripts/             # DG contact fetch tooling, VM/VPS helpers

@@ -103,8 +103,6 @@ def main():
                 if mgr.upload_and_verify_photo(photo_file, r2_key):
                     photo_file.unlink()
                     step(f"{reg_no}: photo uploaded + verified + local deleted")
-                    if os.environ.get("CLOUDFLARE_ACCOUNT_ID"):
-                        details.photo_url = f"{mgr.config.r2_public_base}/{r2_key}"
                 else:
                     with lock:
                         failed_photos.append(reg_no)
@@ -113,6 +111,10 @@ def main():
                 with lock:
                     stats["no_photo"] += 1
                 step(f"{reg_no}: no photo")
+
+            # Never store a public photo URL — photos are served only through
+            # the binding-backed /api/photo/<reg> proxy.
+            details.photo_url = ""
 
             basic_info = rph_lookup.get(reg_no)
 
