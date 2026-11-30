@@ -7,8 +7,8 @@ dispatch links), the missing-file plan (existing objects must not be rewritten
 by accident) and the upload verification (a half-written object must fail, not
 report success).
 
-Everything external is faked: the R2 client, the HTTP session and the fallback
-path. Nothing here touches the network, the bucket or the repo's real files.
+Everything external is faked: the R2 client and the HTTP session. Nothing here
+touches the network, the bucket or the repo's real files.
 """
 
 import tempfile
@@ -108,15 +108,6 @@ class FakeR2:
 
     def get_object(self, key, path):
         path.write_bytes(pdf_blob())
-
-    def bucket_names(self):
-        """Return portal names already in the bucket (keys stripped of the prefix)."""
-        prefix = "dispatch/"
-        names = set()
-        for key in self.keys:
-            if key.startswith(prefix) and "/" not in key[len(prefix) :]:
-                names.add(key[len(prefix) :])
-        return names
 
 
 def pdf_blob() -> bytes:
@@ -263,41 +254,6 @@ class SyncRunTests(unittest.TestCase):
             )
         self.assertIn("DL01022019.pdf", report.failed_names)
         self.assertEqual(report.failed, 1)
-
-
-class FallbackTests(unittest.TestCase):
-    """The listing route's fallback list is regenerated from the bucket."""
-
-    def test_fallback_is_generated_from_bucket_names(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            fallback = Path(tmp) / "dispatch.ts"
-            fallback.write_text(
-                "const FALLBACK_FILES = [\n  'old.pdf'\n];\n"
-                "// bucket (tgpc, prefix dispatch/) on 2024-01-01 - 1 objects\n",
-                encoding="utf-8",
-            )
-            r2 = FakeR2(keys=("dispatch/DL01022019.pdf", "dispatch/DL03062020C.pdf", "dispatch/DL11092023.pdf"))
-            changed = dispatch.update_fallback_file(fallback, r2.bucket_names())
-            self.assertTrue(changed)
-            content = fallback.read_text()
-            self.assertIn("DL01022019.pdf", content)
-            self.assertIn("DL03062020C.pdf", content)
-            self.assertIn("DL11092023.pdf", content)
-
-    def test_fallback_preserves_provenance_comment(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            fallback = Path(tmp) / "dispatch.ts"
-            fallback.write_text(
-                "const FALLBACK_FILES = [\n  'old.pdf'\n];\n"
-                "// bucket (tgpc, prefix dispatch/) on 2024-01-01 - 1 objects\n",
-                encoding="utf-8",
-            )
-            r2 = FakeR2(keys=("dispatch/DL01022019.pdf",))
-            dispatch.update_fallback_file(fallback, r2.bucket_names())
-            content = fallback.read_text()
-            # The comment date gets updated to today, but format is preserved
-            self.assertRegex(content, r"// bucket \(tgpc, prefix dispatch/\) on \d{4}-\d{2}-\d{2} - \d+ objects")
-            self.assertIn("1 objects", content)
 
 
 if __name__ == "__main__":

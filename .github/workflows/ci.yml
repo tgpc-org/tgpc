@@ -66,15 +66,16 @@ jobs:
               # scripts/** is here because tests/ covers the shipped
               # helpers; without it a scripts-only change would
               # skip the pytest run that guards it.
-              tgpc/* | tests/* | scripts/* | pyproject.toml) python=true ;;
+              tgpc/* | tests/* | scripts/* | pyproject.toml | uv.lock | supabase/migrations/*) python=true ;;
               ui/*) ui=true ;;
+              Makefile) python=true; ui=true ;;
             esac
           done <<< "$changed"
-          # A change to this file runs every job, so a broken job definition
-          # cannot hide behind a filter that skipped it. Done as a second check
-          # because `case` stops at the first matching arm.
+          # A change to this file or any workflow runs every job, so a broken
+          # job definition cannot hide behind a filter that skipped it. Done as
+          # a second check because `case` stops at the first matching arm.
           case "$changed" in
-            *"$SELF"*) python=true; ui=true ;;
+            *"$SELF"* | *.github/workflows/*) python=true; ui=true ;;
           esac
           echo "python=$python" >> "$GITHUB_OUTPUT"
           echo "ui=$ui" >> "$GITHUB_OUTPUT"

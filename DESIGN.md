@@ -420,7 +420,8 @@ Design rules, and why each exists:
 | Never rewrite an existing object without `--force` | The bucket copy is at least as trustworthy as a fresh download |
 
 Commands: `python3 -m tgpc dispatch` (incremental), `--dry-run`, `--force`,
-`--limit N`, `--write-fallback` (regenerate the listing route's stale list).
+`--limit N`. The listing is rendered server-side from the R2 binding, so there
+is no generated fallback list to refresh.
 
 The sync is deliberately *only* fetch-and-store. It does not mirror to Drive, it
 does not run a parity audit, and it does not maintain a local cache: R2 is the

@@ -157,7 +157,6 @@ def _run_dispatch(
     dry_run: bool = False,
     force: bool = False,
     limit: int | None = None,
-    write_fallback: bool = False,
 ) -> None:
     """Copy newly published council dispatch PDFs into R2."""
     from tgpc.dispatch import sync_dispatch
@@ -167,7 +166,6 @@ def _run_dispatch(
             dry_run=dry_run,
             force=force,
             limit=limit,
-            write_fallback=write_fallback,
         )
     print(
         f"Dispatch lists: {report.published} published, {report.already_present} already in R2, "
@@ -359,11 +357,6 @@ def main():
         "--force", action="store_true", help="Re-upload every published file, not just the missing ones"
     )
     dispatch_parser.add_argument("--limit", type=int, default=None, help="Upload at most N files this run")
-    dispatch_parser.add_argument(
-        "--write-fallback",
-        action="store_true",
-        help="Regenerate the listing route's stale FALLBACK_FILES from the bucket",
-    )
 
     # Validate-dg command (offline: re-check L1 contacts, no website contact)
     validate_dg_parser = subparsers.add_parser("validate-dg", help="Offline validation pass over dg_contacts.jsonl")
@@ -633,7 +626,6 @@ def main():
             dry_run=args.dry_run,
             force=args.force,
             limit=args.limit,
-            write_fallback=args.write_fallback,
         )
     elif args.command == "quota":
         with Phase("Show service quotas", 1, 1):

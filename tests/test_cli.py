@@ -119,14 +119,14 @@ class DispatchTests(unittest.TestCase):
             published=242, already_present=220, missing=22, uploaded=22, newest="DL16102026.pdf"
         )
         with (
-            patch.object(sys, "argv", ["tgpc", "dispatch", "--dry-run", "--force", "--limit", "5", "--write-fallback"]),
+            patch.object(sys, "argv", ["tgpc", "dispatch", "--dry-run", "--force", "--limit", "5"]),
             patch.object(dispatch_mod, "sync_dispatch", return_value=report) as sync,
             patch.object(cli, "Phase", lambda *a, **kw: contextlib.nullcontext()),
             contextlib.redirect_stdout(io.StringIO()) as out,
         ):
             cli.main()
 
-        sync.assert_called_once_with(dry_run=True, force=True, limit=5, write_fallback=True)
+        sync.assert_called_once_with(dry_run=True, force=True, limit=5)
         self.assertIn("242 published", out.getvalue())
         self.assertIn("DL16102026.pdf", out.getvalue())
 
@@ -352,7 +352,7 @@ class ScrapeFlowTests(unittest.TestCase):
 
         self.assertEqual(calls, ["update", "dispatch"])
         mgr.sync_to_r2.assert_called_once()
-        sync.assert_called_once_with(dry_run=False, force=False, limit=None, write_fallback=False)
+        sync.assert_called_once_with(dry_run=False, force=False, limit=None)
 
     def test_scrape_keeps_warp_up_until_the_run_ends(self):
         import tgpc.dispatch as dispatch_mod
