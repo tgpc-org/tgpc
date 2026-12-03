@@ -16,7 +16,7 @@ The naming rules are load-bearing: `/api/dispatch/[name]` rejects anything that
 is not `DL<6 digits>[A-Z].pdf`, so a file synced under the council's own name
 (`Dispatch list 16-10-2026.pdf`) would sit in the bucket and never be listed.
 
-Run: `python -m tgpc dispatch [--dry-run] [--force] [--write-fallback]`.
+Run: `python -m tgpc dispatch [--dry-run] [--force] [--limit N]`.
 """
 
 from __future__ import annotations
@@ -45,10 +45,6 @@ DISPATCH_PAGE = f"{SOURCE_HOST}/site/dispatchListOfRegCert"
 # R2 key prefix every dispatch PDF lives under (must match DISPATCH_PREFIX in
 # ui/src/lib/dispatchNames.ts).
 R2_PREFIX = "dispatch/"
-
-# The stale-list fallback in the listing route is generated from the bucket, so
-# it is refreshed from the same listing this module already has.
-FALLBACK_TS = Path("ui/src/routes/api/dispatch/+server.ts")
 
 # Smallest plausible dispatch PDF. A council list is tens of KB; anything under
 # this is an error page or a truncated body, not a dispatch list.
@@ -92,10 +88,12 @@ class SyncReport:
     already_present: int = 0
     missing: int = 0
     uploaded: int = 0
+    unavailable: int = 0
     failed: int = 0
     dry_run: bool = False
     newest: str = ""
     skipped_names: List[str] = field(default_factory=list)
+    unavailable_names: List[str] = field(default_factory=list)
     failed_names: List[str] = field(default_factory=list)
 
 
@@ -155,38 +153,6 @@ def parse_dispatch_page(html: str) -> Tuple[List[DispatchPdf], List[str]]:
 
 def _entry_date(name: str) -> date:
     return date(int(name[6:10]), int(name[4:6]), int(name[2:4]))
-
-
-def render_fallback(names: Sequence[str], per_line: int = 4) -> str:
-    """Render the generated `const FALLBACK_FILES = [...]` block."""
-    rows = ["  " + ", ".join(f"'{n}'" for n in names[i : i + per_line]) for i in range(0, len(names), per_line)]
-    return "const FALLBACK_FILES = [\n" + ",\n".join(rows) + "\n];"
-
-
-def update_fallback_file(path: Path, names: Sequence[str], today: Optional[date] = None) -> bool:
-    """Rewrite the fallback list in the listing route from the live bucket.
-
-    The route comment says to regenerate this from the bucket rather than edit
-    it by hand, because an entry here is a file the page offers when R2 cannot
-    be listed. Returns True when the file changed.
-    """
-    text = path.read_text(encoding="utf-8")
-    block = render_fallback(sorted(names))
-    updated, count = re.subn(r"const FALLBACK_FILES = \[.*?\n\];", block, text, flags=re.S)
-    if count != 1:
-        raise ValueError(f"{path}: expected exactly one FALLBACK_FILES block, found {count}")
-    stamp = (today or date.today()).isoformat()
-    updated, count = re.subn(
-        r"(prefix dispatch/\) on )\d{4}-\d{2}-\d{2} - \d+ objects",
-        rf"\g<1>{stamp} - {len(names)} objects",
-        updated,
-    )
-    if count != 1:
-        raise ValueError(f"{path}: could not update the provenance comment")
-    if updated == text:
-        return False
-    path.write_text(updated, encoding="utf-8")
-    return True
 
 
 def r2_client_from_env() -> R2Client:
@@ -284,16 +250,14 @@ def sync_dispatch(
     dry_run: bool = False,
     force: bool = False,
     limit: Optional[int] = None,
-    write_fallback: bool = False,
     client: Optional[R2Client] = None,
     session: Optional[requests.Session] = None,
     workdir: Optional[Path] = None,
 ) -> SyncReport:
     """Sync every published dispatch list the bucket is missing.
 
-    `dry_run` lists the work without touching the network, the bucket or the
-    fallback list; `limit` caps uploads per run; `write_fallback` rewrites the
-    listing route's stale-list from the resulting bucket listing.
+    `dry_run` lists the work without touching the network or the bucket;
+    `limit` caps uploads per run.
     """
     if client is None:
         load_credentials()
@@ -335,6 +299,13 @@ def sync_dispatch(
             logger.info(f"dispatch: uploaded {entry.name} ({entry.date.isoformat()})")
         except requests.HTTPError as exc:
             if getattr(exc.response, "status_code", None) == 404:
+                # The council links the file but does not host it. Retrying
+                # cannot fix their server, so it is not a failed upload — but
+                # it must still be visible in the summary, otherwise
+                # "12 missing, 5 uploaded, 0 failed" reads like 7 uploads
+                # vanished.
+                report.unavailable += 1
+                report.unavailable_names.append(entry.name)
                 logger.debug(f"dispatch: {entry.name} linked but not hosted by the council (HTTP 404)")
             else:
                 report.failed += 1
@@ -345,12 +316,10 @@ def sync_dispatch(
             report.failed_names.append(entry.name)
             logger.warning(f"dispatch: {entry.name} failed: {exc}")
 
-    if write_fallback:
-        try:
-            names = syncer.bucket_names()
-            changed = update_fallback_file(FALLBACK_TS, sorted(names))
-            logger.info(f"dispatch: fallback list {'updated' if changed else 'already current'} ({len(names)} files)")
-        except Exception as exc:
-            logger.warning(f"dispatch: fallback list not updated: {exc}")
+    if report.unavailable:
+        logger.info(
+            f"dispatch: {report.unavailable} published file(s) unavailable at source "
+            f"(HTTP 404): {', '.join(report.unavailable_names)}"
+        )
 
     return report

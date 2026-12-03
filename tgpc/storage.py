@@ -195,19 +195,13 @@ class BackupManager:
         # List backups and delete old ones (keep newest 30, skip very large ones)
         try:
             objects = client.list_objects("backups/")
-            objects = sorted(objects, key=lambda o: o["Size"], reverse=True)  # largest first
-            if len(objects) > 30:
-                new_backup_size = objects[0]["Size"] if objects else 0
-                for obj in objects[30:]:
-                    obj_size = obj["Size"]
-                    # Don't delete if this backup is >50% larger than the newest (likely a good full backup)
-                    if obj_size > new_backup_size * 1.5:
-                        logger.info(
-                            f"Keeping large R2 backup (size {obj_size} vs newest {new_backup_size}): {obj['Key']}"
-                        )
-                        continue
-                    client.delete_object(obj["Key"])
-                    logger.info(f"Removed old R2 backup: {obj['Key']}")
+            # Keys are `rph_backup_YYYYmmdd_HHMMSS.json`, so reverse key order
+            # is newest-first. Sorting by size put a huge old backup first and
+            # could rotate away the newest restore point.
+            objects = sorted(objects, key=lambda o: o["Key"], reverse=True)
+            for obj in objects[30:]:
+                client.delete_object(obj["Key"])
+                logger.info(f"Removed old R2 backup: {obj['Key']}")
         except Exception as e:
             logger.warning(f"Failed to list/delete old R2 backups: {e}")
             # Don't fail the upload for cleanup errors
