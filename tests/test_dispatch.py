@@ -225,8 +225,10 @@ class SyncRunTests(unittest.TestCase):
         self.assertIn("dispatch/DL01062024.pdf", r2.puts)
         self.assertIn("dispatch/DL16102026.pdf", r2.puts)
 
-    def test_a_council_404_is_reported_but_does_not_fail_the_run(self):
-        # A 404 is logged as a warning but does not fail the run
+    def test_a_council_404_is_reported_as_unavailable_not_failed(self):
+        # The council links the file but does not host it. That must not fail
+        # the run, but it must be counted so the summary cannot look like the
+        # upload silently vanished.
         missing_url = "https://pharmacycouncil.telangana.gov.in/pdf/Dispatch list of Registration Certificates/Dispatch list 16-10-2026.pdf"
         with tempfile.TemporaryDirectory() as tmp:
             session = FakeSession(missing={missing_url})
@@ -237,8 +239,9 @@ class SyncRunTests(unittest.TestCase):
                 client=r2,
                 workdir=Path(tmp),
             )
-        # 404 is logged as warning but does not increment failed count
         self.assertEqual(report.failed, 0)
+        self.assertEqual(report.unavailable, 1)
+        self.assertEqual(report.unavailable_names, ["DL16102026.pdf"])
         self.assertEqual(report.uploaded, 4)  # the other 4 still uploaded
 
     def test_a_non_404_http_error_is_a_failure(self):

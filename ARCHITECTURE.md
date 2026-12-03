@@ -386,10 +386,12 @@ source-unavailable classification), and the photo pipeline
 - Files in the bucket that the council no longer links are left alone, never
   deleted — the portal may still have served them. 13 were in that state on
   2026-11-02, including the newest-on-source `DL14072026.pdf`.
-- A council link that 404s is logged at debug level and does not fail the run
-  (7 of 241 on 2026-11-02: 17-06-2019, 11-07-2021, 25-06-2023, 27-06-2023,
-  10-07-2023, 18-07-2023, 07-10-2026). Retrying cannot fix their server. Every
-  other failure exits 1.
+- A council link that 404s does not fail the run (7 of 241 on 2026-11-02:
+  17-06-2019, 11-07-2021, 25-06-2023, 27-06-2023, 10-07-2023, 18-07-2023,
+  07-10-2026). Retrying cannot fix their server. It is reported separately as
+  `N unavailable at source (404)` in the run summary and in one INFO line with
+  the affected names, so `12 missing, 5 uploaded, 0 failed` can never read as
+  seven lost uploads. Every other failure exits 1.
 - The listing is server-rendered from the R2 binding in
   `ui/src/routes/dispatch/+page.server.ts`; there is no public listing API and
   no generated fallback block in the route to maintain.

@@ -169,7 +169,8 @@ def _run_dispatch(
         )
     print(
         f"Dispatch lists: {report.published} published, {report.already_present} already in R2, "
-        f"{report.missing} missing, {report.uploaded} uploaded, {report.failed} failed "
+        f"{report.missing} missing, {report.uploaded} uploaded, "
+        f"{report.unavailable} unavailable at source (404), {report.failed} failed "
         f"(newest {report.newest or 'none'})"
     )
     if report.failed_names:

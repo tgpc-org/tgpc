@@ -116,7 +116,13 @@ class DispatchTests(unittest.TestCase):
         import tgpc.dispatch as dispatch_mod
 
         report = dispatch_mod.SyncReport(
-            published=242, already_present=220, missing=22, uploaded=22, newest="DL16102026.pdf"
+            published=242,
+            already_present=220,
+            missing=22,
+            uploaded=15,
+            unavailable=7,
+            unavailable_names=["DL16102026.pdf"],
+            newest="DL16102026.pdf",
         )
         with (
             patch.object(sys, "argv", ["tgpc", "dispatch", "--dry-run", "--force", "--limit", "5"]),
@@ -128,6 +134,7 @@ class DispatchTests(unittest.TestCase):
 
         sync.assert_called_once_with(dry_run=True, force=True, limit=5)
         self.assertIn("242 published", out.getvalue())
+        self.assertIn("7 unavailable at source (404)", out.getvalue())
         self.assertIn("DL16102026.pdf", out.getvalue())
 
     def test_dispatch_exits_non_zero_when_a_file_failed(self):

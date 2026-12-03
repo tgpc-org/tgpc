@@ -88,10 +88,12 @@ class SyncReport:
     already_present: int = 0
     missing: int = 0
     uploaded: int = 0
+    unavailable: int = 0
     failed: int = 0
     dry_run: bool = False
     newest: str = ""
     skipped_names: List[str] = field(default_factory=list)
+    unavailable_names: List[str] = field(default_factory=list)
     failed_names: List[str] = field(default_factory=list)
 
 
@@ -297,6 +299,13 @@ def sync_dispatch(
             logger.info(f"dispatch: uploaded {entry.name} ({entry.date.isoformat()})")
         except requests.HTTPError as exc:
             if getattr(exc.response, "status_code", None) == 404:
+                # The council links the file but does not host it. Retrying
+                # cannot fix their server, so it is not a failed upload — but
+                # it must still be visible in the summary, otherwise
+                # "12 missing, 5 uploaded, 0 failed" reads like 7 uploads
+                # vanished.
+                report.unavailable += 1
+                report.unavailable_names.append(entry.name)
                 logger.debug(f"dispatch: {entry.name} linked but not hosted by the council (HTTP 404)")
             else:
                 report.failed += 1
@@ -306,5 +315,11 @@ def sync_dispatch(
             report.failed += 1
             report.failed_names.append(entry.name)
             logger.warning(f"dispatch: {entry.name} failed: {exc}")
+
+    if report.unavailable:
+        logger.info(
+            f"dispatch: {report.unavailable} published file(s) unavailable at source "
+            f"(HTTP 404): {', '.join(report.unavailable_names)}"
+        )
 
     return report
