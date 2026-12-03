@@ -195,7 +195,7 @@ python3 -m tgpc scrape              # update + sync + enrich + dispatch in ONE p
 python3 -m tgpc update --no-sync    # Scrape only, skip cloud sync
 python3 -m tgpc update --force      # Override the 100-churn/1000-new safety caps
 python3 -m tgpc sync                # Sync to all destinations
-python3 -m tgpc dispatch            # Copy newly published council dispatch-list PDFs into R2 (--dry-run, --force, --limit, --write-fallback)
+python3 -m tgpc dispatch            # Copy newly published council dispatch-list PDFs into R2 (--dry-run, --force, --limit)
 python3 -m tgpc enrich              # Enrich records (photo, gender, status, validity) for pending records
 python3 -m tgpc retry-photos        # Retry uploading failed photos from data/webp/ to R2
 python3 -m tgpc quota               # Show free quota usage for all services
@@ -386,13 +386,15 @@ source-unavailable classification), and the photo pipeline
 - Files in the bucket that the council no longer links are left alone, never
   deleted — the portal may still have served them. 13 were in that state on
   2026-11-02, including the newest-on-source `DL14072026.pdf`.
-- A council link that 404s is logged at debug level and does not fail the run
-  (7 of 241 on 2026-11-02: 17-06-2019, 11-07-2021, 25-06-2023, 27-06-2023,
-  10-07-2023, 18-07-2023, 07-10-2026). Retrying cannot fix their server. Every
-  other failure exits 1.
-- `--write-fallback` regenerates the listing route's stale `FALLBACK_FILES`
-  block from the resulting bucket listing and restamps its provenance comment
-  (the route comment says to regenerate rather than hand-edit).
+- A council link that 404s does not fail the run (7 of 241 on 2026-11-02:
+  17-06-2019, 11-07-2021, 25-06-2023, 27-06-2023, 10-07-2023, 18-07-2023,
+  07-10-2026). Retrying cannot fix their server. It is reported separately as
+  `N unavailable at source (404)` in the run summary and in one INFO line with
+  the affected names, so `12 missing, 5 uploaded, 0 failed` can never read as
+  seven lost uploads. Every other failure exits 1.
+- The listing is server-rendered from the R2 binding in
+  `ui/src/routes/dispatch/+page.server.ts`; there is no public listing API and
+  no generated fallback block in the route to maintain.
 - **The module does nothing else.** It does not mirror to Drive, does not keep a
   local archive, and does not run a parity audit: R2 is the serving copy and
   object storage is durable, so a second copy was extra moving parts without a
@@ -860,7 +862,7 @@ Per-file breakdown:
 | `test_quota.py` | 8 | Quota reporter helpers (ref parsing, formatting) and every `check_*` fail-closed path on missing credentials |
 | `test_inactive_sweep.py` | 19 | JSONL parsing (good/bad lines), checkpoint save/load roundtrip and corrupt-checkpoint fallback, resume skipping completed batches, partial-run slicing, `_sweep_regs` outcome counting + dedupe of already-known actives + per-record error isolation + parallel worker coverage + one-bar offset, batch loop checkpointing, CLI flag wiring |
 | `test_cli.py` | 31 | `python3 -m tgpc` dispatch: which Manager method each subcommand reaches, a failed destination exits 1, `update` delta/removal/no-change paths, `--no-sync` skipping every cloud step, the `fetch-dg` guards (`--no-resume` refuses to wipe a checkpoint, no IDs is a usage error, worker override clamps to 16), `dispatch` flags passed through and a failed upload exiting 1, WARP ownership (never disconnects a connection it did not open), creds set/list/delete |
-| `test_dispatch.py` | 20 | Dispatch-list sync: every council naming scheme normalised to `DLDDMMYYYY[suffix].pdf`, impossible dates and unrelated PDFs rejected, page parsing (dedupe, date sort, `jsessionid` stripped), missing-only plan, download/upload verification (error pages and size mismatches refused), a council 404 logged without failing the run, and the generated `FALLBACK_FILES` rewrite |
+| `test_dispatch.py` | 18 | Dispatch-list sync: every council naming scheme normalised to `DLDDMMYYYY[suffix].pdf`, impossible dates and unrelated PDFs rejected, page parsing (dedupe, date sort, `jsessionid` stripped), missing-only plan, download/upload verification (error pages and size mismatches refused), and a council 404 logged without failing the run |
 | `test_enrich_actives.py` | 8 | The phase-3 upsert: identity mismatch refused, NULL serials do not collide, photo upload→link→delete and the failed-upload keep, `--limit`/`--workers` paths, missing-from-source counted as failed |
 | `test_bugfix_regressions.py` | 18 | Restore-to-temp validation, backup rotation, release return codes, `--force` overrides, DetailError vs absence |
 | `test_security_audit_regressions.py` | 27 | Audit remediations: DG PII RLS posture, DG artifacts kept out of the public R2 bucket, report-email HTML escaping, rclone temp paths, photo redirect validation, backup restore validation, DG Storage bucket publicity gate |

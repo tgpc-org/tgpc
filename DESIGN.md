@@ -415,12 +415,13 @@ Design rules, and why each exists:
 | Fetch **only** what the bucket is missing | The archive is the asset; re-downloading 241 PDFs every run is waste and risk |
 | Verify stored size after upload | A half-written object would serve a corrupt PDF |
 | Refuse non-PDF bodies (`%PDF` magic + minimum size) | An error page saved as `.pdf` is worse than a missing file |
-| A council 404 is a debug line, not a failure | Seven links 404 at source and cannot be fixed by retrying; failing the run every day trains the operator to ignore failures |
+| A council 404 is counted as unavailable, not a failure | Seven links 404 at source and cannot be fixed by retrying; failing the run every day trains the operator to ignore failures, but hiding the count makes the summary misleading |
 | Never delete bucket objects the council stopped linking | The council deletes its own files; the archive's job is to outlive that |
 | Never rewrite an existing object without `--force` | The bucket copy is at least as trustworthy as a fresh download |
 
 Commands: `python3 -m tgpc dispatch` (incremental), `--dry-run`, `--force`,
-`--limit N`, `--write-fallback` (regenerate the listing route's stale list).
+`--limit N`. The listing is rendered server-side from the R2 binding, so there
+is no generated fallback list to refresh.
 
 The sync is deliberately *only* fetch-and-store. It does not mirror to Drive, it
 does not run a parity audit, and it does not maintain a local cache: R2 is the
@@ -440,7 +441,7 @@ worked around.
 | Corrupt R2 backup | `validate_rph_backup` | Falls through to older backup | None, automatic |
 | Enrichment identity mismatch | Registration/name/father/category compare | Record not written, counted as error | Fix parser, re-run |
 | Photo upload size mismatch | `head_object` compare | Upload rejected, local file kept for retry | `tgpc retry-photos` |
-| Council PDF 404 | HTTP status | Debug log, run continues | None — unrecoverable |
+| Council PDF 404 | HTTP status | Counted as `unavailable at source (404)`, run continues | None — unrecoverable |
 | Council deletes an archived PDF | Bucket object still present | Portal keeps serving it | None |
 | Supabase slow/down | `/api/health` latency + 503 | Public proxies answer 502; UI shows retry | Check status page |
 | Stale data | `/api/health` `last_sync` age | `degraded` with hours | Run `make scrape` |
@@ -581,7 +582,7 @@ endpoint you check when you care.
 | 90% floor abort | Trust the scrape | One truncated response would otherwise delete most of the register everywhere |
 | R2 as the only dispatch copy | Local mirror + Drive + parity audit | R2 is the serving copy and durable; extra copies added moving parts without a user-visible benefit |
 | Immutable dispatch filenames | Keep council filenames | The download route has one accepted grammar; normalising at capture time makes every future file serveable |
-| 404s as debug, not failure | Fail the run | Seven links are permanently dead; a daily red run teaches the operator to ignore red |
+| 404s as unavailable, not failure | Fail the run | Seven links are permanently dead; a daily red run teaches the operator to ignore red, so count them separately instead |
 | Profile HTML edge-cached | Re-query Postgres per request | 77k crawlable pages would otherwise be 77k reads/day |
 | No scheduled health prober | 6-hourly cron | Nobody read the result; `/api/health` is the check of record |
 | Auto-merge all dependency PRs | Manual review of majors | Audit gates fail only after an advisory exists; a red bump is auto-closed and retried |

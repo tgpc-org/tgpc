@@ -117,17 +117,29 @@ class RestoreTests(unittest.TestCase):
 
 
 class RotationBaselineTests(unittest.TestCase):
-    def test_baseline_is_newest_not_oldest(self):
+    def test_rotation_keeps_newest_and_deletes_old_tail_by_age(self):
+        """Rotation is by age (key order), never by size.
+
+        The list arrives shuffled so a size sort cannot pass. The keep-30
+        cutoff is based on the newest-first order; backups past it are deleted
+        even if they are very large (age is the only criterion now).
+        """
         with tempfile.TemporaryDirectory() as temp_dir:
             manager = make_manager(temp_dir)
             deleted = []
+            newest = "backups/rph_backup_20260101_000000.json"
+            large = "backups/rph_backup_20200301_000000.json"
+            huge = "backups/rph_backup_20200101_000000.json"
+            small = "backups/rph_backup_20200201_000000.json"
 
-            # Oldest is HUGE, newest is tiny; candidate is 2x newest.
+            # 30 one-MB backups from 20210101..20210130 fill the keep window
+            # after newest, pushing the old candidates past the cutoff.
             contents = [
-                {"Key": "backups/rph_backup_20200101_000000.json", "Size": 20_000_000},
-                *[{"Key": f"backups/rph_backup_202101{i:02d}_000000.json", "Size": 1_000_000} for i in range(1, 30)],
-                {"Key": "backups/rph_backup_20260101_000000.json", "Size": 1_000_000},  # newest
-                {"Key": "backups/rph_backup_20200301_000000.json", "Size": 2_000_000},  # candidate past #30
+                *[{"Key": f"backups/rph_backup_202101{i:02d}_000000.json", "Size": 1_000_000} for i in range(1, 31)],
+                {"Key": huge, "Size": 20_000_000},
+                {"Key": newest, "Size": 1_000_000},
+                {"Key": small, "Size": 500_000},
+                {"Key": large, "Size": 2_000_000},
             ]
 
             env = {
@@ -142,9 +154,12 @@ class RotationBaselineTests(unittest.TestCase):
                     mock_client.delete_object.side_effect = lambda key: deleted.append(key)
                     mock_r2_cls.return_value = mock_client
                     self.assertTrue(manager.backup_manager._upload_to_r2(Path(temp_dir) / "rph.json"))
-            # 2M > 1.5x newest (1M) so it must be KEPT. Old code used the
-            # 20M oldest as baseline and would have deleted it.
-            self.assertNotIn("backups/rph_backup_20200301_000000.json", deleted)
+
+            # Everything past the newest+30 cutoff is deleted by age.
+            self.assertIn(small, deleted)
+            self.assertIn(large, deleted)
+            self.assertIn(huge, deleted)
+            self.assertNotIn(newest, deleted)
 
 
 class ReleaseReturnCodeTests(unittest.TestCase):
