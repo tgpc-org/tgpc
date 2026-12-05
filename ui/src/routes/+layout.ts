@@ -1,5 +1,6 @@
 import type { LayoutLoad } from './$types';
 import type { Stats } from '#lib/types.js';
+import { formatIstTimestamp } from '#lib/dates.js';
 
 export const load: LayoutLoad = async ({ fetch }) => {
   let stats: Stats | null = null;
@@ -25,7 +26,7 @@ export const load: LayoutLoad = async ({ fetch }) => {
           QP: d.stats.QP ?? 0
         };
       }
-      if (typeof d?.lastSync === 'string') lastSync = d.lastSync;
+      if (typeof d?.lastSync === 'string') lastSync = formatIstTimestamp(d.lastSync);
     }
   } catch {}
 

@@ -4,6 +4,7 @@
 // resolve them the same as the extensionless form.
 import type { PharmacistRecord, Notice, DispatchFile, Stats, Category } from './types.ts';
 import { MAX_SEARCH_RESULTS } from './searchLimits.ts';
+import { formatIstTimestamp } from './dates.ts';
 
 /**
  * Why a browser-side call failed, described in terms the UI can act on.
@@ -176,20 +177,7 @@ export async function getLastSync(): Promise<string> {
     if (!r.ok) return '';
     const d = await r.json();
     if (typeof d?.lastSync !== 'string' || !d.lastSync) return '';
-    return new Date(d.lastSync)
-      .toLocaleString('en-IN', {
-        timeZone: 'Asia/Kolkata',
-        weekday: 'short',
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-        hour12: false
-      })
-      .toUpperCase()
-      .replace(/,/g, '');
+    return formatIstTimestamp(d.lastSync);
   } catch {
     return '';
   }

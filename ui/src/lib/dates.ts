@@ -14,6 +14,31 @@ const MONTH_INDEX: Record<string, number> = {
   Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11
 };
 
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+const IST_OFFSET_MS = (5 * 60 + 30) * 60 * 1000;
+
+/**
+ * ISO/UTC timestamp → fixed IST wall-clock text.
+ *
+ * Manual arithmetic instead of `toLocaleString(..., { timeZone })`: the
+ * Cloudflare Workers runtime lacks full ICU, where that call can throw and
+ * blank the whole stats payload. The `last_sync` value is stored as UTC, but
+ * every surface that shows it must say IST explicitly.
+ */
+export function formatIstTimestamp(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const time = Date.parse(iso);
+  if (Number.isNaN(time)) return '';
+  const d = new Date(time + IST_OFFSET_MS);
+  const day = String(d.getUTCDate()).padStart(2, '0');
+  const month = MONTHS[d.getUTCMonth()].toUpperCase();
+  const year = d.getUTCFullYear();
+  const hh = String(d.getUTCHours()).padStart(2, '0');
+  const mm = String(d.getUTCMinutes()).padStart(2, '0');
+  const ss = String(d.getUTCSeconds()).padStart(2, '0');
+  return `${WEEKDAYS[d.getUTCDay()].toUpperCase()} ${day} ${month} ${year} ${hh}:${mm}:${ss} IST`;
+}
+
 /** "DD-Mon-YYYY" — the registry's verbatim validity_date format. */
 const DDMONYYYY_RE = /^(\d{2})-([A-Za-z]{3})-(\d{4})$/;
 
