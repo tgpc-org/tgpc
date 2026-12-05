@@ -167,8 +167,8 @@ Why a separate table rather than columns on `rph`:
 
 ### 5.3 `public.metadata` and `public.rate_limit`
 
-- `metadata.last_sync` — ISO timestamp the UI shows as "last sync"; the thing
-  `/api/health` ages.
+- `metadata.last_sync` — UTC ISO timestamp the UI renders as "last sync" in
+  IST (fixed `+05:30`, explicit `IST` label); the thing `/api/health` ages.
 - `rate_limit` — shared fixed-window counters keyed by SHA-256, so it is a
   limiter and not an address log (`bump_rate_limit` RPC).
 

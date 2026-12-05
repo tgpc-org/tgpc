@@ -62,9 +62,9 @@ async function buildStats(platform: App.Platform | undefined): Promise<Response>
     let lastSync = '';
     if (syncR.ok) {
       const rows = await syncR.json();
-      // Raw ISO only — locale formatting happens in the browser, whose ICU
-      // is complete. Workers runtimes may lack it (RangeError), which would
-      // 502 this whole endpoint and blank the stats strip.
+      // Raw ISO only — the layout formats it as IST with manual arithmetic.
+      // Workers runtimes may lack full ICU (toLocaleString with a timeZone
+      // can throw), which would 502 this endpoint and blank the stats strip.
       if (Array.isArray(rows) && typeof rows[0]?.value === 'string') {
         lastSync = rows[0].value;
       }

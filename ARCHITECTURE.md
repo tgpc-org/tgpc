@@ -316,7 +316,8 @@ source-unavailable classification), and the photo pipeline
 **`Manager.sync_to_supabase()`**:
 - Reads `SUPABASE_URL`, `SUPABASE_SECRET_KEY` from env
 - Creates Supabase client, batch upserts to `rph` table (1000/batch, `on_conflict="registration_number"`)
-- Updates `metadata.last_sync` timestamp
+- Updates `metadata.last_sync` with a UTC ISO timestamp (the UI always renders
+  it as IST)
 
 **`Manager.sync_to_supabase_storage()`**:
 - POSTs `rph.json` to `{url}/storage/v1/object/tgpc/rph.json` with `x-upsert: true`
