@@ -246,6 +246,36 @@ class SyncToEmailTests(unittest.TestCase):
             self.assertEqual(kwargs["json"]["to"], ["to@example.com"])
             self.assertIn("NEW (1)", kwargs["json"]["text"])
 
+    def test_changed_records_show_field_diffs_in_email(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            manager = make_manager(temp_dir)
+            manager._last_update_details = {
+                "new_details": [],
+                "modified_details": ["TG083632 - MOHAMMED ZARAFATH MUJTABA (BPharm)"],
+                "modified_changes": {
+                    "TG083632": ["Name: MOHAMMED ZARAFATH → MOHAMMED ZARAFATH MUJTABA"],
+                },
+                "removed_details": [],
+                "new_cat_stats": {},
+                "rem_cat_stats": {},
+                "mod_cat_stats": {"BPharm": 1},
+                "total_records": 100,
+            }
+            env = {"RESEND_API_KEY": "k", "NOTIFICATION_EMAIL": "to@example.com"}
+            resp = MagicMock(ok=True, text='{"id":"abc"}')
+            with patch("tgpc.manager.os.environ", env):
+                with patch("tgpc.manager.requests.post", return_value=resp) as post:
+                    self.assertTrue(manager.sync_to_email())
+
+            payload = post.call_args.kwargs["json"]
+            self.assertIn("CHANGES (1):", payload["text"])
+            self.assertIn(
+                "TG083632 - MOHAMMED ZARAFATH MUJTABA (BPharm)\n"
+                "  ↳ Name: MOHAMMED ZARAFATH → MOHAMMED ZARAFATH MUJTABA",
+                payload["text"],
+            )
+            self.assertIn("↳ Name: MOHAMMED ZARAFATH → MOHAMMED ZARAFATH MUJTABA", payload["html"])
+
     def test_api_error_is_reported_as_failure(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             manager = make_manager(temp_dir)
