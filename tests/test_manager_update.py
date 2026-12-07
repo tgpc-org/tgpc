@@ -139,6 +139,28 @@ class ManagerUpdateTests(unittest.TestCase):
 
             os.unlink(github_output)
 
+    def test_update_logs_field_level_changes(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            existing = [record("A1", "Alpha Old", "F1", "BPharm", 2)]
+            fresh = [record("A1", "Alpha New", "F1", "BPharm", 3)]
+
+            manager = self._make_manager(temp_dir, fresh)
+            manager.file_manager.save(existing)
+
+            with self.assertLogs("tgpc.manager", level="INFO") as logs:
+                manager.run_daily_update()
+
+            output = "\n".join(logs.output)
+            self.assertIn("Changed records (1):", output)
+            self.assertIn(
+                "A1 - Alpha New (BPharm): Name: Alpha Old → Alpha New; Serial number: 2 → 3",
+                output,
+            )
+            self.assertEqual(
+                manager._last_update_details["modified_changes"],
+                {"A1": ["Name: Alpha Old → Alpha New", "Serial number: 2 → 3"]},
+            )
+
     def test_update_outputs_deterministic_detail_order(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             existing = [

@@ -413,6 +413,7 @@ def sync_to_email(manager):
     new = data.get("new_details", [])
     mod = data.get("modified_details", [])
     rem = data.get("removed_details", [])
+    mod_changes = data.get("modified_changes") or {}
 
     if not new and not mod and not rem:
         logger.info("No changes — skipping email")
@@ -440,7 +441,7 @@ def sync_to_email(manager):
         m = re.search(r"(\d+)", s)
         return int(m.group(1)) if m else 0
 
-    def fmt_html(title, items, color):
+    def fmt_html(title, items, color, changes=None):
         if not items:
             return ""
         grouped = {}
@@ -456,6 +457,10 @@ def sync_to_email(manager):
                 reg = html_escape(parts[0])
                 name = html_escape(re.sub(r"\s*\(.*?\)$", "", parts[1] if len(parts) > 1 else r).strip())
                 html += f'<div style="font-size:13px;color:#6b7280;padding:4px 0;"><span style="font-family:ui-monospace,monospace;">{reg}</span> - {name}</div>'  # noqa: E501
+                for change in (changes or {}).get(parts[0], []):
+                    html += (
+                        f'<div style="font-size:12px;color:#9ca3af;padding:0 0 2px 16px;">↳ {html_escape(change)}</div>'  # noqa: E501
+                    )
             html += "</div>"
         return html + "</div>"
 
@@ -468,14 +473,25 @@ def sync_to_email(manager):
         '<div style="max-width:600px;">'
         f'<h2 style="margin:0;font-size:17px;line-height:1.2;"><span style="color:#00cc66;">TGPC</span> <span style="color:#ef4444;">RPh</span> <span style="color:#9ca3af;">Index</span> Sync Report</h2>'  # noqa: E501
         f'<div style="color:#6b7280;font-size:12px;margin-bottom:30px;font-weight:500;">{sync_time}</div>'
-        f"{fmt_html('🌱 NEW', new_t, '#00cc66')}{fmt_html('🌀 CHANGES', mod_t, '#2563eb')}{fmt_html('❌ REMOVALS', rem_t, '#ef4444')}"  # noqa: E501
+        f"{fmt_html('🌱 NEW', new_t, '#00cc66')}{fmt_html('🌀 CHANGES', mod_t, '#2563eb', mod_changes)}{fmt_html('❌ REMOVALS', rem_t, '#ef4444')}"  # noqa: E501
         '<div style="margin-top:15px;font-size:11px;color:#9ca3af;padding-top:10px;">'
         '<div style="font-weight:700;"><span style="color:#00cc66;">TGPC</span> <span style="color:#ef4444;">RPh</span> <span style="color:#9ca3af;">Index</span></div>'  # noqa: E501
         "<div>Open-Source TGPC Pharmacist Data</div></div></div></body></html>"
     )
-    for label, items, total in [("NEW", new_t, new), ("CHANGES", mod_t, mod), ("REMOVALS", rem_t, rem)]:
-        if total:
-            text += f"{label} ({len(total)}):\n" + "\n".join(sorted(items, key=lambda x: (cat(x), reg_no(x)))) + "\n\n"
+
+    def fmt_text(label, items, changes=None):
+        if not items:
+            return ""
+        lines = []
+        for item in sorted(items, key=lambda x: (cat(x), reg_no(x))):
+            lines.append(item)
+            for change in (changes or {}).get(item.split(" - ", 1)[0], []):
+                lines.append(f"  ↳ {change}")
+        return f"{label} ({len(items)}):\n" + "\n".join(lines) + "\n\n"
+
+    text += fmt_text("NEW", new_t)
+    text += fmt_text("CHANGES", mod_t, mod_changes)
+    text += fmt_text("REMOVALS", rem_t)
     text += "---\nTGPC RPh Index\nOpen-Source TGPC Pharmacist Data"
 
     total = data.get("total_records", 0)

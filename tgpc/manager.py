@@ -41,6 +41,36 @@ from tgpc import merge_refresh as _merge_refresh  # noqa: F401
 
 logger = setup_logging("tgpc.manager")
 
+# Changes are usually a handful. A mass renumber would otherwise bury the
+# run summary, so spell out the first N and count the rest.
+MAX_LOGGED_CHANGES = 50
+_CORE_FIELDS = (
+    ("name", "Name"),
+    ("father_name", "Father name"),
+    ("category", "Category"),
+    ("serial_number", "Serial number"),
+)
+
+
+def record_changes(old: PharmacistRecord, new: PharmacistRecord) -> list:
+    """Field-level diffs for the fields `rph.json` stores.
+
+    Returns lines like ``Name: Old → New`` so both the run log and the email
+    report can say what actually changed, not just that something did.
+    """
+    changes = []
+    for field, label in _CORE_FIELDS:
+        before = getattr(old, field)
+        after = getattr(new, field)
+        if before != after:
+            changes.append(f"{label}: {before} → {after}")
+    return changes
+
+
+def describe_record_changes(old: PharmacistRecord, new: PharmacistRecord) -> str:
+    """Single log line summarising a changed record."""
+    return "; ".join(record_changes(old, new)) or "details changed"
+
 
 class Manager:
     """Main management class."""
@@ -420,6 +450,7 @@ class Manager:
             )
             modified_count = len(modified_ids)
             modified_details = [format_detail(current_map[rid]) for rid in modified_ids]
+            modified_changes = {rid: record_changes(existing_map[rid], current_map[rid]) for rid in modified_ids}
 
             # Category Statistics
             def get_cat_stats(ids, mapping):
@@ -456,10 +487,24 @@ class Manager:
                 modified_count,
                 removed_count,
             )
+            if modified_ids:
+                logger.info("Changed records (%d):", modified_count)
+                for rid in modified_ids[:MAX_LOGGED_CHANGES]:
+                    rec = current_map[rid]
+                    logger.info(
+                        "  🌀 %s - %s (%s): %s",
+                        rid,
+                        rec.name,
+                        rec.category,
+                        describe_record_changes(existing_map[rid], rec),
+                    )
+                if modified_count > MAX_LOGGED_CHANGES:
+                    logger.info("  … and %d more changed record(s)", modified_count - MAX_LOGGED_CHANGES)
 
             self._last_update_details = {
                 "new_details": new_details,
                 "modified_details": modified_details,
+                "modified_changes": modified_changes,
                 "removed_details": removed_details,
                 "new_cat_stats": new_cat_stats,
                 "rem_cat_stats": rem_cat_stats,
