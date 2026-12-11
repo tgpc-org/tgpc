@@ -13,6 +13,7 @@
     "prepare": "svelte-kit sync",
     "check": "svelte-check --threshold error",
     "check:colors": "node scripts/check-colors.mjs",
+    "check:budget": "node scripts/check-budget.mjs",
     "lint": "eslint src",
     "test:unit": "node --experimental-strip-types --test 'src/**/*.test.ts'",
     "test:e2e": "playwright test",
