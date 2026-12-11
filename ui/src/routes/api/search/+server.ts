@@ -2,6 +2,7 @@ import { envVal } from '#lib/server/appEnv.js';
 import { rateLimitedStrict } from '#lib/server/rateLimitShared.js';
 import { mintPhotoToken } from '#lib/server/photoToken.js';
 import { withoutPhotoUrl } from '#lib/server/publicRow.js';
+import { toPublicRecords } from '#lib/db/records.js';
 import type { RequestHandler } from './$types';
 
 const MAX_LIM = 200;
@@ -50,15 +51,20 @@ export const GET: RequestHandler = async (event) => {
       return new Response('Upstream error', { status: 502 });
     }
     const rows = await r.json();
-    const enriched = Array.isArray(rows)
-      ? rows.map((row) => {
-          const rec = row as Record<string, unknown>;
-          return {
-            ...withoutPhotoUrl(rec),
-            photo_sig: mintPhotoToken(String(rec.registration_number ?? ''), serviceKey)
-          };
-        })
-      : [];
+    const parsed = toPublicRecords(rows);
+    if (!parsed) {
+      return new Response('Upstream error', { status: 502 });
+    }
+    if (parsed.dropped > 0) {
+      // Drift signal: a row arrived that the UI cannot represent (unknown
+      // category, missing name/registration number). Surface it in worker
+      // logs instead of quietly returning a shorter result set.
+      console.warn(`search: dropped ${parsed.dropped} row(s) failing the record contract`);
+    }
+    const enriched = parsed.records.map((record) => ({
+      ...withoutPhotoUrl(record as unknown as Record<string, unknown>),
+      photo_sig: mintPhotoToken(record.registration_number, serviceKey)
+    }));
     return new Response(JSON.stringify(enriched), {
       headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
     });

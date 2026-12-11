@@ -156,6 +156,7 @@ jobs:
       - run: npm run check
       - run: npm run test:unit
       - run: npm run build
+      - run: npm run check:budget
 
       # Dependency vulnerability scan. `--audit-level=high` fails the build on
       # high/critical advisories without blocking on low/moderate noise.

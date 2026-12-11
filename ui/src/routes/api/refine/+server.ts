@@ -1,7 +1,7 @@
 import { formatDDMonYYYY } from '#lib/dates.js';
 import { envVal } from '#lib/server/appEnv.js';
 import { rateLimitedStrict } from '#lib/server/rateLimitShared.js';
-import { withoutPhotoUrl } from '#lib/server/publicRow.js';
+import { toPublicRecords } from '#lib/db/records.js';
 import type { RequestHandler } from './$types';
 
 const SELECT_COLS =
@@ -99,10 +99,14 @@ export const GET: RequestHandler = async (event) => {
       return new Response('Upstream error', { status: 502 });
     }
     const rows = await r.json();
-    const safeRows = Array.isArray(rows)
-      ? rows.map((row) => withoutPhotoUrl(row as Record<string, unknown>))
-      : [];
-    return new Response(JSON.stringify(safeRows), {
+    const parsed = toPublicRecords(rows);
+    if (!parsed) {
+      return new Response('Upstream error', { status: 502 });
+    }
+    if (parsed.dropped > 0) {
+      console.warn(`refine: dropped ${parsed.dropped} row(s) failing the record contract`);
+    }
+    return new Response(JSON.stringify(parsed.records), {
       headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
     });
   } catch {

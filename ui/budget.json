@@ -1,0 +1,6 @@
+{
+  "_comment": "Gzip KB ceilings for the built client, enforced by scripts/check-budget.mjs in CI. Raise with a deliberate note, never to make a red build green.",
+  "jsGzipKb": 360,
+  "largestChunkGzipKb": 140,
+  "cssGzipKb": 12
+}
