@@ -53,3 +53,64 @@ export async function edgeCached(
 
 	return response;
 }
+
+/** Envelope so freshness is decided here, not by the runtime's cache rules. */
+interface CachedValue<T> {
+	at: number;
+	value: T;
+}
+
+/**
+ * Cache a JSON-shaped value at the edge (`caches.default`).
+ *
+ * Used where the expensive part is the work behind the value (an R2 bucket
+ * listing, a subrequest) rather than the HTTP response itself. The entry
+ * carries its own timestamp, so expiry is enforced by this helper even if the
+ * runtime chooses to hand back an expired response.
+ *
+ * A failed `put` is ignored: caching is best-effort, never a reason to fail a
+ * request. `build()` errors propagate — callers decide how to degrade.
+ */
+export async function edgeCachedJson<T>(
+	key: string,
+	maxAgeSeconds: number,
+	build: () => Promise<T>,
+	now: () => number = Date.now
+): Promise<T> {
+	const cache = edgeCache();
+
+	if (cache) {
+		try {
+			const hit = await cache.match(key);
+			if (hit) {
+				const cached = (await hit.json()) as CachedValue<T>;
+				if (typeof cached?.at === 'number' && now() - cached.at < maxAgeSeconds * 1000) {
+					return cached.value;
+				}
+			}
+		} catch {
+			// Unreadable entry: fall through and rebuild.
+		}
+	}
+
+	const value = await build();
+
+	if (cache) {
+		try {
+			const body: CachedValue<T> = { at: now(), value };
+			await cache.put(
+				key,
+				new Response(JSON.stringify(body), {
+					headers: {
+						'Content-Type': 'application/json',
+						'Cache-Control': `public, max-age=0, s-maxage=${maxAgeSeconds}`
+					}
+				})
+			);
+		} catch {
+			// Best-effort only.
+		}
+	}
+
+	return value;
+}
