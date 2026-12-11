@@ -13,6 +13,7 @@
 import { envVal } from './appEnv.js';
 import { normalizeReg } from './contacts.js';
 import { firstRecord, recordQueryUrl } from '#lib/recordQuery.js';
+import { toPublicRecord } from '#lib/db/records.js';
 import type { PharmacistRecord } from '#lib/types.js';
 
 export type RecordLookup =
@@ -44,7 +45,11 @@ export async function lookupRecord(
 		if (!response.ok) return { kind: 'upstream' };
 		const row = firstRecord(await response.json());
 		if (!row) return { kind: 'not-found' };
-		return { kind: 'ok', record: row as unknown as PharmacistRecord };
+		const record = toPublicRecord(row);
+		// A row exists but violates the contract: that is upstream drift, not
+		// "this registration number does not exist".
+		if (!record) return { kind: 'upstream' };
+		return { kind: 'ok', record };
 	} catch {
 		return { kind: 'upstream' };
 	}
