@@ -158,29 +158,31 @@ export async function getRecord(regNo: string): Promise<RecordLookup> {
   }
 }
 
-export async function getStats(): Promise<Stats | null> {
-  // Layer 2: stats come from the session-gated server proxy (service key
-  // server-side). Same shape as before; polled, not realtime.
-  try {
-    const r = await fetch('/api/stats');
-    if (!r.ok) return null;
-    const d = await r.json();
-    return (d?.stats as Stats) ?? null;
-  } catch {
-    return null;
-  }
+/** One `/api/stats` round trip, so a poll costs one request instead of two. */
+export interface StatsBundle {
+	stats: Stats | null;
+	/** Raw UTC value from `metadata.last_sync`; '' when unavailable. */
+	lastSyncIso: string;
+	/** `lastSyncIso` rendered in fixed IST; '' when unavailable. */
+	lastSync: string;
 }
 
-export async function getLastSync(): Promise<string> {
-  try {
-    const r = await fetch('/api/stats');
-    if (!r.ok) return '';
-    const d = await r.json();
-    if (typeof d?.lastSync !== 'string' || !d.lastSync) return '';
-    return formatIstTimestamp(d.lastSync);
-  } catch {
-    return '';
-  }
+export async function getStatsBundle(): Promise<StatsBundle | null> {
+	// Layer 2: stats come from the session-gated server proxy (service key
+	// server-side). Same shape as before; polled, not realtime.
+	try {
+		const r = await fetch('/api/stats');
+		if (!r.ok) return null;
+		const d = await r.json();
+		const lastSyncIso = typeof d?.lastSync === 'string' ? d.lastSync : '';
+		return {
+			stats: (d?.stats as Stats) ?? null,
+			lastSyncIso,
+			lastSync: formatIstTimestamp(lastSyncIso)
+		};
+	} catch {
+		return null;
+	}
 }
 
 /**

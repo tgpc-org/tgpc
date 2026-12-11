@@ -5,6 +5,7 @@ import { formatIstTimestamp } from '#lib/dates.js';
 export const load: LayoutLoad = async ({ fetch }) => {
   let stats: Stats | null = null;
   let lastSync = '';
+  let lastSyncIso = '';
 
   // Layer 2: stats come from the session-gated server proxy (service key
   // server-side). Relative fetch works in SSR and in the browser; the
@@ -26,9 +27,12 @@ export const load: LayoutLoad = async ({ fetch }) => {
           QP: d.stats.QP ?? 0
         };
       }
-      if (typeof d?.lastSync === 'string') lastSync = formatIstTimestamp(d.lastSync);
+      if (typeof d?.lastSync === 'string') {
+        lastSyncIso = d.lastSync;
+        lastSync = formatIstTimestamp(d.lastSync);
+      }
     }
   } catch {}
 
-  return { stats, lastSync };
+  return { stats, lastSync, lastSyncIso };
 };
