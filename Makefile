@@ -1,4 +1,4 @@
-.PHONY: check scrape sync dispatch quota logs help scheduler-install scheduler-uninstall scheduler-status run-status dg-local dg-scheduler-install dg-scheduler-uninstall dg-scheduler-status dg-pending clean-data clean-ui clean
+.PHONY: check audit scrape sync dispatch quota logs help scheduler-install scheduler-uninstall scheduler-status run-status dg-local dg-scheduler-install dg-scheduler-uninstall dg-scheduler-status dg-pending clean-data clean-ui clean
 
 # Use the repo venv when present (survives Homebrew Python upgrades).
 PY := $(shell test -x .venv/bin/python && echo .venv/bin/python || echo python3)
@@ -27,6 +27,15 @@ ln -sfn "$$(basename "$$log")" "$(LOG_DIR)/latest-$(1).log"; \
 ls -1t $(LOG_DIR)/$(1)-*.log 2>/dev/null | tail -n +$$(( $(KEEP_LOGS) + 1 )) | while read -r f; do rm -f "$$f"; done; \
 exit $$status
 endef
+
+audit:  # Dependency audits locally (npm high + pip-audit); CI enforces the same gates
+	cd ui && npm audit --audit-level=high
+	@$(PY) -m pip freeze 2>/dev/null | grep -v "^-e " > /tmp/tgpc-audit-requirements.txt; \
+	if $(PY) -c "import pip_audit" 2>/dev/null; then \
+		$(PY) -m pip_audit -r /tmp/tgpc-audit-requirements.txt --progress-spinner off; \
+	else \
+		echo "pip-audit is not installed: $(PY) -m pip install pip-audit"; exit 1; \
+	fi
 
 # Every gate AGENTS.md lists, in one command. Deliberately NOT chained with
 # `&&`: the usual reason to run this locally is "what exactly did I break?",

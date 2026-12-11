@@ -53,6 +53,8 @@ red/green may also appear as alpha tints: `rgba(239,68,68,a)` /
 - Brand-color gate: `cd ui && npm run check:colors` (must stay at 0 offenders)
 - Bundle budget: `cd ui && npm run check:budget` (runs after `npm run build` in
   CI; limits in `ui/budget.json`)
+- Dependency audits: `make audit` (npm high + pip-audit; needs network). CI
+  enforces the same gates; policy in `docs/DEPENDENCIES.md`.
 - Unit tests: `cd ui && npm run test:unit`
 - Python tests: `pytest tests/ --cov --cov-fail-under=75` from the repo root
   (coverage gate over `tgpc/`; CI fails below 75%).
