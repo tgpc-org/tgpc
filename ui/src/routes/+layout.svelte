@@ -1,7 +1,8 @@
 <script lang="ts">
   import '../app.css';
   import type { ConnectionStatus, Stats } from '#lib/types.js';
-  import { getLastSync, getStats } from '#lib/api.js';
+  import { getStatsBundle } from '#lib/api.js';
+  import { dataFreshness } from '#lib/freshness.js';
   import { page } from '$app/state';
   import { CATEGORY_COLORS, CATEGORIES, CATEGORY_KEYS } from '#lib/colors.js';
   import { setCache } from '#lib/cache.js';
@@ -14,31 +15,35 @@
   let ssrStats = data.stats;
   // svelte-ignore state_referenced_locally
   let ssrSync = data.lastSync;
+  // Raw UTC value; the header shows IST, the freshness label needs the age.
+  // svelte-ignore state_referenced_locally
+  let ssrSyncIso = data.lastSyncIso;
 
   let status = $state<ConnectionStatus>(ssrStats ? 'Live' : 'Busy');
   let stats = $state<Stats | null>(ssrStats);
   let lastSync = $state<string>(ssrSync);
+  let lastSyncIso = $state<string>(ssrSyncIso ?? '');
+  // Ticks with the poll so "41h ago" ages without a reload.
+  let now = $state(Date.now());
 
-  async function loadStats() {
-    status = 'Busy';
-    const data = await getStats();
-    if (data) {
-      stats = data;
+  async function loadSnapshot() {
+    const bundle = await getStatsBundle();
+    if (!bundle) {
+      if (!ssrStats) status = 'Offline';
+      return;
+    }
+    if (bundle.stats) {
+      stats = bundle.stats;
       status = 'Live';
-      setCache('tgpc_stats', data);
+      setCache('tgpc_stats', bundle.stats);
     } else if (!ssrStats) {
       status = 'Offline';
     }
-  }
-
-  async function loadLastSync() {
-    try {
-      const s = await getLastSync();
-      if (s) {
-        lastSync = s;
-        setCache('tgpc_last_sync', lastSync);
-      }
-    } catch {}
+    if (bundle.lastSync) {
+      lastSync = bundle.lastSync;
+      lastSyncIso = bundle.lastSyncIso;
+      setCache('tgpc_last_sync', bundle.lastSync);
+    }
   }
 
   $effect(() => {
@@ -56,16 +61,19 @@
   $effect(() => {
     // SSR already supplied stats — don't refetch on mount; the 60s poll
     // below keeps them fresh.
-    if (!ssrStats) loadStats();
-    if (!ssrSync) loadLastSync();
+    if (!ssrStats || !ssrSync) loadSnapshot();
     // A 60s poll keeps stats fresh instead of the old realtime channel
     // (which needed the anonymous database key the browser no longer holds).
     const timer = setInterval(() => {
-      loadStats();
-      loadLastSync();
+      loadSnapshot();
+      now = Date.now();
     }, 60_000);
     return () => clearInterval(timer);
   });
+
+  // Age of the snapshot. Hidden while fresh; the label is the only thing on
+  // screen that can reveal a pipeline that silently stopped syncing.
+  let freshness = $derived(dataFreshness(lastSyncIso, now));
 
   // Text stays on the ink/muted tokens (both AA on every surface); brand
   // red/green appear as dots/fills, where contrast rules do not apply.
@@ -303,7 +311,13 @@
                 <span class="h-1.5 w-1.5 rounded-full shrink-0" style="background:{statusConfig.dot}"></span>
                 Last sync
               </span>
-              <span class="text-[0.7rem] font-medium whitespace-nowrap" style="color:var(--t-ink)">{lastSync || '—'}</span>
+              <span
+                class="text-[0.7rem] font-medium whitespace-nowrap"
+                style="color:var(--t-ink)"
+                title={freshness.state === 'stale'
+                  ? 'The pipeline has not synced for over 3 days; this snapshot may be out of date'
+                  : undefined}
+              >{lastSync || '—'}{#if freshness.label}<span class="text-[0.65rem]" style="color:var(--t-muted)"> · {freshness.label}</span>{/if}</span>
             </div>
             <div class="flex flex-col justify-center gap-0.5">
               <span class="text-[0.7rem] font-semibold uppercase tracking-wider whitespace-nowrap" style="color:var(--t-muted)">Active</span>
