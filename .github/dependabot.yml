@@ -44,6 +44,9 @@ updates:
     groups:
       npm-minor-patch:
         patterns: ["*"]
+        # The adapter decides how the app is deployed; it gets its own PR
+        # instead of riding along with unrelated patches (see docs/DEPENDENCIES.md).
+        exclude-patterns: ["@sveltejs/adapter-cloudflare"]
         update-types: ["minor", "patch"]
 
   # Python pipeline dependencies from pyproject.toml. The pinned dev tools
