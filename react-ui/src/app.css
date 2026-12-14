@@ -1,0 +1,93 @@
+/* Kumo's tokens must register before Tailwind's theme layer. */
+@import '@cloudflare/kumo/styles/tailwind';
+@import 'tailwindcss';
+
+/* Tailwind v4 does not scan node_modules; Kumo's components use utility classes. */
+@source '../node_modules/@cloudflare/kumo/dist/**/*.{js,jsx,ts,tsx}';
+
+/* TGPC brand tokens. Only in-house colours — see ui/src/lib/BrandColors.md. */
+@theme {
+  --color-tgpc-green: #00cc66;
+  --color-tgpc-green-dark: #00b359;
+  --color-tgpc-red: #ef4444;
+  --color-tgpc-grey: #9ca3af;
+  --color-tgpc-blue: #2563eb;
+  --color-tgpc-ink: #111827;
+  --color-tgpc-muted: #6b7280;
+  /* Brand alpha tints for status surfaces — same rule as ui/src/app.css: brand
+     hues fill a banner or a chip, the text inside stays ink/muted. */
+  --color-tgpc-red-tint: rgba(239, 68, 68, 0.08);
+  --color-tgpc-blue-tint: rgba(37, 99, 235, 0.07);
+  --color-tgpc-green-tint: rgba(0, 204, 102, 0.14);
+  --color-tgpc-grey-tint: rgba(156, 163, 175, 0.16);
+}
+
+/* Kumo ships Cloudflare orange as its brand. Remap the semantic brand tokens so
+   every Kumo component renders TGPC green instead. Green is mode-invariant. */
+:root,
+[data-mode='light'],
+[data-mode='dark'] {
+  --color-kumo-brand: #00cc66;
+  --color-kumo-brand-hover: #00b359;
+  --text-color-kumo-brand: #00b359;
+  --color-kumo-link: #2563eb;
+  --text-color-kumo-link: #2563eb;
+  /* Kumo's badge dots resolve to raw neutral-500 / red-600 / emerald-600.
+     Pin them to the in-house grey and red so no off-brand hue can appear. */
+  --color-kumo-badge-neutral: #9ca3af;
+  --color-kumo-badge-red: #ef4444;
+  --color-kumo-badge-green: light-dark(#00b359, #00cc66);
+  /* Status colours mapped to the in-house palette: green-dark for success on
+     light surfaces, brand green for dots on dark; TGPC red for destructive. */
+  --color-kumo-success: light-dark(#00b359, #00cc66);
+  --color-kumo-danger: #ef4444;
+}
+
+:root {
+  color-scheme: light;
+}
+
+:root[data-mode='dark'] {
+  color-scheme: dark;
+  --text-color-kumo-link: #93b4f5;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--color-kumo-canvas);
+  color: var(--text-color-kumo-default);
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    'Helvetica Neue',
+    Arial,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Cloudflare/Radar "blueprint" texture for empty and loading states. Built from
+   the hairline token so it can never drift off-palette. */
+.blueprint-grid {
+  background-image:
+    repeating-linear-gradient(
+      to right,
+      var(--color-kumo-hairline) 0 1px,
+      transparent 1px 32px
+    ),
+    repeating-linear-gradient(
+      to bottom,
+      var(--color-kumo-hairline) 0 1px,
+      transparent 1px 32px
+    );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
