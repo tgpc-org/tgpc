@@ -88,10 +88,10 @@ rule, and the prototype argues for it rather than against it.
 - Prototype mock `/api/stats` wired (`src/lib/api.ts`): the stats strip reads
   its total/freshness, "Refresh stats" cycles fresh → aging → stale, and the
   payload persists across hash routes. Mock only — no real endpoint called.
-- Step 1 done locally (uncommitted): `--t-hairline`, `.blueprint-grid` and
+- Step 1 done: `--t-hairline`, `.blueprint-grid` and
   `.micro-label` / `.micro-label-sm` added to `ui/src/app.css`, reusing only
   already-approved hexes (`#e5e7eb`, `#374151`) — no new palette entries.
-- Step 2 done locally (uncommitted): registry results table (hairline frame,
+- Step 2 done: registry results table (hairline frame,
   tinted header, 1px hairline rows), refiners (micro-labels, 4px radii,
   hairline container), mobile cards (6px radius, hairlines), blueprint
   landing/no-results panels, and layout stats labels + hairline header/nav
@@ -102,7 +102,7 @@ rule, and the prototype argues for it rather than against it.
   Supabase service key, so `/api/stats` 500s locally and the results table /
   refiners could not be exercised with live rows — they are covered by the
   build, unit tests and class-level changes only.
-- Step 3 done locally (uncommitted): notices (hairline-framed list, tinted
+- Step 3 done: notices (hairline-framed list, tinted
   header row, micro-label header, faded year-chip strip, blueprint empty
   state), dispatch (hairline 6px cards, micro-label-sm eyebrow, tabular
   numerals, blueprint empty state), admin gate (blueprint panel around the
@@ -115,5 +115,13 @@ rule, and the prototype argues for it rather than against it.
   production preview build (dev auth bypass is eliminated at build time, so
   the blueprint gate + Password field render). Dispatch cards need an R2
   binding, which local dev lacks, so the card restyle is covered by build/unit
-  tests and the empty-state panel only. Nothing committed; `ui/` changes are
-  in the working tree for review.
+  tests and the empty-state panel only.
+- Shipped: PR #59 squash-merged to `main` (`07d37a4`) after the `gate` check
+  passed — `main` is protected, so it went via PR rather than a direct push.
+  Cloudflare Pages deployed in ~60s. Live verification on `tgpc.pages.dev`:
+  stats strip real (92,168 total RPh, same-day last sync), registry search
+  returns real rows (50 rendered for "Ramesh", 200 matches), dispatch renders
+  35 R2 cards for 2026 at 6px radius / hairline border, notices 26 links,
+  admin gate locked with no leaked panels, 0 console errors, no horizontal
+  overflow. The local-only caveats above (no Supabase key / R2 binding in dev)
+  are historical.
