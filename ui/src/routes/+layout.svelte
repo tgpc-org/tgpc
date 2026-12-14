@@ -205,7 +205,7 @@
 {#if !standalone}
   <header
     class="sticky top-0 z-50 border-b"
-    style="background:var(--t-bg);border-color:var(--t-border)"
+    style="background:var(--t-bg);border-color:var(--t-hairline)"
   >
     <div class="w-full px-3 sm:px-5">
       <!-- Brand row -->
@@ -292,12 +292,12 @@
         aria-label="Registry statistics"
         tabindex="0"
         class="-mx-3 sm:-mx-5 px-3 sm:px-5 border-t overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(0,204,102,0.35)]"
-        style="border-color:var(--t-border);scrollbar-width:thin;scrollbar-color:var(--t-border) transparent;-webkit-overflow-scrolling:touch"
+        style="border-color:var(--t-hairline);scrollbar-width:thin;scrollbar-color:var(--t-border) transparent;-webkit-overflow-scrolling:touch"
       >
         <div class="w-full min-w-max flex items-stretch gap-1 py-1.5">
           {#each tiles as tile, i (tile.label)}
-            <div class="flex flex-col justify-center gap-0.5 px-3 shrink-0" style="border-right:{i < tiles.length - 1 ? '1px solid var(--t-border)' : 'none'}">
-              <span class="flex items-center gap-1.5 text-[0.7rem] font-semibold uppercase tracking-wider whitespace-nowrap" style="color:var(--t-muted)">
+            <div class="flex flex-col justify-center gap-0.5 px-3 shrink-0" style="border-right:{i < tiles.length - 1 ? '1px solid var(--t-hairline)' : 'none'}">
+              <span class="micro-label flex items-center gap-1.5 whitespace-nowrap">
                 <span class="h-1.5 w-1.5 rounded-full shrink-0" style="background:{tile.dot}"></span>
                 {tile.label}
               </span>
@@ -307,7 +307,7 @@
 
           <div class="ml-auto flex items-center gap-4 pl-4 shrink-0">
             <div class="flex flex-col justify-center gap-0.5">
-              <span class="flex items-center gap-1.5 text-[0.7rem] font-semibold uppercase tracking-wider whitespace-nowrap" style="color:var(--t-muted)">
+              <span class="micro-label flex items-center gap-1.5 whitespace-nowrap">
                 <span class="h-1.5 w-1.5 rounded-full shrink-0" style="background:{statusConfig.dot}"></span>
                 Last sync
               </span>
@@ -320,11 +320,11 @@
               >{lastSync || '—'}{#if freshness.label}<span class="text-[0.65rem]" style="color:var(--t-muted)"> · {freshness.label}</span>{/if}</span>
             </div>
             <div class="flex flex-col justify-center gap-0.5">
-              <span class="text-[0.7rem] font-semibold uppercase tracking-wider whitespace-nowrap" style="color:var(--t-muted)">Active</span>
+              <span class="micro-label whitespace-nowrap">Active</span>
               <span class="text-[0.7rem] font-bold tabular-nums whitespace-nowrap" style="color:var(--t-ink)">{val('active')}</span>
             </div>
             <div class="flex flex-col justify-center gap-0.5">
-              <span class="text-[0.7rem] font-semibold uppercase tracking-wider whitespace-nowrap" style="color:var(--t-muted)">Inactive</span>
+              <span class="micro-label whitespace-nowrap">Inactive</span>
               <span class="text-[0.7rem] font-bold tabular-nums whitespace-nowrap" style="color:var(--t-ink)">{val('inactive')}</span>
             </div>
           </div>
@@ -335,7 +335,7 @@
       <nav
         aria-label="Primary"
         class="relative -mx-3 sm:-mx-5 px-3 sm:px-5 border-t flex items-center gap-1 overflow-x-auto"
-        style="border-color:var(--t-border);scrollbar-width:none"
+        style="border-color:var(--t-hairline);scrollbar-width:none"
       >
         <a href="/" bind:this={searchRef} aria-current={activeTab === 'search' ? 'page' : undefined} class={TAB_CLASS} style={tabStyle(activeTab === 'search')}>Search</a>
         <span aria-hidden="true" class={TAB_DIVIDER} style="color:var(--t-border-soft)">/</span>
