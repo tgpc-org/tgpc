@@ -50,14 +50,14 @@
          2.5.8 minimum and far under the 44px app guideline. A button (not a
          link) because a record opens in the drawer and has no page URL. No
          other interactive element lives inside a card, so the overlay is safe. -->
-    <div class="relative flex gap-3 p-3 rounded-xl border border-[var(--t-surface)] bg-[var(--t-surface-3)] text-[0.875rem]" style="content-visibility:auto;contain-intrinsic-size:150px">
-      <div class="relative w-12 h-14 rounded-md bg-[var(--t-surface)] flex items-center justify-center text-[0.875rem] font-semibold text-[var(--t-muted)] flex-shrink-0" aria-hidden="true">
+    <div class="relative flex gap-3 p-3 rounded-md border border-[var(--t-hairline)] bg-[var(--t-surface-3)] text-[0.875rem]" style="content-visibility:auto;contain-intrinsic-size:150px">
+      <div class="relative w-12 h-14 rounded bg-[var(--t-surface)] flex items-center justify-center text-[0.875rem] font-semibold text-[var(--t-muted)] flex-shrink-0" aria-hidden="true">
         {initials(r.name)}
-        <img src={r.photo_sig ? `/api/photo/${r.registration_number}?sig=${r.photo_sig}` : `/api/photo/${r.registration_number}`} alt="" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.display = 'none')} loading="lazy" decoding="async" width="48" height="58" class="absolute inset-0 w-full h-full rounded-md object-cover" />
+        <img src={r.photo_sig ? `/api/photo/${r.registration_number}?sig=${r.photo_sig}` : `/api/photo/${r.registration_number}`} alt="" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.display = 'none')} loading="lazy" decoding="async" width="48" height="58" class="absolute inset-0 w-full h-full rounded object-cover" />
       </div>
       <div class="min-w-0 flex-1">
         <div class="flex items-center justify-between gap-2">
-          <button type="button" onclick={() => onopen(r.registration_number)} class="inline-flex items-center h-6 text-[var(--t-link)] hover:underline cursor-pointer tabular-nums font-semibold bg-transparent border-0 p-0 after:content-[''] after:absolute after:inset-0 after:rounded-xl" aria-label="Open profile for {r.registration_number}">{r.registration_number}</button>
+          <button type="button" onclick={() => onopen(r.registration_number)} class="inline-flex items-center h-6 text-[var(--t-link)] hover:underline cursor-pointer tabular-nums font-semibold bg-transparent border-0 p-0 after:content-[''] after:absolute after:inset-0 after:rounded-md" aria-label="Open profile for {r.registration_number}">{r.registration_number}</button>
           {#if r.status}
             <span class="flex-shrink-0">{@render statusBadge(r.status)}</span>
           {/if}

@@ -28,6 +28,10 @@
   --t-row: #f4f4f5;
   --t-border: #e5e7eb;
   --t-border-soft: #d1d5db;
+  /* Hairline separators, lifted from the react-ui/ prototype: the same
+     approved light border, and the existing dark soft border in night mode,
+     so check:colors needs no new hex. */
+  --t-hairline: #e5e7eb;
   --t-ink: #111827;
   --t-ink-soft: #374151;
   --t-muted: #6b7280;
@@ -46,6 +50,7 @@
   --t-row: #374151;
   --t-border: #6b7280;
   --t-border-soft: #374151;
+  --t-hairline: #374151;
   --t-ink: #ffffff;
   --t-ink-soft: #f9fafb;
   --t-muted: #d1d5db;
@@ -66,6 +71,33 @@ body {
   color: var(--t-ink);
   line-height: 1.5;
   overscroll-behavior: none;
+}
+
+/* Design tokens lifted from the react-ui/ prototype (DECISION.md path B).
+   Micro-labels are the prototype's two label scales; blueprint-grid is its
+   empty-state texture, drawn from the hairline token so it cannot drift
+   off-palette in either mode. Tabular numerals stay Tailwind's
+   `tabular-nums` utility, already in use on counts and RPC numbers. */
+.micro-label {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--t-muted);
+}
+
+.micro-label-sm {
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--t-muted);
+}
+
+.blueprint-grid {
+  background-image:
+    repeating-linear-gradient(to right, var(--t-hairline) 0 1px, transparent 1px 32px),
+    repeating-linear-gradient(to bottom, var(--t-hairline) 0 1px, transparent 1px 32px);
 }
 
 /* Reduced motion: kill transitions/animations (drawer, shimmer, hovers);

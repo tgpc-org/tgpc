@@ -27,8 +27,8 @@
   // py-1 lifts the sort targets from 17px to 25px (the WCAG 2.5.8 minimum is
   // 24px); the matching -my-1 keeps the header row exactly as tall as before,
   // since the padding stays inside the <th>'s own py-2.
-  const TH_BTN = 'inline-flex items-center gap-1 py-1 -my-1 cursor-pointer border-none bg-transparent uppercase tracking-wider text-[0.7rem] font-semibold transition-colors';
-  const TH_HEAD = 'font-inherit text-left py-2 border-b-2 border-[var(--t-border)] uppercase tracking-wider text-[0.7rem] font-semibold text-[var(--t-muted)]';
+  const TH_BTN = 'inline-flex items-center gap-1 py-1 -my-1 cursor-pointer border-none bg-transparent uppercase tracking-[0.08em] text-[11px] font-medium transition-colors';
+  const TH_HEAD = 'font-inherit text-left py-2 border-b border-[var(--t-hairline)] uppercase tracking-[0.08em] text-[11px] font-medium text-[var(--t-muted)]';
 
   function ariaSort(key: 'registration_number' | 'name' | 'category' | 'validity_date' | 'status'): 'ascending' | 'descending' | 'none' {
     if (sortKey !== key) return 'none';
@@ -62,11 +62,11 @@
   </span>
 {/snippet}
 
-<div use:fitToViewport class="overflow-y-auto overflow-x-auto">
+<div use:fitToViewport class="overflow-y-auto overflow-x-auto rounded-md border border-[var(--t-hairline)] bg-[var(--t-bg)]">
   <table class="w-full" style="table-layout:auto">
-    <thead class="sticky top-0 bg-[var(--t-bg)] z-10">
+    <thead class="sticky top-0 bg-[var(--t-surface-3)] z-10">
       <tr>
-        <th class="font-inherit text-left py-2 border-b-2 border-[var(--t-border)] w-[52px]"><span class="sr-only">Photo</span></th>
+        <th class="font-inherit text-left py-2 border-b border-[var(--t-hairline)] w-[52px]"><span class="sr-only">Photo</span></th>
         <th aria-sort={ariaSort('registration_number')} class={TH_HEAD}>
           <button type="button" class={TH_BTN} style="color:inherit" onclick={() => onsort('registration_number')}>RPC Number <span aria-hidden="true">{sortGlyph('registration_number')}</span></button>
         </th>
@@ -81,14 +81,14 @@
         <th aria-sort={ariaSort('validity_date')} class="{TH_HEAD} hidden lg:table-cell">
           <button type="button" class={TH_BTN} style="color:inherit" onclick={() => onsort('validity_date')}>Valid Till <span aria-hidden="true">{sortGlyph('validity_date')}</span></button>
         </th>
-        <th aria-sort={ariaSort('status')} class="font-inherit text-right py-2 border-b-2 border-[var(--t-border)] pr-6 uppercase tracking-wider text-[0.7rem] font-semibold text-[var(--t-muted)]">
+        <th aria-sort={ariaSort('status')} class="font-inherit text-right py-2 border-b border-[var(--t-hairline)] pr-6 uppercase tracking-[0.08em] text-[11px] font-medium text-[var(--t-muted)]">
           <button type="button" class={TH_BTN} style="color:inherit" onclick={() => onsort('status')}>Status <span aria-hidden="true">{sortGlyph('status')}</span></button>
         </th>
       </tr>
     </thead>
     <tbody>
       {#each rows as r (r.registration_number)}
-        <tr class="text-[0.875rem] text-[var(--t-ink-soft)] border-b border-[var(--t-surface)] transition-colors hover:bg-[var(--t-surface-3)]" style="content-visibility:auto;contain-intrinsic-size:56px">
+        <tr class="text-[0.875rem] text-[var(--t-ink-soft)] border-b border-[var(--t-hairline)] transition-colors hover:bg-[var(--t-surface-3)]" style="content-visibility:auto;contain-intrinsic-size:56px">
           <td class="py-1.5 align-top">
             <div class="relative w-9 h-11 rounded bg-[var(--t-surface)] flex items-center justify-center text-[0.7rem] font-semibold text-[var(--t-muted)]" aria-hidden="true">
               {initials(r.name)}

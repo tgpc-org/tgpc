@@ -105,7 +105,7 @@
 
 {#snippet noticeRows(list: Notice[])}
   {#each list as n, i (i)}
-    <div style="display:grid;grid-template-columns:96px 1fr;column-gap:12px;row-gap:6px;align-items:start;padding:12px 0;border-bottom:1px solid var(--t-surface);font-size:0.875rem">
+    <div style="display:grid;grid-template-columns:96px 1fr;column-gap:12px;row-gap:6px;align-items:start;padding:12px;border-bottom:1px solid var(--t-hairline);font-size:0.875rem">
       <span class="text-[var(--t-muted)] tabular-nums">{fmtDate(n.date)}</span>
       <span style="min-width:0">{n.title}</span>
       <span aria-hidden="true"></span>
@@ -118,7 +118,7 @@
 
 {#snippet noticeCards(list: Notice[])}
   {#each list as n, i (i)}
-    <div class="py-2.5 border-b border-[var(--t-surface)]">
+    <div class="py-2.5 px-3 border-b border-[var(--t-hairline)]">
       <div class="text-[0.75rem] text-[var(--t-muted)] tabular-nums">{fmtDate(n.date)}</div>
       <div class="text-[0.875rem] mt-0.5">{n.title}</div>
       {#if n.links?.length}
@@ -170,10 +170,11 @@
     </div>
   </div>
 
-  <div class="-mx-1 px-1 flex-nowrap overflow-x-auto sm:flex-wrap gap-1.5 text-[0.75rem]" style="scrollbar-width:thin;scrollbar-color:var(--t-border) transparent;-webkit-overflow-scrolling:touch">
+  <div class="-mx-1 px-1 flex flex-nowrap overflow-x-auto sm:flex-wrap gap-1.5 [mask-image:linear-gradient(to_right,black_calc(100%-1.75rem),transparent)] sm:[mask-image:none]" style="scrollbar-width:thin;scrollbar-color:var(--t-border) transparent;-webkit-overflow-scrolling:touch">
+    <span class="micro-label self-center shrink-0">Year</span>
     {#each years as y (y)}
       <button onclick={() => tab = y}
-        class="px-2.5 py-1.5 rounded text-[0.75rem] font-semibold transition-colors cursor-pointer border-none whitespace-nowrap"
+        class="px-2.5 py-1.5 rounded text-[0.75rem] tabular-nums font-semibold transition-colors cursor-pointer border-none whitespace-nowrap"
         style={y === tab
           ? 'background:#00cc66;color:var(--t-ink)'
           : 'background:var(--t-surface);color:var(--t-ink-soft)'}
@@ -188,11 +189,13 @@
       {/each}
     </div>
   {:else if filtered.length === 0}
-    <p class="text-[0.85rem] py-8 text-center" style="color:var(--t-muted)">No notices</p>
+    <div class="blueprint-grid grid place-items-center rounded-md border border-[var(--t-hairline)] py-16">
+      <p class="bg-[var(--t-bg)] px-4 py-3 text-[0.85rem] text-center" style="color:var(--t-muted)">No notices</p>
+    </div>
   {:else}
-    <div use:fitToViewport class="overflow-x-hidden overflow-y-auto">
+    <div use:fitToViewport class="overflow-x-hidden overflow-y-auto rounded-md border border-[var(--t-hairline)] bg-[var(--t-bg)]">
       <div class="hidden md:block">
-        <div style="display:grid;grid-template-columns:96px 1fr;gap:12px;align-items:center;padding:6px 0;border-bottom:1px solid var(--t-border-soft);font-size:0.7rem;font-weight:600;color:var(--t-muted);text-transform:uppercase;letter-spacing:0.5px">
+        <div class="micro-label" style="display:grid;grid-template-columns:96px 1fr;gap:12px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--t-hairline);background:var(--t-surface-3)">
           <span>Date</span>
           <span>Title / Description &amp; links</span>
         </div>
