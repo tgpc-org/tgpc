@@ -67,22 +67,6 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Cloudflare/Radar "blueprint" texture for empty and loading states. Built from
-   the hairline token so it can never drift off-palette. */
-.blueprint-grid {
-  background-image:
-    repeating-linear-gradient(
-      to right,
-      var(--color-kumo-hairline) 0 1px,
-      transparent 1px 32px
-    ),
-    repeating-linear-gradient(
-      to bottom,
-      var(--color-kumo-hairline) 0 1px,
-      transparent 1px 32px
-    );
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
