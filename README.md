@@ -19,9 +19,7 @@ profile URLs.
 - **Record drawer** — selecting a result opens the profile (photo, education,
   work experience, DG contact section) over the search page, with print. No
   address-bar URL, no separate page: profiles are deliberately not addressable.
-- **Notices** and **dispatch lists** from the council, with PDF links. Notices
-  are also published as an Atom feed at `/notice/feed.xml`, so they can be
-  followed in a reader instead of re-checking the page.
+- **Notices** and **dispatch lists** from the council, with PDF links.
 - **Health**: `/api/health` reports database latency and data freshness. Check
   it in a browser when you want to know whether the portal is working.
 
