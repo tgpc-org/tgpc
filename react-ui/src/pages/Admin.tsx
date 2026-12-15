@@ -1,8 +1,16 @@
+/**
+ * Admin — a port of the live `admin/+page.svelte`: centered password login
+ * (show/hide + Unlock), ADMIN / USAGE / INTERNAL LINKS / CONTACTS text tabs
+ * with LOGOUT at right, usage service tables with Refresh + "Updated …" in
+ * IST, server-only link groups with Copy/Open, and contact lookup tables
+ * (renewal_validity excluded, labels via CONTACT_LABELS).
+ *
+ * The one deliberate difference from the Svelte page: this build is a static
+ * SPA, so links come from the session-gated `GET /api/admin/links` endpoint
+ * instead of SSR payload — same server-only guarantee, same session gate.
+ */
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowsClockwiseIcon, LockIcon, SignOutIcon } from '@phosphor-icons/react';
-import { Input, SkeletonLine, Tabs } from '@cloudflare/kumo';
-import PageHeader from '../components/PageHeader';
-import NoticePanel from '../components/NoticePanel';
+import { EyeIcon, EyeSlashIcon } from '@phosphor-icons/react';
 import {
   adminLogin,
   adminLogout,
@@ -16,34 +24,50 @@ import type { ContactLookup, LinkGroup, UsageReport } from '../lib/types';
 type Tab = 'usage' | 'links' | 'contacts';
 type AuthState = 'checking' | 'locked' | 'authed';
 
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'usage', label: 'Usage' },
-  { id: 'links', label: 'Internal links' },
-  { id: 'contacts', label: 'Contacts' },
-];
+const CONTACT_LABELS: Record<string, string> = {
+  dob: 'Date of birth',
+  date_of_registration: 'Registered on',
+  home_address: 'Home address',
+  home_state: 'Home state',
+  work_study_address: 'Work/study address',
+  work_study_state: 'Work/study state',
+  mobile_no: 'Mobile',
+  email_id: 'Email',
+};
+
+function contactEmpty(c: Record<string, string | null> | null): boolean {
+  if (!c) return true;
+  return Object.values(c).every((v) => v === null || v === '');
+}
 
 function loginMessage(result: AdminResult): string {
   switch (result.kind) {
     case 'unauthorized':
-      return 'That key was not accepted.';
+      return 'Wrong password';
     case 'rate-limited':
       return `Too many attempts. Try again${result.retryAfterSeconds ? ` in ${result.retryAfterSeconds}s` : ' in a minute'}.`;
     case 'unavailable':
-      return 'The admin service could not be reached. Check the connection and try again.';
+      return 'Server error';
     default:
       return '';
   }
 }
 
+const PROFILE_BOX =
+  'mb-5 overflow-hidden rounded-lg border border-[var(--t-border)]';
+const PROFILE_HEAD =
+  'border-b border-[var(--t-border)] bg-[var(--t-surface-2)] px-3 py-2 text-sm font-semibold';
+const ERROR_CHIP =
+  'mb-4 inline-block rounded bg-[rgba(239,68,68,0.12)] px-2 py-1 text-xs text-[var(--t-ink)]';
+
 export default function Admin() {
   const [auth, setAuth] = useState<AuthState>('checking');
   const [secret, setSecret] = useState('');
+  const [show, setShow] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [loginError, setLoginError] = useState('');
   const [tab, setTab] = useState<Tab>('usage');
 
-  // The session lives in an HttpOnly cookie, so the only way to know whether
-  // it is still valid is to ask a gated endpoint.
   const probeSession = useCallback(async (): Promise<boolean> => {
     const usage = await getUsage();
     return usage !== 'unauthorized' && usage !== null;
@@ -64,18 +88,14 @@ export default function Admin() {
     if (secret.trim() === '') return;
     setSigningIn(true);
     setLoginError('');
-    const result = await adminLogin(secret);
+    const result = await adminLogin(secret.trim());
     if (result.kind === 'ok') {
-      // A 200 is not proof the cookie stuck: some browsers refuse a Secure
-      // cookie delivered over plain http on localhost. Probe before trusting it.
       const ok = await probeSession();
       if (ok) {
         setAuth('authed');
         setSecret('');
       } else {
-        setLoginError(
-          'Signed in, but the session cookie was not retained by this browser. Use Chrome on http://localhost, or verify against the deployed site.',
-        );
+        setLoginError('Server error');
       }
     } else {
       setLoginError(loginMessage(result));
@@ -87,15 +107,16 @@ export default function Admin() {
     await adminLogout();
     setAuth('locked');
     setTab('usage');
+    setSecret('');
   };
 
   if (auth === 'checking') {
     return (
-      <div className="mx-auto max-w-6xl px-4 pb-10 pt-7">
-        <PageHeader title="Admin" description="Staff-only tools for the council." />
-        <div className="mt-5 space-y-3">
-          <SkeletonLine className="h-[14px] w-[220px]" />
-          <SkeletonLine className="h-[14px] w-[320px]" />
+      <div className="py-16 text-center" aria-busy="true">
+        <h1 className="mb-1 text-2xl font-bold">Admin</h1>
+        <div className="mx-auto mt-6 max-w-xs space-y-3">
+          <div className="h-9 animate-pulse rounded bg-[var(--t-surface)]" />
+          <div className="h-9 animate-pulse rounded bg-[var(--t-surface)]" />
         </div>
       </div>
     );
@@ -103,60 +124,48 @@ export default function Admin() {
 
   if (auth === 'locked') {
     return (
-      <div className="mx-auto max-w-6xl px-4 pb-10 pt-7">
-        <PageHeader
-          title="Admin"
-          description="Staff-only tools for the council: usage reporting, contact lookup and link health."
-          meta={
-            <span className="text-[11px] uppercase tracking-[0.08em] text-kumo-subtle">
-              Restricted
-            </span>
-          }
-        />
-
-        <form
-          onSubmit={signIn}
-          className="mt-5 max-w-md rounded-[6px] border border-kumo-hairline p-5"
-        >
-          <div className="grid size-8 place-items-center rounded-[4px] border border-kumo-hairline text-kumo-subtle">
-            <LockIcon size={15} aria-hidden="true" />
-          </div>
-          <h2 className="mt-3 text-[15px] font-semibold text-kumo-strong">Staff access required</h2>
-          <p className="mt-1 text-[13px] leading-5 text-kumo-subtle">
-            Enter the access key issued to your council account. Contact details are served only to
-            an authenticated session and every lookup is recorded.
-          </p>
-
-          <label className="mt-4 block">
-            <span className="text-[10px] uppercase tracking-[0.12em] text-kumo-subtle">
-              Access key
-            </span>
-            <Input
-              type="password"
+      <div className="py-16 text-center">
+        <h1 className="mb-1 text-2xl font-bold">Admin</h1>
+        <form onSubmit={signIn} className="mx-auto max-w-xs">
+          <div className="flex items-center gap-2 rounded border border-[var(--t-border)] bg-[var(--t-bg)] focus-within:border-[#00cc66]">
+            <label htmlFor="admin-password" className="sr-only">
+              Password
+            </label>
+            <input
+              id="admin-password"
+              type={show ? 'text' : 'password'}
               value={secret}
               onChange={(e) => setSecret(e.target.value)}
-              placeholder="••••••••••••"
+              placeholder="Password"
+              disabled={signingIn}
               autoComplete="current-password"
-              className="mt-1 h-8 w-full px-2 text-[12px]"
+              className="min-w-0 flex-1 border-none bg-transparent px-3 py-1.5 text-sm outline-none"
             />
-          </label>
-
-          <div className="mt-3 flex flex-wrap items-center gap-3">
             <button
-              type="submit"
-              disabled={secret.trim() === '' || signingIn}
-              aria-busy={signingIn}
-              className="h-8 rounded-[4px] bg-tgpc-green px-3 text-[12px] font-semibold text-tgpc-ink transition-colors hover:bg-tgpc-green-dark disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kumo-focus"
+              type="button"
+              onClick={() => setShow((s) => !s)}
+              className="shrink-0 px-2 py-1 text-sm text-[var(--t-muted)] hover:text-[#00cc66]"
+              aria-label={show ? 'Hide password' : 'Show password'}
+              tabIndex={-1}
             >
-              {signingIn ? 'Verifying…' : 'Unlock'}
+              {show ? (
+                <EyeSlashIcon size={16} aria-hidden="true" />
+              ) : (
+                <EyeIcon size={16} aria-hidden="true" />
+              )}
             </button>
-            <span className="text-[11px] text-kumo-subtle">
-              Key verified server-side · never stored in the browser
-            </span>
           </div>
-
+          <button
+            type="submit"
+            disabled={signingIn}
+            aria-busy={signingIn}
+            className="mt-2 w-full rounded bg-[#00cc66] px-4 py-2 text-sm font-semibold transition-opacity hover:opacity-90 disabled:opacity-50"
+            style={{ color: 'var(--t-ink)' }}
+          >
+            {signingIn ? 'Checking...' : 'Unlock'}
+          </button>
           {loginError && (
-            <p role="status" className="mt-3 text-[12px] leading-5 text-kumo-strong">
+            <p role="status" className={ERROR_CHIP + ' mt-2 inline-block'}>
               {loginError}
             </p>
           )}
@@ -165,33 +174,62 @@ export default function Admin() {
     );
   }
 
+  const tabBtn = (id: Tab) => ({
+    onClick: () => setTab(id),
+    style: {
+      textDecoration: 'none' as const,
+      padding: '2px 4px',
+      fontWeight: 700 as const,
+      color: tab === id ? '#00cc66' : 'var(--t-muted)',
+      whiteSpace: 'nowrap' as const,
+      cursor: 'pointer' as const,
+      border: 'none',
+      background: 'transparent',
+    },
+  });
+
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-10 pt-7">
-      <PageHeader
-        title="Admin"
-        description="Staff-only tools for the council: usage reporting, contact lookup and internal links."
-        meta={
+    <div>
+      <div className="flex items-center justify-between pb-1">
+        <div className="flex items-center gap-0.5" style={{ fontSize: '0.7rem', paddingBottom: 3 }}>
           <button
             type="button"
-            onClick={() => void signOut()}
-            className="inline-flex items-center gap-1.5 rounded-[4px] border border-kumo-line px-2.5 py-1 text-[11px] font-medium text-kumo-strong hover:bg-kumo-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kumo-focus"
+            style={{
+              textDecoration: 'none',
+              padding: '2px 4px',
+              fontWeight: 700,
+              color: '#ef4444',
+              whiteSpace: 'nowrap',
+              cursor: 'default',
+              border: 'none',
+              background: 'transparent',
+            }}
           >
-            <SignOutIcon size={12} aria-hidden="true" /> Sign out
+            ADMIN
           </button>
-        }
-      />
+          <span style={{ color: 'var(--t-border-soft)', fontWeight: 300, padding: 0, userSelect: 'none' }}>—</span>
+          <button type="button" {...tabBtn('usage')}>
+            USAGE
+          </button>
+          <span style={{ color: 'var(--t-border-soft)', fontWeight: 300, padding: 0, userSelect: 'none' }}>/</span>
+          <button type="button" {...tabBtn('links')}>
+            INTERNAL LINKS
+          </button>
+          <span style={{ color: 'var(--t-border-soft)', fontWeight: 300, padding: 0, userSelect: 'none' }}>/</span>
+          <button type="button" {...tabBtn('contacts')}>
+            CONTACTS
+          </button>
+        </div>
+        <button
+          type="button"
+          onClick={() => void signOut()}
+          className="shrink-0 rounded border border-[var(--t-border)] px-3 py-1.5 text-xs font-semibold text-[var(--t-muted)] transition-colors hover:bg-[var(--t-surface-2)] hover:text-[#ef4444]"
+        >
+          LOGOUT
+        </button>
+      </div>
 
-      <Tabs
-        variant="underline"
-        size="sm"
-        className="mt-4"
-        indicatorClassName="bg-tgpc-green"
-        tabs={TABS.map((t) => ({ value: t.id, label: t.label }))}
-        value={tab}
-        onValueChange={(v) => setTab(v as Tab)}
-      />
-
-      <div className="mt-4">
+      <div className="mt-2">
         {tab === 'usage' && <UsagePanel />}
         {tab === 'links' && <LinksPanel />}
         {tab === 'contacts' && <ContactsPanel />}
@@ -210,12 +248,12 @@ function UsagePanel() {
     setError('');
     const data = await getUsage();
     if (data === 'unauthorized') {
-      setError('Session expired. Sign in again.');
+      setError('Unauthorized');
       setState('error');
       return;
     }
     if (data === null) {
-      setError('The usage report could not be loaded.');
+      setError('Server error');
       setState('error');
       return;
     }
@@ -229,88 +267,110 @@ function UsagePanel() {
 
   return (
     <section aria-label="Service usage">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[11px] uppercase tracking-[0.08em] text-kumo-subtle">
-          {report ? `Generated ${new Date(report.generated_at).toLocaleString('en-IN')}` : 'Service quotas'}
-        </p>
+      <div className="mb-2 flex items-center justify-end whitespace-nowrap">
         <button
           type="button"
           onClick={() => void load()}
           disabled={state === 'loading'}
-          className="inline-flex items-center gap-1.5 rounded-[4px] border border-kumo-line px-2.5 py-1 text-[11px] font-medium text-kumo-strong hover:bg-kumo-tint disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kumo-focus"
+          className="shrink-0 rounded bg-[#00cc66] px-3 py-1.5 text-xs font-semibold transition-opacity hover:opacity-90 disabled:opacity-50"
+          style={{ color: 'var(--t-ink)' }}
         >
-          <ArrowsClockwiseIcon size={12} aria-hidden="true" />
-          {state === 'loading' ? 'Loading…' : 'Refresh'}
+          {state === 'loading' ? 'Loading...' : 'Refresh'}
         </button>
+        <span className="ml-1 text-xs text-[var(--t-muted)]">
+          {report?.generated_at
+            ? `Updated ${new Date(report.generated_at).toLocaleString('en-IN', {
+                timeZone: 'Asia/Kolkata',
+                day: '2-digit',
+                month: 'short',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: false,
+              })}`
+            : ''}
+        </span>
       </div>
 
-      {state === 'error' ? (
-        <NoticePanel title="Usage unavailable" body={error} />
-      ) : state === 'loading' ? (
-        <div className="space-y-2">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <SkeletonLine key={i} className="h-[14px] w-[60%]" />
+      {report?.missing_vars?.length ? (
+        <div
+          className="mb-4 rounded border px-3 py-2 text-xs text-[var(--t-ink)]"
+          style={{ background: 'rgba(239,68,68,0.12)', borderColor: 'rgba(239,68,68,0.35)' }}
+        >
+          <strong>Note:</strong> Some credentials are not configured as Cloudflare Pages environment
+          variables: {report.missing_vars.join(', ')}. Set them in the Cloudflare dashboard for
+          live data.
+        </div>
+      ) : null}
+
+      {state === 'error' ? <div className={ERROR_CHIP}>{error}</div> : null}
+
+      {state === 'loading' ? (
+        <div className="space-y-3" aria-busy="true">
+          {[0, 1].map((i) => (
+            <div key={i} className="h-24 animate-pulse rounded-lg bg-[var(--t-surface)]" />
           ))}
         </div>
       ) : report ? (
-        <div className="grid gap-3 md:grid-cols-2">
+        <div>
           {report.services.map((service) => (
-            <div key={service.name} className="rounded-[6px] border border-kumo-hairline">
-              <p className="border-b border-kumo-hairline px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-kumo-subtle">
-                {service.name}
-              </p>
+            <div key={service.name} className={PROFILE_BOX}>
+              <div className={PROFILE_HEAD}>{service.name}</div>
               {service.error ? (
-                <p className="px-3 py-2 text-[12px] text-kumo-strong">{service.error}</p>
+                <div
+                  className="px-3 py-3 text-xs text-[var(--t-ink)]"
+                  style={{ background: 'rgba(239,68,68,0.12)' }}
+                >
+                  {service.error}
+                </div>
+              ) : service.items.length === 0 ? (
+                <div className="px-3 py-3 text-xs text-[var(--t-muted)]">No data available.</div>
               ) : (
-                <ul className="divide-y divide-kumo-hairline">
-                  {service.items.map((item) => (
-                    <li key={item.label} className="flex items-baseline justify-between gap-3 px-3 py-2">
-                      <span className="text-[12px] text-kumo-default">{item.label}</span>
-                      <span className="shrink-0 font-mono text-[11px] tabular-nums text-kumo-subtle">
-                        {item.used ?? '—'}
-                        {item.limit ? ` / ${item.limit}` : ''} · {item.pct}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="border-b border-[var(--t-border)] text-left text-[var(--t-muted)]">
+                      <th className="px-3 py-1.5 font-medium">Metric</th>
+                      <th className="px-3 py-1.5 text-right font-medium">Value</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {service.items.map((item) => (
+                      <tr key={item.label} className="border-b border-[var(--t-border)] last:border-b-0">
+                        <td className="px-3 py-1.5">{item.label}</td>
+                        <td className="px-3 py-1.5 text-right font-mono">{item.used}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               )}
             </div>
           ))}
-          {report.missing_vars.length > 0 && (
-            <p className="text-[11px] text-kumo-subtle md:col-span-2">
-              Not configured: {report.missing_vars.join(', ')}
-            </p>
-          )}
         </div>
+      ) : !error ? (
+        <div className="px-3 py-3 text-xs text-[var(--t-muted)]">No usage data yet.</div>
       ) : null}
     </section>
   );
 }
 
 /**
- * The internal link reference. The list maps a government system's endpoints,
- * so it is never bundled client-side: it is fetched from the session-gated
- * `/api/admin/links` endpoint, which assembles it server-side per request
- * (the API counterpart of the live admin's page payload). Until that
- * endpoint is deployed the fetch simply fails and the panel explains itself.
+ * Internal link reference, fetched from the session-gated
+ * `/api/admin/links` endpoint (never bundled client-side).
  */
 function LinksPanel() {
   const [state, setState] = useState<'loading' | 'ready' | 'unauthorized' | 'error'>('loading');
   const [groups, setGroups] = useState<LinkGroup[]>([]);
-  const [copied, setCopied] = useState<string | null>(null);
+  const [copied, setCopied] = useState('');
 
   useEffect(() => {
     let cancelled = false;
     getAdminLinks().then((result) => {
       if (cancelled) return;
-      if (result === 'unauthorized') {
-        setState('unauthorized');
-      } else if (result && result.length > 0) {
+      if (result === 'unauthorized') setState('unauthorized');
+      else if (result && result.length > 0) {
         setGroups(result);
         setState('ready');
-      } else {
-        setState('error');
-      }
+      } else setState('error');
     });
     return () => {
       cancelled = true;
@@ -321,61 +381,44 @@ function LinksPanel() {
     try {
       await navigator.clipboard.writeText(url);
       setCopied(url);
-      window.setTimeout(() => setCopied((c) => (c === url ? null : c)), 2000);
+      window.setTimeout(() => setCopied((c) => (c === url ? '' : c)), 2000);
     } catch {
-      /* clipboard unavailable (insecure context); the URL stays selectable */
+      /* clipboard unavailable; the URL stays selectable */
     }
   };
 
   if (state === 'loading') {
     return (
-      <div className="space-y-2 rounded-[6px] border border-kumo-hairline p-4" aria-busy="true">
-        <SkeletonLine className="h-5 w-40" />
-        <SkeletonLine className="h-4 w-full" />
-        <SkeletonLine className="h-4 w-5/6" />
-        <SkeletonLine className="h-4 w-2/3" />
+      <div className="space-y-2 rounded-lg border border-[var(--t-border)] p-4" aria-busy="true">
+        <div className="h-5 w-40 animate-pulse rounded bg-[var(--t-surface)]" />
+        <div className="h-4 w-full animate-pulse rounded bg-[var(--t-surface)]" />
+        <div className="h-4 w-5/6 animate-pulse rounded bg-[var(--t-surface)]" />
+        <div className="h-4 w-2/3 animate-pulse rounded bg-[var(--t-surface)]" />
       </div>
     );
   }
 
-  if (state === 'unauthorized') {
-    return (
-      <NoticePanel
-        title="Session expired"
-        body="Sign in again to view the internal link reference."
-        icon={<LockIcon size={16} aria-hidden="true" />}
-      />
-    );
-  }
-
-  if (state === 'error') {
-    return (
-      <NoticePanel
-        title="Internal link reference unavailable"
-        body="This list is served only by the authenticated server payload, never bundled client-side, and could not be loaded right now."
-        icon={<LockIcon size={16} aria-hidden="true" />}
-      />
-    );
-  }
+  if (state === 'unauthorized') return <div className={ERROR_CHIP}>Unauthorized</div>;
+  if (state === 'error') return <div className={ERROR_CHIP}>Server error</div>;
 
   return (
-    <div className="overflow-hidden rounded-[6px] border border-kumo-hairline">
-      <div className="divide-y divide-kumo-hairline">
+    <div className="overflow-hidden rounded-lg border border-[var(--t-border)]">
+      <div className="divide-y divide-[var(--t-border)]">
         {groups.map((group) => (
           <section key={group.name}>
-            <h3 className="border-b border-kumo-hairline bg-kumo-tint px-3 py-2 text-[13px] font-semibold text-kumo-strong">
+            <h3 className={PROFILE_HEAD} style={{ color: 'var(--t-ink)' }}>
               {group.name}
             </h3>
-            <ul className="divide-y divide-kumo-hairline">
+            <div className="divide-y divide-[var(--t-border)]">
               {group.items.map((item) => (
-                <li key={item.url} className="flex items-center gap-2 px-3 py-2">
-                  <span className="min-w-0 flex-1 break-all font-mono text-[12px] text-kumo-link">
+                <div key={item.url} className="flex items-center gap-2 px-3 py-1.5">
+                  <span className="flex-1 break-all font-mono text-xs text-[var(--t-link)]">
                     {item.url}
                   </span>
                   <button
                     type="button"
                     onClick={() => void copyUrl(item.url)}
-                    className="shrink-0 rounded-[4px] border border-kumo-line px-2 py-1 text-[11px] font-medium text-kumo-strong hover:bg-kumo-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kumo-focus"
+                    className="shrink-0 rounded border border-[var(--t-border)] px-2 py-1 text-xs font-semibold text-[var(--t-muted)] transition-colors hover:bg-[var(--t-surface-2)]"
                   >
                     {copied === item.url ? 'Copied!' : 'Copy'}
                   </button>
@@ -383,13 +426,29 @@ function LinksPanel() {
                     href={item.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="shrink-0 rounded-[4px] bg-tgpc-green px-2 py-1 text-[11px] font-semibold text-kumo-strong hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kumo-focus"
+                    className="inline-flex shrink-0 items-center gap-1 rounded bg-[#00cc66] px-2 py-1.5 text-xs font-semibold transition-opacity hover:opacity-90"
+                    style={{ color: 'var(--t-ink)' }}
                   >
                     Open
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="inline h-3 w-3"
+                      aria-hidden="true"
+                    >
+                      <path d="M15 3h6v6" />
+                      <path d="M10 14 21 3" />
+                      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                    </svg>
                   </a>
-                </li>
+                </div>
               ))}
-            </ul>
+            </div>
           </section>
         ))}
       </div>
@@ -405,24 +464,24 @@ function ContactsPanel() {
 
   const run = async (e: React.FormEvent) => {
     e.preventDefault();
-    const clean = reg.trim().toUpperCase();
-    if (!clean) return;
+    const clean = reg.trim();
+    if (!clean || state === 'loading') return;
     setState('loading');
     setError('');
     setLookup(null);
     const result = await getContacts(clean);
     if (result === 'unauthorized') {
-      setError('Session expired. Sign in again.');
+      setError('Unauthorized');
       setState('error');
       return;
     }
     if (result === 'invalid') {
-      setError('That registration number is not in a recognised format.');
+      setError('Enter a valid registration number (as printed on the certificate)');
       setState('error');
       return;
     }
     if (result === null) {
-      setError('The contact lookup could not be completed.');
+      setError('Server error');
       setState('error');
       return;
     }
@@ -430,76 +489,93 @@ function ContactsPanel() {
     setState('ready');
   };
 
-  const contactEntries = Object.entries(lookup?.contact ?? {}).filter(([, v]) => v);
+  const baseRows: Array<[string, string | null | undefined]> = lookup?.base
+    ? [
+        ['Father', lookup.base.father_name],
+        ['Category', lookup.base.category],
+        ['Gender', lookup.base.gender],
+        ['Status', lookup.base.status],
+        ['Valid till', lookup.base.validity_date],
+      ]
+    : [];
 
   return (
     <section aria-label="Contact lookup">
-      <form onSubmit={run} className="flex max-w-md flex-wrap items-end gap-2">
-        <label className="min-w-0 flex-1">
-          <span className="text-[10px] uppercase tracking-[0.12em] text-kumo-subtle">
-            Registration number
-          </span>
-          <Input
-            value={reg}
-            onChange={(e) => setReg(e.target.value.toUpperCase())}
-            placeholder="TS000687"
-            autoComplete="off"
-            spellCheck={false}
-            className="mt-1 h-8 w-full px-2 font-mono text-[12px]"
-          />
+      <form onSubmit={run} className="mb-3 flex items-center gap-2">
+        <label htmlFor="contact-reg" className="sr-only">
+          Registration number
         </label>
+        <input
+          id="contact-reg"
+          value={reg}
+          onChange={(e) => setReg(e.target.value)}
+          placeholder="Registration number (as printed on the certificate)"
+          disabled={state === 'loading'}
+          autoComplete="off"
+          spellCheck={false}
+          className="min-w-0 flex-1 rounded border border-[var(--t-border)] bg-transparent px-3 py-1.5 font-mono text-sm outline-none focus-within:border-[#00cc66]"
+        />
         <button
           type="submit"
-          disabled={reg.trim() === '' || state === 'loading'}
-          className="h-8 rounded-[4px] bg-tgpc-green px-3 text-[12px] font-semibold text-tgpc-ink transition-colors hover:bg-tgpc-green-dark disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kumo-focus"
+          disabled={state === 'loading'}
+          className="shrink-0 rounded bg-[#00cc66] px-3 py-1.5 text-xs font-semibold transition-opacity hover:opacity-90 disabled:opacity-50"
+          style={{ color: 'var(--t-ink)' }}
         >
-          {state === 'loading' ? 'Looking up…' : 'Look up'}
+          {state === 'loading' ? 'Looking up...' : 'Look up'}
         </button>
       </form>
 
-      <div className="mt-4">
-        {state === 'error' ? (
-          <NoticePanel title="Lookup failed" body={error} />
-        ) : state === 'loading' ? (
-          <div className="space-y-2">
-            {Array.from({ length: 3 }).map((_, i) => (
-              <SkeletonLine key={i} className="h-[14px] w-[55%]" />
-            ))}
-          </div>
-        ) : state === 'ready' && lookup ? (
-          lookup.base === null ? (
-            <NoticePanel
-              title="No record"
-              body="No pharmacist is registered under that number."
-            />
-          ) : (
-            <div className="max-w-2xl rounded-[6px] border border-kumo-hairline">
-              <p className="border-b border-kumo-hairline px-3 py-2 text-[13px] font-medium text-kumo-strong">
-                {lookup.base.name}{' '}
-                <span className="font-mono text-[11px] font-normal text-kumo-subtle">
-                  {lookup.base.registration_number}
-                </span>
-              </p>
-              {contactEntries.length === 0 ? (
-                <p className="px-3 py-3 text-[12px] text-kumo-subtle">
-                  No DG contact record for this registration.
-                </p>
-              ) : (
-                <dl className="divide-y divide-kumo-hairline">
-                  {contactEntries.map(([key, value]) => (
-                    <div key={key} className="grid grid-cols-[140px_1fr] gap-3 px-3 py-2">
-                      <dt className="text-[11px] uppercase tracking-[0.08em] text-kumo-subtle">
-                        {key}
-                      </dt>
-                      <dd className="text-[12px] text-kumo-default">{value}</dd>
-                    </div>
-                  ))}
-                </dl>
-              )}
+      {state === 'error' ? <div className={ERROR_CHIP}>{error}</div> : null}
+
+      {state === 'loading' ? (
+        <div className="space-y-2" aria-busy="true">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="h-4 w-[55%] animate-pulse rounded bg-[var(--t-surface)]" />
+          ))}
+        </div>
+      ) : lookup?.base ? (
+        <>
+          <div className={PROFILE_BOX}>
+            <div className={PROFILE_HEAD}>
+              {lookup.base.registration_number} — {lookup.base.name}
             </div>
-          )
-        ) : null}
-      </div>
+            <table className="w-full text-xs">
+              <tbody>
+                {baseRows.map(([label, value]) => (
+                  <tr key={label} className="border-b border-[var(--t-border)] last:border-b-0">
+                    <td className="px-3 py-1.5 text-[var(--t-muted)]">{label}</td>
+                    <td className="px-3 py-1.5 text-right font-mono">{value || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {contactEmpty(lookup.contact) ? (
+            <div className="rounded-lg border border-[var(--t-border)] px-3 py-3 text-xs text-[var(--t-muted)]">
+              No DG contact record for this registration.
+            </div>
+          ) : (
+            <div className={PROFILE_BOX}>
+              <div className={PROFILE_HEAD}>Contact details</div>
+              <table className="w-full text-xs">
+                <tbody>
+                  {Object.entries(lookup.contact ?? {})
+                    .filter(([key]) => key !== 'renewal_validity')
+                    .map(([key, value]) => (
+                      <tr key={key} className="border-b border-[var(--t-border)] last:border-b-0">
+                        <td className="px-3 py-1.5 text-[var(--t-muted)]">{CONTACT_LABELS[key] ?? key}</td>
+                        <td className="break-all px-3 py-1.5 text-right font-mono">{value || '—'}</td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
+      ) : state === 'ready' && lookup && !lookup.base ? (
+        <div className={ERROR_CHIP}>No such record</div>
+      ) : null}
     </section>
   );
 }

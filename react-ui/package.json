@@ -15,7 +15,6 @@
     "lint": "eslint src tests"
   },
   "dependencies": {
-    "@cloudflare/kumo": "^2.20.0",
     "@phosphor-icons/react": "^2.1.10",
     "@radix-ui/react-dialog": "^1.3.4",
     "jspdf": "^4.2.1",

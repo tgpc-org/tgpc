@@ -31,7 +31,8 @@ describe('parseRegistryState', () => {
       rpc: 'TG00',
       gender: 'Male',
       status: 'Active',
-      till: '31/12/2028',
+      // Legacy `till=DD/MM/YYYY` URLs canonicalise to ISO.
+      till: '2028-12-31',
       sort: 'category',
       dir: 'desc',
     });
@@ -57,6 +58,13 @@ describe('parseRegistryState', () => {
 describe('registrySearchParams', () => {
   it('omits defaults so the canonical URL stays short', () => {
     expect(registrySearchParams(EMPTY_REGISTRY).toString()).toBe('');
+  });
+
+  it('writes valid-till as ISO under `valid=`', () => {
+    const state = { ...EMPTY_REGISTRY, till: '2028-12-31' };
+    expect(registrySearchParams(state).get('valid')).toBe('2028-12-31');
+    expect(parseRegistryState(new URLSearchParams('valid=2028-12-31')).till).toBe('2028-12-31');
+    expect(parseRegistryState(registrySearchParams(state))).toEqual(state);
   });
 
   it('round-trips through parseRegistryState', () => {

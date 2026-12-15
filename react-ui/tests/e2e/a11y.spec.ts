@@ -44,10 +44,10 @@ test.describe('accessibility', () => {
     await page.goto('/?q=ramesh');
     const isMobile = (page.viewportSize()?.width ?? 1280) < 768;
     if (isMobile) {
-      await expect(page.locator('ul li button').first()).toBeVisible({ timeout: 20_000 });
+      await expect(page.locator('[data-testid="mobile-results"] button').first()).toBeVisible({ timeout: 20_000 });
     } else {
       await expect(
-        page.locator('table tbody tr td:first-child').filter({ hasText: /^[A-Z]{2}\d+/ }).first(),
+        page.locator('table tbody tr td:nth-child(2)').filter({ hasText: /^[A-Z]{2}\d+/ }).first(),
       ).toBeVisible({ timeout: 20_000 });
     }
     await expectNoViolations(page, 'registry results');
@@ -57,12 +57,12 @@ test.describe('accessibility', () => {
     await page.goto('/?q=ramesh');
     const isMobile = (page.viewportSize()?.width ?? 1280) < 768;
     if (isMobile) {
-      await page.locator('ul li button').first().waitFor({ timeout: 20_000 });
-      await page.locator('ul li button').first().click();
+      await page.locator('[data-testid="mobile-results"] button').first().waitFor({ timeout: 20_000 });
+      await page.locator('[data-testid="mobile-results"] button').first().click();
     } else {
       const row = page
         .locator('table tbody tr')
-        .filter({ has: page.locator('td:first-child').filter({ hasText: /^[A-Z]{2}\d+/ }) })
+        .filter({ has: page.locator('td:nth-child(2)').filter({ hasText: /^[A-Z]{2}\d+/ }) })
         .first();
       await row.waitFor({ timeout: 20_000 });
       await row.locator('button').first().click();

@@ -15,18 +15,19 @@ const isMobile = (page: Page) => (page.viewportSize()?.width ?? 1280) < 768;
 
 /** Desktop data cells: a registration-number-shaped first column. */
 function dataCells(page: Page) {
-  return page.locator('table tbody tr td:first-child').filter({ hasText: /^[A-Z]{2}\d+/ });
+  // Parity layout: the photo column is first, the RPC number second.
+  return page.locator('table tbody tr td:nth-child(2)').filter({ hasText: /^[A-Z]{2}\d+/ });
 }
 
 function dataRows(page: Page) {
   // `has` must be relative to the row, or it cannot resolve inside it.
   return page.locator('table tbody tr').filter({
-    has: page.locator('td:first-child').filter({ hasText: /^[A-Z]{2}\d+/ }),
+    has: page.locator('td:nth-child(2)').filter({ hasText: /^[A-Z]{2}\d+/ }),
   });
 }
 
 function mobileCards(page: Page) {
-  return page.locator('ul li button');
+  return page.locator('[data-testid="mobile-results"] button');
 }
 
 /** Wait until real (non-skeleton) results are on screen. */
@@ -45,43 +46,47 @@ async function resultCount(page: Page): Promise<number> {
 test.describe('registry', () => {
   test('loads the snapshot strip with real counts', async ({ page }) => {
     await page.goto('/');
-    const strip = page.locator('section[aria-label="Registry snapshot"]');
+    const strip = page.locator('[aria-label="Registry statistics"]');
     await expect(strip).toBeVisible();
     await expect(strip).toContainText('Total RPh');
     await expect(strip).toContainText('Active');
-    // A real count, not the em dash shown while the payload is unavailable.
-    await expect(strip.locator('div').first()).not.toContainText('—');
+    // A real count (the strip shows 0s until /api/stats lands).
+    await expect
+      .poll(async () => {
+        const text = (await strip.innerText()).replace(/,/g, '');
+        const total = Number(text.match(/Total RPh\s*([\d,]+)/i)?.[1] ?? 0);
+        return total;
+      })
+      .toBeGreaterThan(0);
   });
 
   test('searches and puts the query in the URL', async ({ page }) => {
     await page.goto('/');
-    await page.getByLabel('Search the registry').fill('ramesh');
+    await page.getByLabel('Search', { exact: true }).fill('ramesh');
     await expect(page).toHaveURL(/[?&]q=ramesh/);
     await waitForResults(page);
     expect(await resultCount(page)).toBeGreaterThan(0);
-    await expect(page.locator('body')).toContainText('matching');
+    await expect(page.locator('body')).toContainText(/\d[\d,]* results/);
   });
 
   test('a two-character query explains itself instead of lying', async ({ page }) => {
     await page.goto('/');
-    await page.getByLabel('Search the registry').fill('ra');
-    await expect(page.getByText('Keep typing')).toBeVisible();
+    await page.getByLabel('Search', { exact: true }).fill('ra');
+    await expect(page.getByText('Type at least 3 characters').first()).toBeVisible();
   });
 
   test('category chip narrows results and lands in the URL', async ({ page }) => {
     await page.goto('/?q=ramesh');
     await waitForResults(page);
     const all = await resultCount(page);
-    // exact: true — on mobile the result-card buttons contain "B.Pharm" in
-    // their accessible name and would otherwise collide with the chip.
-    await page.getByRole('button', { name: 'B.Pharm', exact: true }).click();
+    await page.getByRole('button', { name: /^BPharm \(/ }).click();
     await expect(page).toHaveURL(/cat=BPharm/);
     await waitForResults(page);
     // The mounted page size caps visible rows, so compare the reported total
     // line rather than DOM rows: filtered must not claim more than unfiltered.
     const body = await page.locator('body').innerText();
-    expect(body).toMatch(/matching/i);
-    expect(Number(body.match(/([\d,]+) matching/i)?.[1].replace(/,/g, ''))).toBeLessThanOrEqual(200);
+    expect(body).toMatch(/\d[\d,]* results/i);
+    expect(Number(body.match(/([\d,]+) results/i)?.[1].replace(/,/g, ''))).toBeLessThanOrEqual(200);
     expect(all).toBeGreaterThan(0);
   });
 
@@ -89,7 +94,7 @@ test.describe('registry', () => {
     test.skip(isMobile(page), 'table headers are desktop-only; mobile sorts via the same URL state (covered by deep-link test)');
     await page.goto('/?q=ramesh&sort=name&dir=asc');
     await waitForResults(page);
-    const firstName = (await dataRows(page).first().locator('td').nth(1).textContent())?.trim();
+    const firstName = (await dataRows(page).first().locator('td').nth(2).textContent())?.trim();
     expect(firstName).toBeTruthy();
 
     await page.getByRole('button', { name: /Name/ }).click();
@@ -112,7 +117,7 @@ test.describe('registry', () => {
     const img = drawer.locator('img').first();
     await expect(img).toBeVisible({ timeout: 15_000 });
     await expect(img).toHaveAttribute('src', /\/api\/photo\//);
-    await expect(drawer).toContainText('Father name');
+    await expect(drawer).toContainText('Father:');
 
     await page.keyboard.press('Escape');
     await expect(drawer).toBeHidden({ timeout: 5_000 });
@@ -135,18 +140,16 @@ test.describe('registry', () => {
 test.describe('notices', () => {
   test('lists notices with working PDF links', async ({ page }) => {
     await page.goto('/notice');
-    await expect(page.locator('main ul li').first()).toBeVisible({ timeout: 15_000 });
-    const firstLink = page.locator('main ul li a').first();
+    await expect(page.locator('main a.notice-link:visible').first()).toBeVisible({ timeout: 15_000 });
+    const firstLink = page.locator('main a.notice-link:visible').first();
     await expect(firstLink).toHaveAttribute('href', /\.(pdf|html)/i);
-    // Rendered uppercase via CSS; match case-insensitively on DOM text, scoped
-    // to <main> so the (mobile-hidden) desktop nav link is not picked first.
-    await expect(page.locator('main').getByText(/notices/i).first()).toBeVisible();
+    await expect(page.locator('#notice-search')).toBeVisible();
   });
 
   test('year filter is shareable via URL', async ({ page }) => {
     await page.goto('/notice?year=2025&q=circular');
     await expect(page).toHaveURL(/year=2025/);
-    await expect(page.locator('main ul li').first()).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('main a.notice-link:visible').first()).toBeVisible({ timeout: 15_000 });
   });
 });
 
@@ -156,14 +159,15 @@ test.describe('dispatch', () => {
     const card = page.locator('main a[href^="/api/dispatch/"]').first();
     await expect(card).toBeVisible({ timeout: 15_000 });
     await expect(card).toHaveAttribute('href', /DL\d{2}\d{2}\d{4}/);
-    await expect(page.getByText(/files/)).toBeVisible();
+    await expect(card).toContainText('Dispatch List');
+    await expect(page.locator('#dispatch-search')).toBeVisible();
   });
 });
 
 test.describe('admin gate', () => {
   test('renders the locked gate without a session', async ({ page }) => {
     await page.goto('/admin');
-    await expect(page.getByRole('heading', { name: 'Staff access required' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Admin' })).toBeVisible();
     await expect(page.locator('input[type="password"]')).toBeVisible();
   });
 
@@ -171,14 +175,14 @@ test.describe('admin gate', () => {
     await page.goto('/admin');
     await page.locator('input[type="password"]').fill('definitely-not-the-staff-key');
     await page.getByRole('button', { name: 'Unlock' }).click();
-    await expect(page.getByRole('status')).toContainText('not accepted', { timeout: 15_000 });
+    await expect(page.getByRole('status')).toContainText('Wrong password', { timeout: 15_000 });
   });
 });
 
 test.describe('routing', () => {
   test('unknown paths fall back to the registry', async ({ page }) => {
     await page.goto('/does-not-exist');
-    await expect(page.getByRole('heading', { name: 'Pharmacist registry' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('heading', { name: /Telangana State Pharmacy Council/ })).toBeVisible({ timeout: 15_000 });
   });
 
   test('deep link to a search restores it on load', async ({ page }) => {

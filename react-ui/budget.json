@@ -1,6 +1,6 @@
 {
-  "_comment": "Gzip KB ceilings for the built client, enforced by scripts/check-budget.mjs in CI after npm run build. Raise with a deliberate note, never to make a red build green. Measured 2026-12-15 after route-level code-splitting + Radix/Kumo Tabs adoption: JS total 419.9 KB (incl. lazy jsPDF chunks; initial main chunk ~146 KB), largest chunk 146.2 KB, CSS 25.3 KB — roughly 5-10% headroom each.",
-  "jsGzipKb": 440,
-  "largestChunkGzipKb": 162,
-  "cssGzipKb": 28
+  "_comment": "Gzip KB ceilings for the built client, enforced by scripts/check-budget.mjs in CI after npm run build. Raise with a deliberate note, never to make a red build green. Measured 2026-12-15 after the Svelte-parity rewrite dropped @cloudflare/kumo (native markup + --t-* tokens): JS total ~368 KB (incl. lazy jsPDF chunks; initial main chunk ~88 KB), largest chunk 129.6 KB (lazy jsPDF), CSS 6.8 KB — roughly 5-10% headroom each.",
+  "jsGzipKb": 390,
+  "largestChunkGzipKb": 145,
+  "cssGzipKb": 10
 }

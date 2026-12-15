@@ -1,22 +1,22 @@
+/**
+ * Registry home — a port of the live `+page.svelte` flow: URL-mirrored search
+ * state, debounced typeahead, server search (refiners go to `/api/refine`),
+ * client-side category chips + refiner narrowing over the fetched slice,
+ * old column sort comparator, 50-row chunked rendering, and the desktop
+ * table / mobile cards rendered one at a time by viewport.
+ */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CloudSlashIcon } from '@phosphor-icons/react';
-import StatsStrip from '../components/StatsStrip';
 import SearchPanel from '../components/SearchPanel';
 import ResultsTable from '../components/ResultsTable';
+import MobileCards from '../components/MobileCards';
 import Refiners, { EMPTY_FILTERS, activeFilterCount, type AdvancedFilters } from '../components/Refiners';
-import Banner, { RetryButton } from '../components/Banner';
+import ExportButtons from '../components/ExportButtons';
+import { searchRecords, searchWithRefiners, type ApiFailure } from '../lib/api';
+import { formatDDMonYYYY, parseDDMonYYYY } from '../lib/dates';
+import { MAX_SEARCH_RESULTS, RESULT_PAGE_SIZE, isTruncated } from '../lib/searchLimits';
+import { CATEGORIES, type Category, type CategoryFilter, type PharmacistRecord } from '../lib/types';
 import {
-  getStats,
-  hasActiveFilters,
-  searchWithRefiners,
-  type AdvancedFilters as ApiFilters,
-  type ApiFailure,
-} from '../lib/api';
-import { freshnessFromHours, STALE_HOURS } from '../lib/freshness';
-import { MAX_SEARCH_RESULTS, isTruncated } from '../lib/searchLimits';
-import { parseDdMmYyyy } from '../lib/dates';
-import { CATEGORY_LABELS, type Category, type PharmacistRecord, type StatsPayload } from '../lib/types';
-import {
+  EMPTY_REGISTRY,
   parseRegistryState,
   registrySearchParams,
   type RegistryState,
@@ -25,62 +25,97 @@ import {
 import { navigate, useLocation } from '../lib/router';
 import type { ExportContext } from '../lib/exporters';
 
-/** A request is only fired once the reader stops editing for this long. */
 const APPLY_DEBOUNCE_MS = 300;
+const SKELETON_WIDTHS = [92, 68, 80, 55, 74, 61, 88, 70];
+const MOBILE_SKELETON_WIDTHS = [86, 72, 90, 60, 78];
+const CATEGORY_FILTERS: Array<Category | 'all'> = ['all', ...CATEGORIES];
 
-function toApiFilters(state: RegistryState): ApiFilters {
+function refinersOf(state: RegistryState): AdvancedFilters {
   return {
+    registration_number: state.rpc,
     name: state.name,
     father_name: state.father,
-    registration_number: state.rpc,
-    category: state.categories,
-    gender: state.gender,
-    status: state.status,
+    gender: (state.gender === 'Male' || state.gender === 'Female' ? state.gender : '') as AdvancedFilters['gender'],
+    status: (state.status === 'Active' || state.status === 'Inactive' ? state.status : '') as AdvancedFilters['status'],
     valid_till: state.till,
   };
 }
 
-/** Refiner dates are typed DD/MM/YYYY; the API wants ISO. */
-function apiFilters(state: RegistryState): ApiFilters {
-  const base = toApiFilters(state);
-  const iso = state.till.trim() === '' ? null : parseDdMmYyyy(state.till);
-  return { ...base, valid_till: iso ?? '' };
+const COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
+function validityTime(v: string | null | undefined): number | null {
+  if (!v) return null;
+  const parsed = parseDDMonYYYY(v);
+  if (!parsed) return null;
+  return Date.UTC(parsed.year, parsed.monthIndex, parsed.day);
+}
+
+type ColumnKey = Exclude<SortKey, 'rank'>;
+
+function compareBy(key: ColumnKey, a: PharmacistRecord, b: PharmacistRecord): number {
+  switch (key) {
+    case 'registration_number':
+      return COLLATOR.compare(a.registration_number, b.registration_number);
+    case 'name':
+      return COLLATOR.compare(a.name, b.name);
+    case 'category':
+      return COLLATOR.compare(a.category, b.category);
+    case 'status':
+      return COLLATOR.compare(a.status || '', b.status || '');
+    case 'validity_date': {
+      const ta = validityTime(a.validity_date);
+      const tb = validityTime(b.validity_date);
+      if (ta === null || tb === null) return ta === tb ? 0 : ta === null ? 1 : -1;
+      return ta - tb;
+    }
+  }
 }
 
 function sortRows(rows: PharmacistRecord[], sort: SortKey, dir: 'asc' | 'desc'): PharmacistRecord[] {
   if (sort === 'rank') return rows;
   const sign = dir === 'asc' ? 1 : -1;
-  const value = (r: PharmacistRecord): string =>
-    (sort === 'registration_number'
-      ? r.registration_number
-      : sort === 'validity_date'
-        ? (r.validity_date ?? '')
-        : (r[sort] ?? '')) + '';
-  return [...rows].sort((a, b) => value(a).localeCompare(value(b)) * sign);
+  return [...rows].sort((a, b) => {
+    const cmp = compareBy(sort, a, b);
+    if (sort === 'validity_date' && cmp !== 0) {
+      const missingA = validityTime(a.validity_date) === null;
+      const missingB = validityTime(b.validity_date) === null;
+      if (missingA !== missingB) return missingA ? 1 : -1;
+    }
+    return sign * cmp;
+  });
 }
 
 export default function Registry({ onOpen }: { onOpen: (reg: string) => void }) {
   const loc = useLocation();
-  const urlState = useMemo(() => parseRegistryState(new URLSearchParams(loc.search)), [loc.search]);
 
-  // The component owns a draft of the URL state so typing stays instant; a
-  // debounced effect writes it back, and popstate syncs it in the other
-  // direction. `lastWritten` separates our own writes from real navigation.
-  const [state, setState] = useState<RegistryState>(urlState);
+  // Draft state mirrors the URL; `applied` is the debounced snapshot the
+  // fetcher runs against. URL writes and applied updates land together.
+  const [state, setState] = useState<RegistryState>(() =>
+    parseRegistryState(new URLSearchParams(loc.search)),
+  );
+  const [applied, setApplied] = useState<RegistryState>(() =>
+    parseRegistryState(new URLSearchParams(loc.search)),
+  );
   const lastWritten = useRef<string | null>(null);
 
   useEffect(() => {
     const search = loc.search.replace(/^\?/, '');
     if (search === lastWritten.current) return;
-    setState(parseRegistryState(new URLSearchParams(loc.search)));
+    const parsed = parseRegistryState(new URLSearchParams(loc.search));
+    setState(parsed);
+    setApplied(parsed);
   }, [loc.search]);
 
   useEffect(() => {
     const qs = registrySearchParams(state).toString();
-    if (qs === loc.search.replace(/^\?/, '')) return;
+    if (qs === loc.search.replace(/^\?/, '')) {
+      setApplied(state);
+      return;
+    }
     const timer = window.setTimeout(() => {
+      setApplied(state);
       lastWritten.current = qs;
-      navigate(`/?${qs}`, { replace: true });
+      navigate(qs ? `/?${qs}` : '/', { replace: true });
     }, APPLY_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
   }, [state, loc.search]);
@@ -91,235 +126,422 @@ export default function Registry({ onOpen }: { onOpen: (reg: string) => void }) 
 
   /* ── Data ─────────────────────────────────────────────────────────────── */
 
-  const [stats, setStats] = useState<StatsPayload | null>(null);
-  const [statsRefreshing, setStatsRefreshing] = useState(false);
-  const [statsFailed, setStatsFailed] = useState(false);
-
-  const loadStats = useCallback(async () => {
-    setStatsRefreshing(true);
-    const payload = await getStats();
-    setStats(payload);
-    setStatsFailed(payload === null);
-    setStatsRefreshing(false);
-  }, []);
-
-  useEffect(() => {
-    void loadStats();
-  }, [loadStats]);
-
   const [rows, setRows] = useState<PharmacistRecord[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<ApiFailure | null>(null);
+  const [searched, setSearched] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
-  const filters = apiFilters(state);
-  const query = state.q.trim();
-  const canSearch = query.length >= 3 || hasActiveFilters(filters);
-  // Serialised so the effect keys off actual changes, not object identity.
-  const requestKey = JSON.stringify([query, filters, attempt]);
+  const appliedRefiners = refinersOf(applied);
+  const appliedRefinersActive = activeFilterCount(appliedRefiners) > 0;
+  const canSearch = applied.q.trim().length >= 3 || appliedRefinersActive;
+  const requestKey = JSON.stringify([
+    applied.q,
+    applied.rpc,
+    applied.name,
+    applied.father,
+    applied.gender,
+    applied.status,
+    applied.till,
+    attempt,
+  ]);
 
   useEffect(() => {
     if (!canSearch) {
-      setRows([]);
-      setError(null);
-      setLoading(false);
+      if (applied.q.trim() === '' && searched && !appliedRefinersActive) {
+        setSearched(false);
+        setRows([]);
+        setError(null);
+        setLoading(false);
+      }
       return;
     }
     let cancelled = false;
     setLoading(true);
+    setSearched(true);
     setError(null);
-    searchWithRefiners(query, filters).then((outcome) => {
+    const filters = {
+      name: applied.name,
+      father_name: applied.father,
+      registration_number: applied.rpc,
+      gender: applied.gender,
+      status: applied.status,
+      valid_till: applied.till,
+    };
+    const promise = appliedRefinersActive
+      ? searchWithRefiners(applied.q, filters)
+      : searchRecords(applied.q);
+    promise.then((outcome) => {
       if (cancelled) return;
       setLoading(false);
       if (outcome.kind === 'ok') {
         setRows(outcome.records);
+        setError(null);
       } else {
-        setError(outcome);
         setRows([]);
+        setError(outcome);
       }
     });
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [requestKey, canSearch]);
+  }, [requestKey]);
 
-  const retry = useCallback(() => {
+  const writeUrlNow = useCallback(
+    (next: RegistryState) => {
+      const qs = registrySearchParams(next).toString();
+      lastWritten.current = qs;
+      navigate(qs ? `/?${qs}` : '/', { replace: true });
+    },
+    [],
+  );
+
+  const doSearch = useCallback(() => {
+    setApplied(state);
     setAttempt((n) => n + 1);
-    void loadStats();
-  }, [loadStats]);
+    writeUrlNow(state);
+  }, [state, writeUrlNow]);
+
+  const reset = useCallback(() => {
+    setState(EMPTY_REGISTRY);
+    setApplied(EMPTY_REGISTRY);
+    setRows([]);
+    setError(null);
+    setSearched(false);
+    setLoading(false);
+    lastWritten.current = '';
+    navigate('/', { replace: true });
+  }, []);
 
   /* ── Derived view state ──────────────────────────────────────────────── */
 
-  const sorted = useMemo(() => sortRows(rows, state.sort, state.dir), [rows, state.sort, state.dir]);
-  const visibleRows = useMemo(() => sorted.slice(0, MAX_SEARCH_RESULTS), [sorted]);
-  const capped = isTruncated(visibleRows.length);
-  const refined = state.categories.length > 0 || activeFilterCount({
-    ...EMPTY_FILTERS,
-    registration_number: state.rpc,
-    name: state.name,
-    father_name: state.father,
-    gender: state.gender as AdvancedFilters['gender'],
-    status: state.status as AdvancedFilters['status'],
-    valid_till: state.till,
-  }) > 0;
+  const draftRefiners = refinersOf(state);
+  const refinersActive = activeFilterCount(draftRefiners) > 0;
+  const category: CategoryFilter = (state.categories[0] as Category | undefined) ?? 'all';
 
-  const dateInvalid = state.till.trim() !== '' && parseDdMmYyyy(state.till) === null;
+  const filtered = useMemo(() => {
+    let base = category === 'all' ? rows : rows.filter((r) => r.category === category);
+    if (state.name.trim()) {
+      const q = state.name.trim().toLowerCase();
+      base = base.filter((r) => r.name.toLowerCase().includes(q));
+    }
+    if (state.father.trim()) {
+      const q = state.father.trim().toLowerCase();
+      base = base.filter((r) => (r.father_name || '').toLowerCase().includes(q));
+    }
+    if (state.rpc.trim()) {
+      const q = state.rpc.trim().toLowerCase();
+      base = base.filter((r) => r.registration_number.toLowerCase().startsWith(q));
+    }
+    if (state.gender) base = base.filter((r) => r.gender === state.gender);
+    if (state.status) base = base.filter((r) => r.status === state.status);
+    if (state.till.trim()) {
+      const dbDate = formatDDMonYYYY(state.till.trim());
+      if (dbDate) base = base.filter((r) => r.validity_date === dbDate);
+    }
+    return base;
+  }, [rows, category, state.name, state.father, state.rpc, state.gender, state.status, state.till]);
+
+  const sorted = useMemo(() => sortRows(filtered, state.sort, state.dir), [filtered, state.sort, state.dir]);
+  const capped = isTruncated(rows.length);
+
+  const categoryCounts = useMemo(() => {
+    const m: Record<string, number> = { all: rows.length };
+    for (const c of CATEGORIES) m[c] = 0;
+    for (const r of rows) m[r.category] = (m[r.category] || 0) + 1;
+    return m;
+  }, [rows]);
+
+  const [visibleCount, setVisibleCount] = useState(RESULT_PAGE_SIZE);
+  useEffect(() => {
+    setVisibleCount(RESULT_PAGE_SIZE);
+  }, [rows, category, state.sort, state.dir]);
+  const visibleRows = sorted.slice(0, visibleCount);
+  const remaining = Math.max(0, sorted.length - visibleRows.length);
+
+  const errorText = error
+    ? error.kind === 'rate-limited'
+      ? {
+          title: 'Too many searches',
+          detail: error.retryAfterSeconds
+            ? `Please wait ${error.retryAfterSeconds} seconds, then try again.`
+            : 'Please wait a minute, then try again.',
+        }
+      : {
+          title: 'Search is unavailable',
+          detail: 'The registry service did not answer. Your search was not lost — try again in a moment.',
+        }
+    : null;
+
+  const announcement = loading
+    ? 'Searching…'
+    : errorText
+      ? `${errorText.title}. ${errorText.detail}`
+      : searched
+        ? `${sorted.length} result${sorted.length === 1 ? '' : 's'}${capped ? ` (first ${MAX_SEARCH_RESULTS} shown)` : ''}`
+        : '';
 
   const exportCtx = useMemo<ExportContext>(() => {
-    const active: string[] = [];
-    if (state.categories.length > 0) {
-      active.push(`Category: ${state.categories.map((c) => CATEGORY_LABELS[c]).join(', ')}`);
-    }
-    if (state.rpc.trim()) active.push(`RPC: ${state.rpc.trim()}`);
-    if (state.name.trim()) active.push(`Name: ${state.name.trim()}`);
-    if (state.father.trim()) active.push(`Father: ${state.father.trim()}`);
-    if (state.gender) active.push(`Gender: ${state.gender}`);
-    if (state.status) active.push(`Status: ${state.status}`);
-    if (state.till.trim()) active.push(`Valid Till: ${state.till.trim()}`);
+    const filters: string[] = [];
+    if (category !== 'all') filters.push(`Category: ${category}`);
+    if (state.rpc.trim()) filters.push(`RPC: ${state.rpc.trim()}`);
+    if (state.name.trim()) filters.push(`Name: ${state.name.trim()}`);
+    if (state.father.trim()) filters.push(`Father: ${state.father.trim()}`);
+    if (state.gender) filters.push(`Gender: ${state.gender}`);
+    if (state.status) filters.push(`Status: ${state.status}`);
+    if (state.till.trim()) filters.push(`Valid Till: ${state.till.trim()}`);
     return {
-      rows: visibleRows,
-      filteredCount: rows.length,
-      totalCount: stats?.stats?.total ?? 0,
-      isFiltered: refined,
-      query,
-      filters: active,
+      rows: sorted,
+      filteredCount: sorted.length,
+      totalCount: rows.length,
+      isFiltered: refinersActive || category !== 'all',
+      query: state.q.trim(),
+      filters,
     };
-  }, [visibleRows, rows.length, stats, refined, query, state]);
+  }, [sorted, rows.length, refinersActive, category, state]);
 
-  /* ── Connection / freshness banners ──────────────────────────────────── */
+  /* ── Viewport + keyboard ─────────────────────────────────────────────── */
 
-  const [browserOffline, setBrowserOffline] = useState(() => !navigator.onLine);
+  const [isDesktop, setIsDesktop] = useState(true);
   useEffect(() => {
-    const online = () => setBrowserOffline(false);
-    const offline = () => setBrowserOffline(true);
-    window.addEventListener('online', online);
-    window.addEventListener('offline', offline);
-    return () => {
-      window.removeEventListener('online', online);
-      window.removeEventListener('offline', offline);
-    };
+    const mq = window.matchMedia('(min-width: 768px)');
+    const update = () => setIsDesktop(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
   }, []);
 
-  const hours = useMemo(() => {
-    if (!stats?.lastSync) return null;
-    const then = Date.parse(stats.lastSync);
-    if (Number.isNaN(then)) return null;
-    return Math.max(0, (Date.now() - then) / 3_600_000);
-  }, [stats]);
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+      const el = document.activeElement as HTMLElement | null;
+      if (
+        el instanceof HTMLInputElement ||
+        el instanceof HTMLTextAreaElement ||
+        el instanceof HTMLSelectElement ||
+        el?.isContentEditable
+      ) {
+        return;
+      }
+      const input = document.getElementById('tgpc-search') as HTMLInputElement | null;
+      if (input) {
+        e.preventDefault();
+        input.focus();
+        input.select();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
-  const snap = freshnessFromHours(hours);
-
-  const onSort = (key: SortKey) => {
-    patch({
-      sort: key,
-      dir: state.sort === key && state.dir === 'asc' ? 'desc' : 'asc',
-    });
+  const onSort = (key: ColumnKey) => {
+    patch({ sort: key, dir: state.sort === key && state.dir === 'asc' ? 'desc' : 'asc' });
   };
 
-  const category: Category | 'all' = state.categories[0] ?? 'all';
+  const clearRefiners = () =>
+    patch({ rpc: '', name: '', father: '', gender: '', status: '', till: '' });
 
   return (
-    <>
-      {browserOffline ? (
-        <Banner tone="danger" icon={CloudSlashIcon} title="You’re offline" action={<RetryButton onClick={retry} />}>
-          The registry cannot be reached until the connection returns.
-        </Banner>
-      ) : error ? (
-        <Banner
-          tone="danger"
-          title={error.kind === 'rate-limited' ? 'Too many searches' : 'Registry unavailable'}
-          action={<RetryButton onClick={retry} />}
-        >
-          {error.kind === 'rate-limited'
-            ? `The service is rate-limiting this connection${error.retryAfterSeconds ? ` for ${error.retryAfterSeconds}s` : ''}.`
-            : 'Search results could not be loaded. Nothing was cached from an earlier visit.'}
-        </Banner>
-      ) : statsFailed ? (
-        <Banner tone="caution" title="Registry figures unavailable">
-          Counts and sync freshness could not be loaded. Searching still works.
-        </Banner>
-      ) : snap.state === 'stale' ? (
-        <Banner tone="caution" title="Registry snapshot is stale">
-          {`Last pipeline sync was ${snap.label} — past the ${STALE_HOURS}h threshold. Pharmacists registered since then may be missing.`}
-        </Banner>
-      ) : snap.state === 'aging' ? (
-        <Banner tone="caution" title={`Last sync was ${snap.label}`}>
-          Within tolerance — the pipeline runs a few times a day. Only a sustained gap is treated as
-          stale.
-        </Banner>
-      ) : null}
+    <div className="space-y-2">
+      <h1 className="sr-only">Search Telangana State Pharmacy Council pharmacist records by name or RPC number</h1>
 
-      <StatsStrip hours={hours} stats={stats?.stats ?? null} />
       <SearchPanel
         query={state.q}
         onQuery={(q) => patch({ q })}
-        category={category}
-        onCategory={(c) => patch({ categories: c === 'all' ? [] : [c] })}
-        count={visibleRows.length}
-      >
-        <Refiners
-          value={{
-            ...EMPTY_FILTERS,
-            registration_number: state.rpc,
-            name: state.name,
-            father_name: state.father,
-            gender: state.gender as AdvancedFilters['gender'],
-            status: state.status as AdvancedFilters['status'],
-            valid_till: state.till,
-          }}
-          onChange={(next) =>
-            patch({
-              rpc: next.registration_number,
-              name: next.name,
-              father: next.father_name,
-              gender: next.gender,
-              status: next.status,
-              till: next.valid_till,
-            })
-          }
-          onClear={() =>
-            patch({ rpc: '', name: '', father: '', gender: '', status: '', till: '' })
-          }
-          dateInvalid={dateInvalid}
-        />
-      </SearchPanel>
-
-      <ResultsTable
-        rows={visibleRows}
-        loading={loading}
-        error={error}
-        query={query}
-        capped={capped}
-        refined={refined}
-        tooShort={!canSearch && query.length > 0}
-        sort={state.sort}
-        dir={state.dir}
-        onSort={onSort}
-        exportCtx={exportCtx}
-        onOpen={(r) => onOpen(r.registration_number)}
-        onRetry={retry}
+        searched={searched}
+        onSearch={doSearch}
+        onReset={reset}
       />
 
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 pb-6">
-        <button
-          type="button"
-          onClick={() => void loadStats()}
-          disabled={statsRefreshing}
-          className="rounded-[4px] border border-kumo-line bg-kumo-fill px-2.5 py-1 text-[11px] font-medium tabular-nums text-kumo-strong transition-colors hover:bg-kumo-tint disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kumo-focus"
-        >
-          {statsRefreshing ? 'Refreshing…' : 'Refresh figures'}
-        </button>
-        {state.sort !== 'rank' && (
-          <button
-            type="button"
-            onClick={() => patch({ sort: 'rank', dir: 'asc' })}
-            className="text-[11px] text-kumo-subtle underline-offset-2 hover:text-kumo-strong hover:underline"
+      {!searched ? (
+        <div className="space-y-4 py-8 text-center sm:py-12">
+          <h2 className="text-[1.1rem] font-bold" style={{ color: 'var(--t-ink)' }}>
+            Find a Registered Pharmacist
+          </h2>
+          <p className="mx-auto max-w-md text-[0.85rem]" style={{ color: 'var(--t-muted)' }}>
+            Search the registry by name, or by the RPC number exactly as printed on the registration certificate.
+          </p>
+        </div>
+      ) : null}
+
+      {searched && !errorText ? (
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-1 sm:w-auto sm:flex-1">
+          <span className="shrink-0 text-[0.75rem] tabular-nums" style={{ color: 'var(--t-muted)' }}>
+            {sorted.length.toLocaleString('en-IN')} results
+          </span>
+          {capped ? (
+            <span className="shrink-0 text-[0.75rem] tabular-nums" style={{ color: 'var(--t-muted)' }}>
+              · first {MAX_SEARCH_RESULTS} matches shown — narrow your search
+            </span>
+          ) : null}
+          {refinersActive ? (
+            <span
+              className="shrink-0 rounded px-1.5 py-0.5 text-[0.65rem] font-semibold uppercase"
+              style={{ background: 'rgba(0,204,102,0.14)', color: 'var(--t-ink)' }}
+            >
+              Filtered
+            </span>
+          ) : null}
+          <span
+            className="-mx-1 flex flex-nowrap items-center gap-1.5 overflow-x-auto px-1 sm:mx-0 sm:ml-auto sm:flex-wrap sm:px-0"
+            style={{
+              scrollbarWidth: 'thin',
+              scrollbarColor: 'var(--t-border) transparent',
+              WebkitOverflowScrolling: 'touch',
+            }}
           >
-            Back to relevance order
-          </button>
-        )}
-      </div>
-    </>
+            {CATEGORY_FILTERS.map((cat) => {
+              const on = cat === category;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => patch({ categories: cat === 'all' ? [] : [cat] })}
+                  aria-pressed={on}
+                  className="cursor-pointer whitespace-nowrap rounded border-none px-2.5 py-1 text-[0.7rem] font-medium transition-all"
+                  style={
+                    on
+                      ? { background: '#00cc66', color: 'var(--t-ink)' }
+                      : { background: 'var(--t-surface)', color: 'var(--t-ink-soft)' }
+                  }
+                >
+                  {cat === 'all' ? 'All' : cat} ({(categoryCounts[cat] || 0).toLocaleString('en-IN')})
+                </button>
+              );
+            })}
+            <ExportButtons ctx={exportCtx} />
+          </span>
+        </div>
+      ) : null}
+
+      <p id="search-status" aria-live="polite" className="sr-only">
+        {announcement}
+      </p>
+
+      {searched ? (
+        <div>
+          {loading ? (
+            <>
+              <div className="space-y-2 md:hidden" aria-hidden="true">
+                {[0, 1, 2].map((card) => (
+                  <div
+                    key={card}
+                    className="space-y-2 rounded-xl border border-[var(--t-surface)] bg-[var(--t-surface-3)] p-3"
+                  >
+                    {MOBILE_SKELETON_WIDTHS.map((w, i) => (
+                      <div key={i} className="h-3 animate-pulse rounded bg-[var(--t-surface)]" style={{ width: `${w}%` }} />
+                    ))}
+                  </div>
+                ))}
+              </div>
+              <div className="hidden space-y-3 py-4 md:block" aria-hidden="true">
+                {SKELETON_WIDTHS.map((w, i) => (
+                  <div key={i} className="h-4 animate-pulse rounded bg-[var(--t-surface)]" style={{ width: `${w}%` }} />
+                ))}
+              </div>
+            </>
+          ) : (
+            <>
+              {rows.length > 0 ? (
+                <Refiners
+                  value={draftRefiners}
+                  onChange={(next) =>
+                    patch({
+                      rpc: next.registration_number,
+                      name: next.name,
+                      father: next.father_name,
+                      gender: next.gender,
+                      status: next.status,
+                      till: next.valid_till,
+                    })
+                  }
+                  onClear={clearRefiners}
+                />
+              ) : null}
+
+              {errorText ? (
+                <div
+                  className="space-y-3 rounded-xl border px-4 py-10 text-center"
+                  style={{ borderColor: 'rgba(239,68,68,0.28)', background: 'rgba(239,68,68,0.06)' }}
+                >
+                  <div
+                    className="mx-auto h-1 w-10 rounded-full"
+                    style={{ background: 'rgba(239,68,68,0.55)' }}
+                    aria-hidden="true"
+                  />
+                  <p className="text-[0.95rem] font-semibold" style={{ color: 'var(--t-ink)' }}>
+                    {errorText.title}
+                  </p>
+                  <p className="text-[0.8rem]" style={{ color: 'var(--t-muted)' }}>
+                    {errorText.detail}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={doSearch}
+                    className="rounded-full border px-3 py-1.5 text-[0.75rem] font-semibold transition-colors hover:bg-[rgba(0,204,102,0.14)]"
+                    style={{ borderColor: 'rgba(0,204,102,0.35)', color: 'var(--t-ink)' }}
+                  >
+                    Try again
+                  </button>
+                </div>
+              ) : filtered.length === 0 ? (
+                <div className="space-y-3 py-10 text-center">
+                  <p className="text-[0.95rem] font-semibold" style={{ color: 'var(--t-ink)' }}>
+                    <span>No results</span>
+                    {state.q.trim() ? <span> for “{state.q.trim()}”</span> : null}
+                  </p>
+                  <ul className="space-y-1 text-[0.8rem]" style={{ color: 'var(--t-muted)' }}>
+                    <li>Check the spelling, or try fewer letters</li>
+                    <li>
+                      Searching by RPC number starts with <span className="tabular-nums">TG…</span>
+                    </li>
+                    {refinersActive || category !== 'all' ? (
+                      <li>Filters are active — they narrow every search</li>
+                    ) : null}
+                  </ul>
+                  {refinersActive || category !== 'all' ? (
+                    <button
+                      type="button"
+                      onClick={() => patch({ ...EMPTY_FILTERS_TO_REGISTRY, categories: [] })}
+                      className="rounded-full border px-3 py-1.5 text-[0.75rem] font-semibold transition-colors hover:bg-[rgba(239,68,68,0.12)]"
+                      style={{ borderColor: 'rgba(239,68,68,0.35)', color: 'var(--t-ink)' }}
+                    >
+                      Clear filters
+                    </button>
+                  ) : null}
+                </div>
+              ) : isDesktop ? (
+                <ResultsTable rows={visibleRows} sort={state.sort} dir={state.dir} onSort={onSort} onOpen={onOpen} />
+              ) : (
+                <MobileCards rows={visibleRows} onOpen={onOpen} />
+              )}
+
+              {remaining > 0 ? (
+                <div className="flex justify-center py-3">
+                  <button
+                    type="button"
+                    onClick={() => setVisibleCount((v) => v + RESULT_PAGE_SIZE)}
+                    className="cursor-pointer rounded-full border-none px-4 py-2.5 text-[0.75rem] font-semibold transition-colors hover:bg-[rgba(0,204,102,0.14)]"
+                    style={{ background: 'var(--t-surface-3)', color: 'var(--t-ink-soft)' }}
+                  >
+                    Load more · {remaining.toLocaleString('en-IN')} remaining
+                  </button>
+                </div>
+              ) : null}
+            </>
+          )}
+        </div>
+      ) : null}
+    </div>
   );
 }
+
+const EMPTY_FILTERS_TO_REGISTRY = {
+  rpc: EMPTY_FILTERS.registration_number,
+  name: EMPTY_FILTERS.name,
+  father: EMPTY_FILTERS.father_name,
+  gender: EMPTY_FILTERS.gender,
+  status: EMPTY_FILTERS.status,
+  till: EMPTY_FILTERS.valid_till,
+};
