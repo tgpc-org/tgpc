@@ -129,3 +129,79 @@ rule, and the prototype argues for it rather than against it.
   5.5 KB gz hand-built alternative) still stand as the reason not to adopt Kumo,
   but the port itself is undone and would need an explicit request to redo.
 
+## Full-fledged build (2026-12-15) — supersedes the "prototype only" status above
+
+At the owner's direction ("i want the react to be full fledged before we wire
+it into production"), this directory was built out into a complete application
+**without touching `ui/` or deploying anything**. Decisions taken explicitly:
+
+- **Data:** live read-only API via the Vite dev proxy (`TGPC_UPSTREAM`,
+  default `https://tgpc.pages.dev`). No writes; GETs only.
+- **Routing:** real paths (`/`, `/notice`, `/dispatch`, `/admin`) with
+  query-param state, matching the live app's canonical URLs.
+- **Admin:** full flow — real login POST, session probe, usage report,
+  contact lookup, logout. The internal-link list remains a documented
+  server-payload seam (see `CUTOVER.md` seam 2); it is never bundled.
+
+What was built:
+
+- **Phase A — foundation:** `src/lib/types.ts` (contract mirrored from
+  `ui/src/lib/types.ts`), a real API client (`src/lib/api.ts`) with the live
+  app's failure vocabulary (429 ≠ empty results), history router
+  (`src/lib/router.tsx`), URL-state codec (`src/lib/query.ts`), dispatch
+  name parsing (`src/lib/dispatchNames.ts`), and the dev-only dispatch
+  listing shim (`vite.config.ts` — scrapes the public page because
+  `/api/dispatch` is 403 by design; never shipped).
+- **Phase B — feature parity:** registry (debounced search, refiners,
+  category chips, sortable columns, 200-cap, CSV/PDF export, profile drawer
+  with photo + education + print), notices and dispatch from the live API,
+  admin gate/usage/contacts. All mock data and the scenario switcher deleted.
+- **Phase C — production quality:** 27 unit tests, 47 Playwright e2e
+  (desktop + mobile, including axe WCAG 2.1 AA in light and dark), brand-
+  colour and bundle-budget gates, ESLint, CI job, `make check` coverage.
+  Budget measured: JS 391.9 KB gz total (largest chunk 155 KB — jsPDF stays
+  lazy), CSS 25.3 KB gz.
+- **Phase D — cutover readiness:** `CUTOVER.md` — deploy config, the two
+  remaining server seams (dispatch listing source, admin link payload), SPA
+  fallback, rollback plan, verification checklist. Prepared, **not executed**.
+
+Verified against production data through the proxy: real search results,
+drawer photos, 28 notices with PDF links, 35 dispatch files, admin gate
+(rejects a wrong key; session probe correctly reports the localhost Secure-
+cookie limitation). `ui/` diff against its pre-port state remains empty;
+`tgpc.pages.dev` is unchanged.
+
+## Modernisation pass (2026-12-15) — mature modules over hand-rolled code
+
+At the owner's direction ("use modules available like shadcn, astro or any
+such and make it modern, fast, future-proof, speed, secure, safe"), the
+hand-rolled pieces were replaced with maintained libraries, choosing the
+best fit rather than a wholesale framework swap:
+
+- **Astro: deliberately not adopted.** This is an authenticated, interactive
+  application (live search state, session-gated admin), not a content site;
+  Astro islands would mean re-platforming for no user-visible gain. React +
+  Vite stays.
+- **shadcn pattern via Radix:** the profile drawer now uses
+  `@radix-ui/react-dialog` (the same primitive shadcn's Dialog/Sheet wraps) — focus trapping, Escape, scroll-lock and focus return are
+  library code, deleting ~45 lines of hand-rolled key handling.
+- **Kumo Tabs** replaces the hand-rolled Admin tablist (Base UI tabs with
+  roving tabindex and an animated indicator); Kumo's other primitives
+  (Button/Input/Table/Badge) were already in use.
+- **Speed:** route-level code-splitting (`React.lazy` for Notices, Dispatch,
+  Admin and the drawer). Initial main chunk: 155 → ~146–152 KB gz; jsPDF was
+  already lazy. Budget re-baselined in `budget.json` (JS total 440 KB gz
+  incl. lazy chunks, largest 162 KB, CSS 28 KB).
+- **Security:** `public/_headers` ships a strict same-origin CSP
+  (`script-src 'self'`, `object-src 'none'`, `frame-ancestors` via
+  `X-Frame-Options: DENY`), HSTS, `nosniff`, and a restrictive
+  `Permissions-Policy` for the Cloudflare Pages deploy. The pre-paint
+  theme script moved from inline HTML to `public/mode-init.js` so the CSP
+  needs no `'unsafe-inline'` for scripts. No `dangerouslySetInnerHTML`
+  anywhere in `src/`.
+
+Verified after the pass: `tsc` build, ESLint, colour gate, 27 unit tests,
+47 Playwright e2e (incl. axe), bundle budget — all green; drawer
+Escape/focus behaviour re-verified in the browser preview.
+
+

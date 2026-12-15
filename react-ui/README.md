@@ -1,71 +1,61 @@
-# TGPC RPh Index — React prototype (Phase 1)
+# TGPC RPh Index — React application
 
-A standalone React rebuild of the public registry page, used to judge the
-Cloudflare/Kumo aesthetic before any decision about the real app.
+A full React rebuild of the public pharmacist registry portal — registry
+search, notices, dispatch lists and the staff admin — built to feature parity
+with the live SvelteKit app in `../ui`, against the same public API.
 
-**Nothing here is connected to the live registry.** Every row in `src/data/records.ts`
-is fictional mock data shaped like `PharmacistRecord` so Phase 2 can swap the
-source without touching the components.
-
-The production SvelteKit app in `../ui` is untouched.
+**Not deployed.** `tgpc.pages.dev` continues to serve `../ui`. This app is
+developed and verified against the live read-only API through the Vite dev
+proxy; nothing here touches production. See `CUTOVER.md` for what a cutover
+would involve (two server seams remain), and `DECISION.md` for how this came
+to be and what it cost to measure.
 
 ## Run
 
 ```bash
 npm install
-npm run dev      # http://localhost:5199
-npm run build    # typecheck + production build
+npm run dev      # http://127.0.0.1:5199 — proxies /api/* to tgpc.pages.dev
+npm run build    # typecheck + production build → dist/
 ```
 
-## What Phase 1 covers
+Set `TGPC_UPSTREAM` to point the dev proxy at a preview deployment instead of
+production. The proxy is read-only in practice (the app only issues GETs,
+plus the admin login/logout POST/DELETE).
 
-- Header with hairline border, brand mark, nav, mode toggle
-- Registry snapshot strip (registrations / contact records / last sync / freshness)
-- Search input + category filters
-- **Desktop**: results table with hairline rows, tabular numerals, status dot badges
-- **Mobile**: card list with the same data, scrolling category chips, stacked
-  search, 56px touch targets
-- Kumo `SkeletonLine` loading rows (both layouts)
-- Blueprint-grid empty state
-- Record drawer (Escape to close)
-- **States**: loading skeleton, empty result, hard failure with nothing cached,
-  failed refresh that keeps the cached rows readable, offline (real
-  `online`/`offline` events), and aging/stale snapshot banners
-- Retry path that re-attempts the load and restores the table
-- **Refiners**: RPC (prefix), name, father name, gender, status, valid-till date;
-  desktop shows them in one row, mobile behind a collapsible "Refine" toggle with
-  an active-count badge and Clear
-- **Paging**: 50 rows mount at a time with "Load more · N remaining", reset on
-  any filter change, and the cap notice once the 200-row ceiling is reached
-- **Exports**: CSV and PDF buttons in the Results header, disabled when nothing
-  matches. Both serialise the capped result set plus a `#`-comment header naming
-  the query, the counts and the active filters; PDF loads jsPDF on demand
-- **Notices**: search + year tabs, dense table on desktop and stacked cards on
-  mobile, PDF links marked with a red dot and tint
-- **Dispatch list**: search + year tabs, 2/3/4-up card grid, file size, "may be
-  stale" tag, 40 cards at a time with Load more
-- **Admin**: locked gate (staff key), listing what sits behind it — no fake
-  authentication, since the live page authorises server-side
-- **Navigation**: hash routes (`#/registry`, `#/notices`, `#/dispatch`,
-  `#/admin`), active underline, mobile nav on a second header row. The registry
-  keeps its state while you are on another page
+## Gates
 
-Not yet built: real search, real auth, and live data for any page.
+| Command | What it checks |
+|---|---|
+| `npm run lint` | ESLint (TypeScript + React hooks) |
+| `npm run check:colors` | every hex in `src/` is on the sanctioned palette (`../ui/src/lib/BrandColors.md`) |
+| `npm run test:unit` | 27 unit tests over the pure modules (query codec, ranking, CSV hardening, dispatch names, dates/freshness) |
+| `npm run build` + `npm run check:budget` | typecheck, build, gzip budget (`budget.json`) |
+| `npx tsc -b` | typecheck (also part of build) |
 
-### Mock-data vocabulary
+All of the above also run in CI (`.github/workflows/ci.yml`, `react-ui` job)
+and in `make check` at the repo root.
 
-Rows follow the real public schema, so statuses are `Active` / `Inactive`
-(`../ARCHITECTURE.md`) and each record carries a `gender`. `records.ts` holds
-210 rows — deliberately past `MAX_SEARCH_RESULTS` (200) — so the truncated
-result path can be inspected without a backend. Refiner semantics are copied
-from `../ui/src/routes/api/refine/+server.ts` (prefix match on RPC, contains on
-names, `DD/MM/YYYY` in, unparsable dates reported but never applied).
+On-demand (hits the live API — do not gate merges on it):
 
-`mobile-preview.html` frames the app at 390 × 780 for checking the phone layout
-without resizing the browser window; `desktop-preview.html` frames it at
-1100 × 900 for the table layout.
+```bash
+npm run test:e2e   # Playwright: 47 tests, desktop + mobile, incl. axe a11y
+```
 
-### Breakpoints
+## How it maps to the live app
+
+| Live (`../ui`) | Here |
+|---|---|
+| `routes/+page.svelte` + `lib/api.ts`, `searchUrl.ts`, `exporters.ts` | `src/pages/Registry.tsx`, `src/lib/api.ts`, `query.ts`, `exporters.ts` |
+| `routes/notice/` | `src/pages/Notices.tsx` |
+| `routes/dispatch/+page.server.ts` (R2 listing) | `src/pages/Dispatch.tsx` + dev-only listing shim (see CUTOVER.md seam 1) |
+| `routes/admin/` + `/api/admin`, `/api/usage`, `/api/admin/contacts` | `src/pages/Admin.tsx` (link list = CUTOVER.md seam 2) |
+| `lib/components/ProfileSidebar.svelte` | `src/components/RecordDrawer.tsx` |
+| Hash-free canonical URLs `/?q=&cat=&sort=` | same, via `history` router |
+
+Failure vocabulary is identical to the live client on purpose: a 429 or a 502
+is reported as "unavailable", never as "no such pharmacist".
+
+## Layout behaviour
 
 | Width | Layout |
 |---|---|
@@ -76,63 +66,46 @@ without resizing the browser window; `desktop-preview.html` frames it at
 Uppercase micro-labels use one of two scales only: 11px/0.08em for page-level
 labels and table heads, 10px/0.12em inside the refiner row.
 
-## Inspecting the states
-
-The footer carries a prototype-only switch (`State`: Ready / Loading / Error /
-Refresh failed / Offline / Aging / Stale). Each one drives the same code path the
-real page will use, just with a simulated 600 ms round trip:
-
-| State | What it shows |
-|---|---|
-| Ready | Loaded table, fresh snapshot |
-| Loading | Skeleton rows, held open so the state can be studied |
-| Error | Nothing cached: banner, blueprint "Results unavailable", Retry |
-| Refresh failed | Cached rows stay readable behind a banner naming the load time |
-| Offline | Same as refresh failed, with connectivity wording; also triggers from a real `offline` event |
-| Aging / Stale | Snapshot 40h / 3d old, past the production 36h and 72h thresholds |
-
-Freshness thresholds are copied from `../ui/src/lib/freshness.ts` so the labels
-match the live header.
-
 ## Stack
 
 | Piece | Version |
 |---|---|
 | React | 19.3 |
 | @cloudflare/kumo | 2.20 |
+| @radix-ui/react-dialog | 1.3 (drawer primitives) |
 | Tailwind CSS | 4.3 |
 | Vite | 8.4 |
+
+Routes (Notices/Dispatch/Admin) and the profile drawer are lazy-loaded, so
+the initial bundle is the registry shell only. Production security headers
+(strict same-origin CSP, HSTS, `nosniff`) ship in `public/_headers`.
 
 Kumo ships Cloudflare orange as its brand colour. `src/app.css` remaps the
 semantic brand tokens to TGPC green so every Kumo component renders on-palette.
 
-## Measured cost (production build, gzip)
+## Measured cost (production build, gzip, 2026-12-15)
 
-| Asset | This prototype | Current Svelte app budget |
-|---|---|---|
-| JS (initial) | 159 KB (508 KB raw) | 360 KB / 140 KB per chunk |
-| CSS | **26.1 KB** (170 KB raw) | **12 KB** |
-| JS (lazy, PDF only) | 130 KB jsPDF + 47 KB html2canvas + 12 KB purify + 10 KB autotable | n/a — same library, also lazy |
+| Asset | This app | Budget (`budget.json`) | Live Svelte app budget |
+|---|---|---|---|
+| JS total | 419.9 KB (initial main chunk ~146 KB; rest lazy incl. jsPDF) | 440 KB | 360 KB |
+| Largest chunk | 146 KB (main) | 162 KB | 140 KB |
+| CSS | 25.3 KB | 28 KB | 12 KB |
 
-The CSS ceiling is the one that fails: Kumo's token + component stylesheet is
-~2x the entire current CSS budget. That is the main technical objection to
-adopting Kumo wholesale, independent of the React question.
+jsPDF + autotable (~190 KB gz across lazy chunks) load on first PDF export
+only; the initial bundle pays nothing for them. The CSS ceiling remains the
+known cost of Kumo's token + component stylesheet — see `DECISION.md` for the
+5.5 KB gz hand-built alternative measurement. That trade-off is a cutover
+decision, not a build blocker.
 
-`DECISION.md` carries the full measurement — including the same app built with
-Kumo removed (**5.5 KB gz CSS**), which is what the design language itself
-costs — and the resulting recommendation.
+## Notes
 
-The PDF path is a deliberate deviation from the live exporter:
-`../ui/src/lib/exporters.ts` draws the title in brand green (2.1:1 on white)
-and white on green in the table head (also 2.1:1); the prototype uses ink for
-both and keeps green as the head fill only. Striped rows use brand `#f4f4f5`
-instead of `#f7f7f7`, and the header/footer greys are `#6b7280` / `#9ca3af`
-rather than unlisted `#646464` / `#969696`.
-
-## Phase 2 (only if the design is approved)
-
-1. Replace `src/data/records.ts` with a Supabase query over the same public
-   columns (see `../ui/src/lib/db/records.ts`).
-2. Recreate `/api/search`, `/api/refine` as Pages Functions.
-3. Re-port the remaining surfaces (notices, dispatch, admin) before any cutover.
-4. Delete the prototype-only `ScenarioSwitch` from the footer.
+- **Admin session on localhost:** the login cookie is `Secure`, which some
+  browsers refuse over plain http on `localhost`. The Admin page probes the
+  session after login and says so if it did not stick. On the HTTPS origin
+  this does not arise (CUTOVER.md seam 4).
+- **Drawer print:** prints the profile card only (detached clone portal +
+  print CSS), matching the live app.
+- **Wordmark contrast:** the header logotype is below the large-text floor
+  and is a documented WCAG 1.4.3 exemption (`../ui/src/lib/BrandColors.md`
+  rule 6); the axe suite disables only `color-contrast` for that reason and
+  the brand gate still polices the palette.

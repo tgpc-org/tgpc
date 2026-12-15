@@ -9,7 +9,7 @@
  * bundle is unaffected.
  */
 import { CATEGORY_COLORS } from './colors';
-import type { PharmacistRecord } from '../data/records';
+import type { PharmacistRecord } from './types.ts';
 
 export type ExportRow = Pick<
   PharmacistRecord,

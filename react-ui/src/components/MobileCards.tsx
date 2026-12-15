@@ -1,6 +1,6 @@
 import { Badge, SkeletonLine } from '@cloudflare/kumo';
 import { CaretRightIcon } from '@phosphor-icons/react';
-import { CATEGORY_LABELS, type PharmacistRecord } from '../data/records';
+import { CATEGORY_LABELS, type PharmacistRecord } from '../lib/types';
 
 interface Props {
   rows: PharmacistRecord[];
@@ -42,11 +42,8 @@ export default function MobileCards({ rows, loading, onOpen }: Props) {
                     {r.name}
                   </span>
                   <span className="shrink-0">
-                    <Badge
-                      variant={r.status === 'Active' ? 'success' : 'error'}
-                      appearance="dot"
-                    >
-                      {r.status}
+                    <Badge variant={r.status === 'Active' ? 'success' : 'error'} appearance="dot">
+                      {r.status ?? 'Unknown'}
                     </Badge>
                   </span>
                 </div>
@@ -55,9 +52,11 @@ export default function MobileCards({ rows, loading, onOpen }: Props) {
                     {r.registration_number}
                   </span>
                   <Badge variant="outline">{CATEGORY_LABELS[r.category]}</Badge>
-                  <span className="ml-auto shrink-0 font-mono text-[11px] tabular-nums text-kumo-inactive">
-                    #{r.serial_number.toLocaleString('en-IN')}
-                  </span>
+                  {typeof r.serial_number === 'number' && (
+                    <span className="ml-auto shrink-0 font-mono text-[11px] tabular-nums text-kumo-subtle">
+                      #{r.serial_number.toLocaleString('en-IN')}
+                    </span>
+                  )}
                 </div>
               </div>
               <CaretRightIcon size={13} className="shrink-0 text-kumo-subtle" />

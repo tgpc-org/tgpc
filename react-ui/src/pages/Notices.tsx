@@ -1,15 +1,19 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { MagnifyingGlassIcon } from '@phosphor-icons/react';
-import { Input } from '@cloudflare/kumo';
+import { Input, SkeletonLine } from '@cloudflare/kumo';
 import PageHeader from '../components/PageHeader';
 import YearTabs from '../components/YearTabs';
 import NoticePanel from '../components/NoticePanel';
-import { NOTICES, type NoticeLink } from '../data/notices';
+import { fetchNotices } from '../lib/api';
+import { parseYearQuery, yearQueryParams } from '../lib/query';
+import { navigate, useSearchParams } from '../lib/router';
+import type { Notice, NoticeLink } from '../lib/types';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 function fmtDate(iso: string): string {
   const d = new Date(`${iso}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return iso;
   return `${String(d.getDate()).padStart(2, '0')} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 }
 
@@ -23,60 +27,79 @@ function LinkChip({ link }: { link: NoticeLink }) {
       href={link.url}
       target="_blank"
       rel="noopener"
-      title="Mock link — prototype data"
-      className={`inline-flex items-center gap-1.5 rounded-[4px] px-2 py-1 text-[11px] font-medium text-kumo-strong no-underline transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kumo-focus ${
-        pdf
-          ? 'bg-tgpc-red-tint hover:bg-[rgba(239,68,68,0.16)]'
-          : 'bg-tgpc-blue-tint hover:bg-[rgba(37,99,235,0.14)]'
-      }`}
+      className="inline-flex items-center gap-1.5 rounded-[4px] border border-kumo-hairline px-2 py-1 text-[11px] font-medium text-kumo-strong no-underline transition-colors hover:bg-kumo-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kumo-focus"
     >
-      {pdf && <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-tgpc-red" />}
-      {link.label}
+      <span
+        className={`inline-block size-1.5 rounded-full ${pdf ? 'bg-tgpc-red' : 'bg-tgpc-blue'}`}
+        aria-hidden="true"
+      />
+      {link.label || (pdf ? 'PDF' : 'Link')}
     </a>
   );
 }
 
-function Links({ links }: { links: NoticeLink[] }) {
-  if (links.length === 0) return <span className="text-[12px] text-kumo-subtle">—</span>;
-  return (
-    <>
-      {links.map((l, i) => (
-        <LinkChip key={i} link={l} />
-      ))}
-    </>
-  );
-}
-
 export default function Notices() {
-  const years = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const n of NOTICES) counts.set(yearOf(n.date), (counts.get(yearOf(n.date)) ?? 0) + 1);
-    return [...counts.entries()]
-      .sort((a, b) => +b[0] - +a[0])
-      .map(([year, count]) => ({ year, count }));
+  const sp = useSearchParams();
+  const initial = parseYearQuery(sp);
+
+  const [notices, setNotices] = useState<Notice[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [year, setYear] = useState(initial.year);
+  const [query, setQuery] = useState(initial.q);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchNotices()
+      .then((rows) => {
+        if (!cancelled) setNotices(rows);
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  // No "all" tab, mirroring the live page: notices are browsed by year.
-  const [year, setYear] = useState(years[0]?.year ?? '');
-  const [query, setQuery] = useState('');
-
-  const rows = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return NOTICES.filter((n) => {
-      if (yearOf(n.date) !== year) return false;
-      if (!q) return true;
-      return n.title.toLowerCase().includes(q) || fmtDate(n.date).toLowerCase().includes(q);
-    });
+  // Keep the URL canonical so a year/search view is shareable.
+  useEffect(() => {
+    navigate(`/notice?${yearQueryParams({ year, q: query }).toString()}`, { replace: true });
   }, [year, query]);
+
+  const years = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const n of notices ?? []) {
+      const y = yearOf(n.date);
+      counts.set(y, (counts.get(y) ?? 0) + 1);
+    }
+    return [...counts.entries()]
+      .sort((a, b) => Number(b[0]) - Number(a[0]))
+      .map(([y, count]) => ({ year: y, count }));
+  }, [notices]);
+
+  const activeYear = year || years[0]?.year || '';
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return (notices ?? []).filter((n) => {
+      if (yearOf(n.date) !== activeYear) return false;
+      if (!q) return true;
+      return (
+        n.title.toLowerCase().includes(q) ||
+        n.date.includes(q) ||
+        (n.links ?? []).some((l) => l.label.toLowerCase().includes(q))
+      );
+    });
+  }, [notices, activeYear, query]);
 
   return (
     <div className="mx-auto max-w-6xl px-4 pb-10 pt-7">
       <PageHeader
         title="Notices"
-        description="Circulars, orders and notifications issued by the Telangana State Pharmacy Council."
+        description="Circulars, guidelines and notices published by the Telangana State Pharmacy Council, newest first."
         meta={
           <span className="text-[11px] uppercase tracking-[0.08em] text-kumo-subtle">
-            {NOTICES.length} notices · {years.length} years
+            {notices ? `${notices.length} notices` : 'Loading…'}
           </span>
         }
       />
@@ -96,56 +119,68 @@ export default function Notices() {
         />
       </div>
 
-      <YearTabs years={years} value={year} onChange={setYear} label="Year" />
+      {notices && <YearTabs years={years} value={activeYear} onChange={setYear} label="Year" />}
 
       <div className="mt-4">
-        {rows.length === 0 ? (
+        {failed ? (
+          <NoticePanel
+            title="Notices unavailable"
+            body="The council notice list could not be loaded. Please try again shortly."
+            action={
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="mt-3 rounded-[4px] border border-kumo-line bg-kumo-base px-2.5 py-1 text-[12px] font-medium text-kumo-strong hover:bg-kumo-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kumo-focus"
+              >
+                Retry
+              </button>
+            }
+          />
+        ) : notices === null ? (
+          <ul className="divide-y divide-kumo-hairline overflow-hidden rounded-[6px] border border-kumo-hairline">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <li key={i} className="px-4 py-3">
+                <SkeletonLine className="h-[14px] w-[45%]" />
+                <div className="mt-2">
+                  <SkeletonLine className="h-[12px] w-[24%]" />
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : filtered.length === 0 ? (
           <NoticePanel
             title="No notices match"
             body={
               query.trim()
-                ? `Nothing in ${year} matches “${query.trim()}”. Try another year or a shorter search.`
+                ? `Nothing in ${activeYear} matches “${query.trim()}”.`
                 : 'No notices were published this year.'
             }
           />
         ) : (
-          <>
-            {/* Desktop: one dense row per notice. */}
-            <div className="hidden overflow-hidden rounded-[6px] border border-kumo-hairline md:block">
-              <div className="grid grid-cols-[104px_1fr_auto] gap-3 border-b border-kumo-hairline bg-kumo-tint px-3 py-2 text-[11px] uppercase tracking-[0.08em] text-kumo-subtle">
-                <span>Date</span>
-                <span>Notice</span>
-                <span className="text-right">Files</span>
-              </div>
-              {rows.map((n, i) => (
-                <div
-                  key={`${n.date}-${i}`}
-                  className="grid grid-cols-[104px_1fr_auto] items-start gap-3 border-b border-kumo-hairline px-3 py-2.5 last:border-b-0"
-                >
-                  <span className="pt-0.5 text-[12px] tabular-nums text-kumo-subtle">
+          <ul className="divide-y divide-kumo-hairline overflow-hidden rounded-[6px] border border-kumo-hairline">
+            {filtered.map((n) => (
+              <li key={`${n.date}-${n.title}`} className="px-4 py-3">
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <time
+                    dateTime={n.date}
+                    className="shrink-0 font-mono text-[11px] tabular-nums text-kumo-subtle"
+                  >
                     {fmtDate(n.date)}
-                  </span>
-                  <span className="text-[13px] leading-5 text-kumo-default">{n.title}</span>
-                  <span className="flex max-w-[260px] flex-wrap items-center justify-end gap-1.5">
-                    <Links links={n.links} />
-                  </span>
+                  </time>
+                  <p className="min-w-0 flex-1 text-[13px] font-medium text-kumo-strong">
+                    {n.title}
+                  </p>
                 </div>
-              ))}
-            </div>
-
-            {/* Mobile: stacked cards, same content. */}
-            <ul className="divide-y divide-kumo-hairline overflow-hidden rounded-[6px] border border-kumo-hairline md:hidden">
-              {rows.map((n, i) => (
-                <li key={`${n.date}-${i}`} className="px-3 py-3">
-                  <div className="text-[11px] tabular-nums text-kumo-subtle">{fmtDate(n.date)}</div>
-                  <div className="mt-0.5 text-[13px] leading-5 text-kumo-default">{n.title}</div>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                    <Links links={n.links} />
+                {n.links && n.links.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {n.links.map((l) => (
+                      <LinkChip key={l.url} link={l} />
+                    ))}
                   </div>
-                </li>
-              ))}
-            </ul>
-          </>
+                )}
+              </li>
+            ))}
+          </ul>
         )}
       </div>
     </div>
