@@ -258,5 +258,36 @@ At the owner's direction, seam 3 was prepared without deploying React:
 - The live `ui/` deployment is untouched; `_redirects` only takes effect if
   and when this React build is deployed.
 
+## React production cutover (2026-12-15, branch `feat/react-production-cutover`)
+
+At the owner's direction ("I want a react based ui/ux … full fledged"), the
+React frontend was made the production UI at `tgpc.pages.dev` — without
+asking step-by-step. Architecture, chosen after inspecting the live Pages
+project via the Cloudflare API (project `tgpc`, Git-integrated, root `ui`,
+build `npm install && npm run build`, output `.svelte-kit/cloudflare`):
+
+- **Same project, same backend.** `ui/scripts/build-production.mjs` (the
+  `ui` `build` script) builds the SvelteKit worker as before, builds
+  `../react-ui`, overlays the React output, merges `_headers` (React CSP +
+  ui cache rules), drops the adapter `404.html`, and rewrites
+  `_routes.json` to invoke the worker only for `/api/*`. Bindings (R2
+  DISPATCH), secrets, and env are untouched; rollback is revert (or
+  `TGPC_SKIP_REACT_OVERLAY=1`).
+- **Routing.** Page routes serve the React shell (static + seam-3
+  `_redirects`); `/api/*` runs the existing server code including the
+  hooks gate. Verified locally with `wrangler pages dev` on the assembled
+  output: `/`, `/notice`, `/dispatch`, `/admin` → React shell 200;
+  `/api/health` 200, `/api/search` 400 contract, `/api/admin/links` 403,
+  `/api/dispatch` 200.
+- **Redirects note.** Local Wrangler warns `/* /index.html 200` looks like a
+  loop; Cloudflare's edge applies only the first matching redirect, so the
+  canonical catch-all is correct in production (redirects also run before
+  assets and never apply to Function routes).
+- **CI.** The hermetic `ui` job builds with `TGPC_SKIP_REACT_OVERLAY=1`
+  (backend-only gate). The live `ui` e2e job now runs only `gate.spec`
+  (backend/API contract, still valid post-cutover); the React suite covers
+  UI behaviour. Svelte UI specs remain in-tree for the legacy frontend.
+- `CUTOVER.md` updated (status, deploy config, rollback).
+
 
 

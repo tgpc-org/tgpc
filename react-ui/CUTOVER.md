@@ -1,9 +1,8 @@
 # Cutover readiness — React build → production
 
-**Status: NOT deployed. `ui/` (SvelteKit) remains the live app at
-`tgpc.pages.dev`.** This document is the complete, checked list of what a
-cutover would involve when — and only when — it is explicitly requested.
-Nothing here is executed by building this directory.
+**Status: React is the production frontend at `tgpc.pages.dev`; `ui/`
+(SvelteKit) remains the API backend in the same Cloudflare Pages project.**
+This document records how the cutover is wired and how to roll it back.
 
 The React build reads the same public API the live app exposes
 (`/api/search`, `/api/record`, `/api/refine`, `/api/stats`, `/api/health`,
@@ -24,7 +23,7 @@ no client-side env vars: every call is same-origin relative `/api/...`.
 ## Remaining seams (must be closed before cutover)
 
 Seams 1–2 are deployed (PRs #65–#66) and production-checked; seam 3's
-SPA-fallback artifact is prepared in this build; seam 4 is dev-only.
+SPA-fallback artifact deployed with the React frontend; seam 4 is dev-only.
 
 ### 1. Dispatch listing — deployed (PRs #65–#66)
 
@@ -85,33 +84,40 @@ and tells the user if the cookie was not retained. On the real origin
 (HTTPS) this does not arise. No production action needed; noted so nobody
 "treats" it in the client.
 
-## Deploy config (when requested)
+## Deploy config (production)
 
-Cloudflare Pages project for this build:
+The live deployment is the existing `tgpc` Cloudflare Pages project
+(Git-integrated, root directory `ui`). Its build (`npm run build` in `ui/`)
+runs `ui/scripts/build-production.mjs`, which builds the SvelteKit worker,
+builds this React app, overlays the React output onto the adapter output,
+and narrows `_routes.json` to `/api/*` — so APIs keep running the existing
+server code (bindings, secrets, env unchanged) and page routes serve the
+React shell. `TGPC_SKIP_REACT_OVERLAY=1` rebuilds the legacy SvelteKit-only
+frontend (used by CI's hermetic ui job).
 
 | Setting | Value |
 |---|---|
-| Build command | `npm run build` |
-| Build output | `dist` |
-| Root directory | `react-ui` |
-| Node version | from `react-ui/.node-version` (24.22.1) |
-| Env vars | none for the client build |
+| Build command | `npm install && npm run build` (in `ui/`; see above) |
+| Build output | `.svelte-kit/cloudflare` (adapter dir + React overlay) |
+| Root directory | `ui` |
+| Node version | from `ui/.node-version` |
+| Env vars | Pages project env/secrets (unchanged; none added for the frontend) |
 | `_redirects` | **already shipped** in `public/_redirects` — SPA fallback (copies to `dist/_redirects` on build; seam 3) |
-| `_headers` | **already shipped** in `public/_headers` — strict same-origin CSP, HSTS, `nosniff`, frame denial (copies to `dist/_headers` on build) |
+| `_headers` | merged at build time from `ui/_headers` + `public/_headers` (React strict CSP + ui cache rules) |
 
-API paths are same-origin, so the Pages project must either (a) serve the API
-from the same Worker/deployment (the natural cutover: keep the SvelteKit
-server routes as the API backend, replace only the frontend), or (b) proxy
-`/api/*` to the existing deployment. Option (a) is the intended shape:
-**the backend does not change; only the frontend is swapped.**
+A standalone deploy of this directory (`npm run build`, output `dist`) remains
+valid for previews; production is the same-project overlay above.
+
+API paths are same-origin by construction: page routes are static React,
+`/api/*` invokes the existing SvelteKit worker in the same deployment.
+**The backend did not change; only the frontend did.**
 
 ## Rollback
 
-`ui/` is untouched by this work and remains fully deployable. Rollback is
-"point the Pages build back at `ui/`" (or revert the custom-domain assignment)
-— no data migration, no API change, no env change. The React and SvelteKit
-builds are interchangeable because they share the API contract in
-`src/lib/api.ts` / `ui/src/lib/api.ts`.
+Revert the cutover commit on `main` (or redeploy with
+`TGPC_SKIP_REACT_OVERLAY=1`): the next Pages build serves the SvelteKit
+frontend again. The API backend, bindings, env, and data never changed, so
+rollback is frontend-only — no data migration or secret changes.
 
 ## Verification checklist (run before declaring cutover done)
 
