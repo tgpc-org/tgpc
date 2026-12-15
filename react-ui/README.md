@@ -47,7 +47,7 @@ npm run test:e2e   # Playwright: 47 tests, desktop + mobile, incl. axe a11y
 |---|---|
 | `routes/+page.svelte` + `lib/api.ts`, `searchUrl.ts`, `exporters.ts` | `src/pages/Registry.tsx`, `src/lib/api.ts`, `query.ts`, `exporters.ts` |
 | `routes/notice/` | `src/pages/Notices.tsx` |
-| `routes/dispatch/+page.server.ts` (R2 listing) | `src/pages/Dispatch.tsx` + dev-only listing shim (see CUTOVER.md seam 1) |
+| `routes/dispatch/+page.server.ts` (R2 listing) | `src/pages/Dispatch.tsx`, backed by `GET /api/dispatch` in `../ui` (see CUTOVER.md seam 1) |
 | `routes/admin/` + `/api/admin`, `/api/usage`, `/api/admin/contacts` | `src/pages/Admin.tsx` (link list = CUTOVER.md seam 2) |
 | `lib/components/ProfileSidebar.svelte` | `src/components/RecordDrawer.tsx` |
 | Hash-free canonical URLs `/?q=&cat=&sort=` | same, via `history` router |

@@ -233,5 +233,18 @@ Verified: `ui` 137 unit tests + svelte-check + lint + colours; React 30
 unit tests + lint + build. Not yet verified live (endpoints deploy with the
 merge) — e2e dispatch still passes via the shim fallback.
 
+## Cutover seams deployed; dispatch shim retired (2026-12-15)
+
+PR #65 deployed both endpoints. Production verification initially exposed
+that `hooks.server.ts` still classified bare `/api/dispatch` as gated, so
+PR #66 opened that exact listing path while leaving `/api/admin/links`
+gated. After #66, production returned 200 JSON for `/api/dispatch`, a
+listed PDF downloaded successfully, and unauthenticated
+`/api/admin/links` correctly returned 403.
+
+With the real listing endpoint live, the temporary Vite HTML-scraping shim
+and its parser were removed. Local development now proxies `/api/dispatch`
+directly to the same endpoint used in production.
+
 
 
