@@ -246,5 +246,17 @@ With the real listing endpoint live, the temporary Vite HTML-scraping shim
 and its parser were removed. Local development now proxies `/api/dispatch`
 directly to the same endpoint used in production.
 
+## SPA fallback artifact prepared (2026-12-15, branch `feat/react-spa-fallback`)
+
+At the owner's direction, seam 3 was prepared without deploying React:
+
+- Added `react-ui/public/_redirects` containing `/* /index.html 200`, so the
+  fallback is version-controlled with the build and copied into `dist/` by
+  Vite.
+- Updated `CUTOVER.md` to mark the artifact as shipped with the build while
+  keeping the production direct-navigation checks on the cutover checklist.
+- The live `ui/` deployment is untouched; `_redirects` only takes effect if
+  and when this React build is deployed.
+
 
 
