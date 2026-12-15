@@ -21,6 +21,7 @@ const OPEN_EXACT = new Set([
 	'/',
 	'/admin',
 	'/notice',
+	'/notice/feed.xml',
 	'/dispatch',
 	'/blocked',
 	'/api/admin',

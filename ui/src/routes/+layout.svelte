@@ -169,6 +169,14 @@
     href={page.url.origin + page.url.pathname}
   />
 
+  <!-- Notices are the one surface with a feed; readers discover it here. -->
+  <link
+    rel="alternate"
+    type="application/atom+xml"
+    title="TGPC RPh Index — Notices"
+    href="/notice/feed.xml"
+  />
+
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="TGPC RPh Index" />
   <meta property="og:title" content="TGPC RPh Index" />

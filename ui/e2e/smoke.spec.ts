@@ -73,6 +73,20 @@ test('dispatch page renders index', async ({ page }) => {
 	await expect(page.locator('#dispatch-search')).toBeVisible();
 });
 
+test('notices Atom feed is public and valid', async ({ request }) => {
+	// The feed is derived from public notices, so the admin gate must let it
+	// through (it is an exact-match path list — a miss redirects to /admin)
+	// and the response must parse as a feed, not just be 200.
+	const res = await request.get('/notice/feed.xml');
+	expect(res.status()).toBe(200);
+	expect(res.headers()['content-type']).toContain('application/atom+xml');
+
+	const body = await res.text();
+	expect(body).toContain('<feed xmlns="http://www.w3.org/2005/Atom">');
+	expect(body).toContain('<link rel="self" href=');
+	expect(body.trimEnd().endsWith('</feed>')).toBe(true);
+});
+
 test('direct profile URLs are no longer served', async ({ request, page }) => {
 	// A record opens in the search page's drawer; `/rph/<reg>` was removed and
 	// is excluded from Functions in vite.config.ts, so Pages answers a static
