@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { MoonIcon, SunIcon } from '@phosphor-icons/react';
-import { ROUTE_HREF, type Route } from '../lib/router';
+import { Link, ROUTE_HREF, type Route } from '../lib/router';
 
 const NAV: { label: string; route: Route }[] = [
   { label: 'Registry', route: 'registry' },
@@ -10,10 +10,14 @@ const NAV: { label: string; route: Route }[] = [
 ];
 
 export default function Header({ route }: { route: Route }) {
-  const [mode, setMode] = useState<'light' | 'dark'>(
-    () => (document.documentElement.dataset.mode as 'light' | 'dark') ?? 'light'
-  );
+  const [mode, setMode] = useState<'light' | 'dark'>(() => {
+    const stored = localStorage.getItem('tgpc-mode');
+    if (stored === 'light' || stored === 'dark') return stored;
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  });
 
+  // `data-mode` is what app.css keys its dark tokens off, so one attribute
+  // flips the whole palette.
   useEffect(() => {
     document.documentElement.dataset.mode = mode;
     try {
@@ -26,23 +30,23 @@ export default function Header({ route }: { route: Route }) {
   return (
     <header className="sticky top-0 z-30 border-b border-kumo-hairline bg-kumo-base/95 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
-        <a href={ROUTE_HREF.registry} className="flex items-center gap-2.5 no-underline">
+        <Link href={ROUTE_HREF.registry} className="flex items-center gap-2.5 no-underline">
           <span className="grid size-6 place-items-center rounded-[4px] bg-tgpc-green text-[11px] font-bold text-tgpc-ink">
             T
           </span>
           <span className="text-[15px] font-semibold tracking-tight text-kumo-strong">
             RPh Index
           </span>
-          <span className="hidden text-[13px] text-kumo-subtle md:inline">
+          <span className="hidden text-[13px] text-kumo-subtle lg:inline">
             Telangana State Pharmacy Council
           </span>
-        </a>
+        </Link>
 
         <nav className="ml-4 hidden items-center gap-1 md:flex" aria-label="Primary">
           {NAV.map((item) => {
             const on = item.route === route;
             return (
-              <a
+              <Link
                 key={item.route}
                 href={ROUTE_HREF[item.route]}
                 aria-current={on ? 'page' : undefined}
@@ -53,18 +57,15 @@ export default function Header({ route }: { route: Route }) {
                 }
               >
                 {item.label}
-              </a>
+              </Link>
             );
           })}
         </nav>
 
         <div className="ml-auto flex items-center gap-2">
-          <span className="rounded-[4px] border border-kumo-hairline px-1.5 py-0.5 text-[11px] text-kumo-subtle">
-            Prototype
-          </span>
           <button
             type="button"
-            aria-label="Toggle colour mode"
+            aria-label={mode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
             onClick={() => setMode(mode === 'dark' ? 'light' : 'dark')}
             className="grid size-7 place-items-center rounded-[4px] text-kumo-subtle hover:bg-kumo-fill hover:text-kumo-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kumo-focus"
           >
@@ -81,7 +82,7 @@ export default function Header({ route }: { route: Route }) {
         {NAV.map((item) => {
           const on = item.route === route;
           return (
-            <a
+            <Link
               key={item.route}
               href={ROUTE_HREF[item.route]}
               aria-current={on ? 'page' : undefined}
@@ -92,7 +93,7 @@ export default function Header({ route }: { route: Route }) {
               }
             >
               {item.label}
-            </a>
+            </Link>
           );
         })}
       </nav>

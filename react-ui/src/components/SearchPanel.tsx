@@ -1,7 +1,7 @@
 import type { ChangeEvent, ReactNode } from 'react';
 import { Input } from '@cloudflare/kumo';
 import { MagnifyingGlassIcon } from '@phosphor-icons/react';
-import { CATEGORIES, CATEGORY_LABELS, type Category } from '../data/records';
+import { CATEGORIES, CATEGORY_LABELS, type Category } from '../lib/types';
 
 interface Props {
   query: string;
@@ -9,7 +9,6 @@ interface Props {
   category: Category | 'all';
   onCategory: (v: Category | 'all') => void;
   count: number;
-  total: number;
   /** Refiners, rendered under the category row so the whole filter set is one panel. */
   children?: ReactNode;
 }
@@ -45,7 +44,6 @@ export default function SearchPanel({
   category,
   onCategory,
   count,
-  total,
   children,
 }: Props) {
   return (
@@ -55,8 +53,8 @@ export default function SearchPanel({
           Pharmacist registry
         </h1>
         <p className="mt-1 max-w-2xl text-[13px] text-kumo-subtle">
-          Search {total.toLocaleString('en-IN')} registered pharmacists of Telangana by name,
-          registration number or father&apos;s name.
+          Search registered pharmacists of Telangana by name, registration number or father&apos;s
+          name.
         </p>
 
         <form

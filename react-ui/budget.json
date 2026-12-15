@@ -1,0 +1,6 @@
+{
+  "_comment": "Gzip KB ceilings for the built client, enforced by scripts/check-budget.mjs in CI after npm run build. Raise with a deliberate note, never to make a red build green. Set from the first full build (2026-12-15): JS total 391.9 KB, largest chunk 155 KB, CSS 25.3 KB — roughly 10% headroom each.",
+  "jsGzipKb": 430,
+  "largestChunkGzipKb": 175,
+  "cssGzipKb": 28
+}

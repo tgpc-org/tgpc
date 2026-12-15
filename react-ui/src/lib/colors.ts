@@ -3,7 +3,7 @@
  * (the single source of truth) — the category hues are brand-derived and used
  * for data, not decoration.
  */
-import type { Category } from '../data/records';
+import type { Category } from './types.ts';
 
 export const TGPC = {
   green: '#00cc66',

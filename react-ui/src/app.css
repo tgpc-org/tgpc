@@ -91,3 +91,24 @@ body {
     animation-duration: 0.01ms !important;
   }
 }
+
+/*
+ * Printing a profile from the drawer clones it into `[data-print-portal]` and
+ * sets `.print-portal-open` on <body>. Everything else is hidden for the
+ * duration, so the printed page is the profile card rather than the frozen
+ * page behind it.
+ */
+@media print {
+  body.print-portal-open > *:not([data-print-portal]) {
+    display: none !important;
+  }
+  body.print-portal-open [data-print-portal] {
+    display: block !important;
+    padding: 0;
+    background: #fff;
+    color: #111827;
+  }
+  body.print-portal-open [data-print-portal] * {
+    box-shadow: none !important;
+  }
+}

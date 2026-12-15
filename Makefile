@@ -48,6 +48,9 @@ check:  # Run every quality gate (UI + Python); exits non-zero if any gate fails
 	@if [ ! -d ui/node_modules ]; then \
 		echo "check: ui/node_modules is missing — run 'cd ui && npm ci' first"; exit 1; \
 	fi
+	@if [ ! -d react-ui/node_modules ]; then \
+		echo "check: react-ui/node_modules is missing — run 'cd react-ui && npm ci' first"; exit 1; \
+	fi
 	@if [ ! -x .venv/bin/python ]; then \
 		echo "check: .venv is missing — run:"; \
 		echo "  python3 -m venv .venv && .venv/bin/pip install -e . ruff mypy pytest pytest-cov"; \
@@ -83,13 +86,17 @@ check:  # Run every quality gate (UI + Python); exits non-zero if any gate fails
 	run "ui brand colors"  ui "npm run check:colors"; \
 	run "ui unit tests"    ui "npm run test:unit"; \
 	run "ui e2e typecheck" ui "npm run check:e2e"; \
+	run "react eslint"      react-ui "npm run lint"; \
+	run "react brand colors" react-ui "npm run check:colors"; \
+	run "react unit tests"   react-ui "npm run test:unit"; \
+	run "react build+budget" react-ui "npm run build >/dev/null 2>&1 && npm run check:budget"; \
 	run "py ruff"          .  "$(PY) -m ruff check . && $(PY) -m ruff format --check ."; \
 	run "py mypy"          .  "$(PY) -m mypy"; \
 	run "py pytest"        .  "$(PY) -m pytest tests/ -q --cov --cov-fail-under=75"; \
 	if [ -n "$$failed" ]; then \
 		echo; echo "FAILED:$$failed"; exit 1; \
 	fi; \
-	echo; echo "all 8 gates passed in $$(( $$(date +%s) - start ))s"
+	echo; echo "all gates passed in $$(( $$(date +%s) - start ))s"
 
 scrape:  # Scrape TGPC → sync all destinations → enrich → capture new dispatch lists
 	@$(call RUN_LOGGED,scrape,$(PY) -m tgpc scrape)

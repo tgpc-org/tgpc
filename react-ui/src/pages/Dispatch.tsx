@@ -1,61 +1,82 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FilePdfIcon, MagnifyingGlassIcon } from '@phosphor-icons/react';
-import { Input } from '@cloudflare/kumo';
+import { Input, SkeletonLine } from '@cloudflare/kumo';
 import PageHeader from '../components/PageHeader';
 import YearTabs from '../components/YearTabs';
 import NoticePanel from '../components/NoticePanel';
-import { DISPATCH_FILES, parseDispatchName, type DispatchFile } from '../data/dispatch';
+import { fetchDispatchFiles } from '../lib/api';
+import { dispatchFileUrl } from '../lib/dispatchNames';
+import type { DispatchFile } from '../lib/types';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const PAGE_SIZE = 40;
 
-interface Parsed extends DispatchFile {
-  d: string;
-  mo: string;
-  y: string;
+interface Dated extends DispatchFile {
   time: number;
 }
 
-function parse(f: DispatchFile): Parsed | null {
-  const p = parseDispatchName(f.name);
-  return p ? { ...f, d: p.d, mo: p.mo, y: p.y, time: p.date.getTime() } : null;
+function fmt(f: DispatchFile): string {
+  const p = f.parsed;
+  if (!p) return f.name.replace(/\.pdf$/i, '');
+  return `${p.d} ${MONTHS[Number(p.mo) - 1]} ${p.y}`;
 }
 
-const fmt = (f: Parsed) => `${f.d} ${MONTHS[+f.mo - 1]} ${f.y}`;
 const kb = (bytes?: number) => (bytes ? `${Math.round(bytes / 1024)} KB` : '');
 
 export default function Dispatch() {
-  const files = useMemo(
+  const [files, setFiles] = useState<DispatchFile[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [year, setYear] = useState('');
+  const [query, setQuery] = useState('');
+  const [visible, setVisible] = useState(PAGE_SIZE);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchDispatchFiles()
+      .then((rows) => {
+        if (!cancelled) setFiles(rows);
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Newest first — the listing API sorts by name, not date, so it is re-sorted
+  // here once the parsed date exists.
+  const dated = useMemo<Dated[]>(
     () =>
-      DISPATCH_FILES.map(parse)
-        .filter((f): f is Parsed => f !== null)
+      (files ?? [])
+        .map((f) => ({ ...f, time: f.parsed?.date.getTime() ?? 0 }))
         .sort((a, b) => b.time - a.time),
-    []
+    [files],
   );
 
   const years = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const f of files) counts.set(f.y, (counts.get(f.y) ?? 0) + 1);
+    for (const f of dated) {
+      const y = f.parsed?.y;
+      if (y) counts.set(y, (counts.get(y) ?? 0) + 1);
+    }
     return [...counts.entries()]
-      .sort((a, b) => +b[0] - +a[0])
-      .map(([year, count]) => ({ year, count }));
-  }, [files]);
+      .sort((a, b) => Number(b[0]) - Number(a[0]))
+      .map(([y, count]) => ({ year: y, count }));
+  }, [dated]);
 
-  const [year, setYear] = useState(years[0]?.year ?? '');
-  const [query, setQuery] = useState('');
-  const [visible, setVisible] = useState(PAGE_SIZE);
+  const activeYear = year || years[0]?.year || '';
 
-  // A tab or query change invalidates what is visible — back to one page.
-  useEffect(() => setVisible(PAGE_SIZE), [year, query]);
+  useEffect(() => setVisible(PAGE_SIZE), [activeYear, query]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return files.filter((f) => {
-      if (f.y !== year) return false;
+    return dated.filter((f) => {
+      if (f.parsed?.y !== activeYear) return false;
       if (!q) return true;
       return f.name.toLowerCase().includes(q) || fmt(f).toLowerCase().includes(q);
     });
-  }, [files, year, query]);
+  }, [dated, activeYear, query]);
 
   const shown = filtered.slice(0, visible);
   const remaining = filtered.length - shown.length;
@@ -67,7 +88,7 @@ export default function Dispatch() {
         description="Dispatch lists published by the council, newest first. Each entry is the PDF issued on that date."
         meta={
           <span className="text-[11px] uppercase tracking-[0.08em] text-kumo-subtle">
-            {files.length} files · {years.length} years
+            {files ? `${dated.length} files · ${years.length} years` : 'Loading…'}
           </span>
         }
       />
@@ -87,15 +108,40 @@ export default function Dispatch() {
         />
       </div>
 
-      <YearTabs years={years} value={year} onChange={setYear} label="Year" />
+      {files && <YearTabs years={years} value={activeYear} onChange={setYear} label="Year" />}
 
       <div className="mt-4">
-        {filtered.length === 0 ? (
+        {failed ? (
+          <NoticePanel
+            title="Dispatch list unavailable"
+            body="The dispatch listing could not be loaded. Please try again shortly."
+            action={
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="mt-3 rounded-[4px] border border-kumo-line bg-kumo-base px-2.5 py-1 text-[12px] font-medium text-kumo-strong hover:bg-kumo-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kumo-focus"
+              >
+                Retry
+              </button>
+            }
+          />
+        ) : files === null ? (
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div key={i} className="rounded-[6px] border border-kumo-hairline p-3">
+                <SkeletonLine className="h-[12px] w-[70%]" />
+                <div className="mt-2">
+                  <SkeletonLine className="h-[14px] w-[50%]" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : filtered.length === 0 ? (
           <NoticePanel
             title="No dispatch files match"
             body={
               query.trim()
-                ? `Nothing in ${year} matches “${query.trim()}”. Try another year or the date as DD Mon YYYY.`
+                ? `Nothing in ${activeYear} matches “${query.trim()}”. Try another year or the date as DD Mon YYYY.`
                 : 'No dispatch lists were published this year.'
             }
           />
@@ -105,10 +151,9 @@ export default function Dispatch() {
               {shown.map((f) => (
                 <a
                   key={f.name}
-                  href={`/mock/dispatch/${f.name}`}
+                  href={dispatchFileUrl(f.name)}
                   target="_blank"
                   rel="noopener"
-                  title="Mock link — prototype data"
                   className="flex items-center gap-2.5 rounded-[6px] border border-kumo-hairline p-3 text-kumo-default no-underline transition-colors hover:bg-kumo-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kumo-focus"
                 >
                   <FilePdfIcon size={20} className="shrink-0 text-kumo-subtle" />
