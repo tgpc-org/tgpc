@@ -40,6 +40,9 @@ client and the dev shim already speak). Security posture, deliberately:
   and listing logic lives in one tested helper
   (`ui/src/lib/server/dispatchListing.ts`) used by both page and endpoint.
 - Failures degrade to `[]`, mirroring the page's empty-list fallback.
+- The hooks gate (`ui/src/lib/server/gate.ts`) classifies bare
+  `/api/dispatch` as open (the strict rate limit lives in the handler);
+  `/api/admin/links` remains `api-deny` gated like its siblings.
 
 Deploy sequence: merge the `ui/` endpoint → production serves
 `/api/dispatch` → the dev shim (`vite.config.ts`) now prefers the real

@@ -57,14 +57,13 @@ export function gatePath(pathname: string): GateDecision {
 	}
 	if (pathname.startsWith('/api/')) {
 		// /api/dispatch/<name> serves a single dispatch PDF (binding-backed,
-		// rate-limited). The listing endpoint /api/dispatch is gone — dispatch
-		// data is loaded server-side in +page.server.ts, so the JSON API is
-		// not publicly scrapable.
-		if (pathname.startsWith('/api/dispatch/')) {
+		// rate-limited). The bare listing endpoint /api/dispatch is open too:
+		// it returns only names/sizes of those same public PDFs (the listing
+		// was always public via the SSR page), shares the download route's
+		// strict per-IP budget inside its handler, and exists so
+		// non-SvelteKit frontends need not scrape HTML for file names.
+		if (pathname.startsWith('/api/dispatch/') || pathname === '/api/dispatch') {
 			return { kind: 'open' };
-		}
-		if (pathname === '/api/dispatch') {
-			return { kind: 'api-deny' };
 		}
 		if (pathname.startsWith('/api/photo/')) {
 			return { kind: 'open' };
