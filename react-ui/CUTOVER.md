@@ -8,8 +8,8 @@ Nothing here is executed by building this directory.
 The React build reads the same public API the live app exposes
 (`/api/search`, `/api/record`, `/api/refine`, `/api/stats`, `/api/health`,
 `/api/notice`, `/api/photo`, `/api/notice-file`, `/api/admin`, `/api/usage`,
-`/api/dispatch/<file>.pdf`). It holds no secrets and needs no client-side env
-vars: every call is same-origin relative `/api/...`.
+`/api/dispatch`, `/api/dispatch/<file>.pdf`). It holds no secrets and needs
+no client-side env vars: every call is same-origin relative `/api/...`.
 
 ## What is already done
 
@@ -23,15 +23,14 @@ vars: every call is same-origin relative `/api/...`.
 
 ## Remaining seams (must be closed before cutover)
 
-Seams 1–2 are implemented on branch `feat/cutover-seams` (endpoints in
-`../ui`, consumers in this app) and close at deploy; seam 3 is a five-line
-deploy artifact; seam 4 is dev-only.
+Seams 1–2 are deployed (PRs #65–#66) and production-checked; seam 3 is a
+five-line deploy artifact; seam 4 is dev-only.
 
-### 1. Dispatch listing — endpoint implemented (branch `feat/cutover-seams`)
+### 1. Dispatch listing — deployed (PRs #65–#66)
 
-**Implemented, pending deploy.** `GET /api/dispatch` in `../ui` now returns
+**Deployed and production-verified.** `GET /api/dispatch` in `../ui` returns
 the listing as JSON (`[{ name, size? }, …]`, bare array — the shape the React
-client and the dev shim already speak). Security posture, deliberately:
+client consumes). Security posture, deliberately:
 
 - The listing was already public (server-rendered page) and the PDFs
   themselves download unauthenticated, so JSON adds no new exposure.
@@ -44,22 +43,23 @@ client and the dev shim already speak). Security posture, deliberately:
   `/api/dispatch` as open (the strict rate limit lives in the handler);
   `/api/admin/links` remains `api-deny` gated like its siblings.
 
-Deploy sequence: merge the `ui/` endpoint → production serves
-`/api/dispatch` → the dev shim (`vite.config.ts`) now prefers the real
-endpoint and only scrapes on 403, so it needs no change to retire; delete
-it in a follow-up once the endpoint is live. **Do not ship the
-HTML-scraping shim to production** (it is dev-only and never bundled).
+Production verification after deploy confirmed `/api/dispatch` returns 200
+JSON, the first listed file downloads successfully, and the existing SSR
+dispatch page remains available. The temporary dev HTML-scraping shim has
+been removed; Vite's proxy now forwards `/api/dispatch` directly upstream.
 
-### 2. Admin internal-link reference — endpoint implemented (branch `feat/cutover-seams`)
+### 2. Admin internal-link reference — deployed (PR #65)
 
-**Implemented, pending deploy.** `GET /api/admin/links` in `../ui` returns
+**Deployed.** `GET /api/admin/links` in `../ui` returns
 `{ groups: LinkGroup[] }` behind the admin session cookie (cookie-only,
-fail-closed 403 — no header-secret path, unlike `/api/usage`). Groups are
+fail-closed 403 — no header-secret path, unlike `/api/usage`). An
+unauthenticated production request correctly returns 403; the authenticated
+200 path is covered by handler tests. Groups are
 assembled server-side per request by `adminLinkGroups()`; the two
 credential-bearing URLs still come only from Cloudflare Pages env vars.
 The React Links tab fetches it when opened and additionally sanitizes the
-payload client-side to absolute http(s) URLs before rendering. Until the
-endpoint deploys, the tab shows its explanatory fallback notice.
+payload client-side to absolute http(s) URLs before rendering. If the
+endpoint is unavailable, the tab shows its explanatory fallback notice.
 
 ### 3. SPA fallback (Cloudflare Pages)
 
