@@ -9,14 +9,7 @@
       content="Search the Telangana State Pharmacy Council pharmacist registry by name, registration number or father's name."
     />
     <meta name="theme-color" content="#00cc66" />
-    <script>
-      // Set the mode before first paint so light-dark() tokens resolve correctly.
-      try {
-        var stored = localStorage.getItem('tgpc-mode');
-        var mode = stored || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-        document.documentElement.dataset.mode = mode;
-      } catch (e) {}
-    </script>
+    <script src="/mode-init.js"></script>
   </head>
   <body>
     <div id="root" class="isolate"></div>

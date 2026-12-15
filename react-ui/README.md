@@ -72,8 +72,13 @@ labels and table heads, 10px/0.12em inside the refiner row.
 |---|---|
 | React | 19.3 |
 | @cloudflare/kumo | 2.20 |
+| @radix-ui/react-dialog | 1.3 (drawer primitives) |
 | Tailwind CSS | 4.3 |
 | Vite | 8.4 |
+
+Routes (Notices/Dispatch/Admin) and the profile drawer are lazy-loaded, so
+the initial bundle is the registry shell only. Production security headers
+(strict same-origin CSP, HSTS, `nosniff`) ship in `public/_headers`.
 
 Kumo ships Cloudflare orange as its brand colour. `src/app.css` remaps the
 semantic brand tokens to TGPC green so every Kumo component renders on-palette.
@@ -82,8 +87,8 @@ semantic brand tokens to TGPC green so every Kumo component renders on-palette.
 
 | Asset | This app | Budget (`budget.json`) | Live Svelte app budget |
 |---|---|---|---|
-| JS total | 391.9 KB | 430 KB | 360 KB |
-| Largest chunk | 155 KB (main) | 175 KB | 140 KB |
+| JS total | 419.9 KB (initial main chunk ~146 KB; rest lazy incl. jsPDF) | 440 KB | 360 KB |
+| Largest chunk | 146 KB (main) | 162 KB | 140 KB |
 | CSS | 25.3 KB | 28 KB | 12 KB |
 
 jsPDF + autotable (~190 KB gz across lazy chunks) load on first PDF export

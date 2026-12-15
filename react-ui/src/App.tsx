@@ -1,11 +1,27 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
+import { SkeletonLine } from '@cloudflare/kumo';
 import Header from './components/Header';
 import Registry from './pages/Registry';
-import Notices from './pages/Notices';
-import Dispatch from './pages/Dispatch';
-import Admin from './pages/Admin';
-import RecordDrawer from './components/RecordDrawer';
 import { useRoute } from './lib/router';
+
+// Route-level code splitting: the registry is the landing page and stays in
+// the initial bundle; notices, dispatch and the (heaviest) admin load on
+// first navigation so first paint pays only for what it renders.
+const Notices = lazy(() => import('./pages/Notices'));
+const Dispatch = lazy(() => import('./pages/Dispatch'));
+const Admin = lazy(() => import('./pages/Admin'));
+// The drawer (Radix Dialog + profile fetch) loads on first row activation.
+const RecordDrawer = lazy(() => import('./components/RecordDrawer'));
+
+function RouteFallback() {
+  return (
+    <div className="mx-auto max-w-6xl space-y-3 px-4 py-8" aria-busy="true">
+      <SkeletonLine className="h-7 w-44" />
+      <SkeletonLine className="h-4 w-72" />
+      <SkeletonLine className="h-40 w-full" />
+    </div>
+  );
+}
 
 export default function App() {
   const route = useRoute();
@@ -23,12 +39,16 @@ export default function App() {
       <main>
         {route === 'registry' ? (
           <Registry onOpen={setOpenReg} />
-        ) : route === 'notices' ? (
-          <Notices />
-        ) : route === 'dispatch' ? (
-          <Dispatch />
         ) : (
-          <Admin />
+          <Suspense fallback={<RouteFallback />}>
+            {route === 'notices' ? (
+              <Notices />
+            ) : route === 'dispatch' ? (
+              <Dispatch />
+            ) : (
+              <Admin />
+            )}
+          </Suspense>
         )}
       </main>
 
@@ -40,7 +60,11 @@ export default function App() {
         </div>
       </footer>
 
-      <RecordDrawer reg={openReg} onClose={() => setOpenReg(null)} />
+      {openReg ? (
+        <Suspense fallback={null}>
+          <RecordDrawer reg={openReg} onClose={() => setOpenReg(null)} />
+        </Suspense>
+      ) : null}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowsClockwiseIcon, LockIcon, SignOutIcon } from '@phosphor-icons/react';
-import { Input, SkeletonLine } from '@cloudflare/kumo';
+import { Input, SkeletonLine, Tabs } from '@cloudflare/kumo';
 import PageHeader from '../components/PageHeader';
 import NoticePanel from '../components/NoticePanel';
 import {
@@ -180,24 +180,15 @@ export default function Admin() {
         }
       />
 
-      <div className="mt-4 flex items-center gap-1 border-b border-kumo-hairline" role="tablist">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            onClick={() => setTab(t.id)}
-            className={
-              tab === t.id
-                ? '-mb-px border-b-2 border-tgpc-green px-3 py-2 text-[12px] font-semibold text-kumo-strong'
-                : '-mb-px border-b-2 border-transparent px-3 py-2 text-[12px] text-kumo-subtle hover:text-kumo-strong'
-            }
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        variant="underline"
+        size="sm"
+        className="mt-4"
+        indicatorClassName="bg-tgpc-green"
+        tabs={TABS.map((t) => ({ value: t.id, label: t.label }))}
+        value={tab}
+        onValueChange={(v) => setTab(v as Tab)}
+      />
 
       <div className="mt-4">
         {tab === 'usage' && <UsagePanel />}

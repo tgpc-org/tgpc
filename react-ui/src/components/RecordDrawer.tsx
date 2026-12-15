@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import * as Dialog from '@radix-ui/react-dialog';
 import { Badge, SkeletonLine } from '@cloudflare/kumo';
 import { GraduationCapIcon, PrinterIcon, XIcon } from '@phosphor-icons/react';
 import { CATEGORY_LABELS, type PharmacistRecord } from '../lib/types';
@@ -12,9 +13,6 @@ function Field({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
-
-const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 function initials(name: string | null | undefined): string {
   if (!name) return '—';
@@ -59,7 +57,6 @@ export default function RecordDrawer({
   onClose: () => void;
 }) {
   const panelRef = useRef<HTMLDivElement | null>(null);
-  const closeRef = useRef<HTMLButtonElement | null>(null);
   const [record, setRecord] = useState<PharmacistRecord | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<DrawerError | null>(null);
@@ -93,47 +90,8 @@ export default function RecordDrawer({
     };
   }, [reg]);
 
-  // Focus management: trap Tab inside the panel, Escape closes, and focus
-  // returns to whatever opened the drawer.
-  useEffect(() => {
-    if (!reg) return;
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    closeRef.current?.focus();
-
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-        return;
-      }
-      if (e.key !== 'Tab') return;
-      const panel = panelRef.current;
-      if (!panel) return;
-      const items = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-        (el) => el.offsetParent !== null,
-      );
-      if (items.length === 0) return;
-      const first = items[0];
-      const last = items[items.length - 1];
-      const active = document.activeElement;
-      const inside = active instanceof Node && panel.contains(active);
-      if (e.shiftKey && (!inside || active === first)) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && (!inside || active === last)) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-
-    document.addEventListener('keydown', onKey);
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = '';
-      if (opener?.isConnected) opener.focus();
-    };
-  }, [reg, onClose]);
+  // Focus trapping, Escape-to-close, scroll lock and focus return are handled
+  // by the Radix Dialog primitives below — no hand-rolled key handlers.
 
   /**
    * Printing from the drawer must print the profile, not the page behind it.
@@ -163,35 +121,38 @@ export default function RecordDrawer({
       : '';
 
   return (
-    <div className="fixed inset-0 z-40" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
-      <button
-        type="button"
-        aria-label="Close profile"
-        tabIndex={-1}
-        onClick={onClose}
-        className="absolute inset-0 bg-kumo-contrast/30"
-      />
-      <div
-        ref={panelRef}
-        className="absolute inset-y-0 right-0 flex w-full max-w-md flex-col border-l border-kumo-hairline bg-kumo-base shadow-2xl"
-      >
-        <header className="flex items-center gap-3 border-b border-kumo-hairline p-4" data-print-omit>
-          <div className="min-w-0">
-            <h2 id="drawer-title" className="truncate text-[15px] font-semibold text-kumo-strong">
-              {loading ? 'Loading…' : record?.name ?? (error ? 'Profile unavailable' : 'Profile')}
-            </h2>
-            <p className="mt-0.5 font-mono text-[12px] tabular-nums text-kumo-subtle">{reg}</p>
-          </div>
-          <button
-            ref={closeRef}
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="ml-auto grid size-7 shrink-0 place-items-center rounded-[4px] text-kumo-subtle hover:bg-kumo-fill hover:text-kumo-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kumo-focus"
-          >
-            <XIcon size={15} />
-          </button>
-        </header>
+    <Dialog.Root
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-kumo-contrast/30" />
+        <Dialog.Content
+          ref={panelRef}
+          aria-describedby={undefined}
+          className="fixed inset-y-0 right-0 z-40 flex w-full max-w-md flex-col border-l border-kumo-hairline bg-kumo-base shadow-2xl focus:outline-none"
+        >
+          <header className="flex items-center gap-3 border-b border-kumo-hairline p-4" data-print-omit>
+            <div className="min-w-0">
+              <Dialog.Title asChild>
+                <h2 className="truncate text-[15px] font-semibold text-kumo-strong">
+                  {loading ? 'Loading…' : record?.name ?? (error ? 'Profile unavailable' : 'Profile')}
+                </h2>
+              </Dialog.Title>
+              <p className="mt-0.5 font-mono text-[12px] tabular-nums text-kumo-subtle">{reg}</p>
+            </div>
+            <Dialog.Close asChild>
+              <button
+                type="button"
+                aria-label="Close"
+                className="ml-auto grid size-7 shrink-0 place-items-center rounded-[4px] text-kumo-subtle hover:bg-kumo-fill hover:text-kumo-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kumo-focus"
+              >
+                <XIcon size={15} />
+              </button>
+            </Dialog.Close>
+          </header>
 
         <div className="flex-1 overflow-y-auto p-4">
           {loading ? (
@@ -334,7 +295,8 @@ export default function RecordDrawer({
             <PrinterIcon size={13} aria-hidden="true" /> Print profile
           </button>
         </footer>
-      </div>
-    </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

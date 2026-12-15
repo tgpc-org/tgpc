@@ -88,6 +88,7 @@ Cloudflare Pages project for this build:
 | Node version | from `react-ui/.node-version` (24.22.1) |
 | Env vars | none for the client build |
 | `_redirects` | SPA fallback (seam 3) |
+| `_headers` | **already shipped** in `public/_headers` — strict same-origin CSP, HSTS, `nosniff`, frame denial (copies to `dist/_headers` on build) |
 
 API paths are same-origin, so the Pages project must either (a) serve the API
 from the same Worker/deployment (the natural cutover: keep the SvelteKit

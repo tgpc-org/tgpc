@@ -171,4 +171,37 @@ drawer photos, 28 notices with PDF links, 35 dispatch files, admin gate
 cookie limitation). `ui/` diff against its pre-port state remains empty;
 `tgpc.pages.dev` is unchanged.
 
+## Modernisation pass (2026-12-15) — mature modules over hand-rolled code
+
+At the owner's direction ("use modules available like shadcn, astro or any
+such and make it modern, fast, future-proof, speed, secure, safe"), the
+hand-rolled pieces were replaced with maintained libraries, choosing the
+best fit rather than a wholesale framework swap:
+
+- **Astro: deliberately not adopted.** This is an authenticated, interactive
+  application (live search state, session-gated admin), not a content site;
+  Astro islands would mean re-platforming for no user-visible gain. React +
+  Vite stays.
+- **shadcn pattern via Radix:** the profile drawer now uses
+  `@radix-ui/react-dialog` (the same primitive shadcn's Dialog/Sheet wraps) — focus trapping, Escape, scroll-lock and focus return are
+  library code, deleting ~45 lines of hand-rolled key handling.
+- **Kumo Tabs** replaces the hand-rolled Admin tablist (Base UI tabs with
+  roving tabindex and an animated indicator); Kumo's other primitives
+  (Button/Input/Table/Badge) were already in use.
+- **Speed:** route-level code-splitting (`React.lazy` for Notices, Dispatch,
+  Admin and the drawer). Initial main chunk: 155 → ~146–152 KB gz; jsPDF was
+  already lazy. Budget re-baselined in `budget.json` (JS total 440 KB gz
+  incl. lazy chunks, largest 162 KB, CSS 28 KB).
+- **Security:** `public/_headers` ships a strict same-origin CSP
+  (`script-src 'self'`, `object-src 'none'`, `frame-ancestors` via
+  `X-Frame-Options: DENY`), HSTS, `nosniff`, and a restrictive
+  `Permissions-Policy` for the Cloudflare Pages deploy. The pre-paint
+  theme script moved from inline HTML to `public/mode-init.js` so the CSP
+  needs no `'unsafe-inline'` for scripts. No `dangerouslySetInnerHTML`
+  anywhere in `src/`.
+
+Verified after the pass: `tsc` build, ESLint, colour gate, 27 unit tests,
+47 Playwright e2e (incl. axe), bundle budget — all green; drawer
+Escape/focus behaviour re-verified in the browser preview.
+
 
