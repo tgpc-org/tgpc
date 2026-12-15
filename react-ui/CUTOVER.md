@@ -23,8 +23,8 @@ no client-side env vars: every call is same-origin relative `/api/...`.
 
 ## Remaining seams (must be closed before cutover)
 
-Seams 1–2 are deployed (PRs #65–#66) and production-checked; seam 3 is a
-five-line deploy artifact; seam 4 is dev-only.
+Seams 1–2 are deployed (PRs #65–#66) and production-checked; seam 3's
+SPA-fallback artifact is prepared in this build; seam 4 is dev-only.
 
 ### 1. Dispatch listing — deployed (PRs #65–#66)
 
@@ -61,17 +61,19 @@ The React Links tab fetches it when opened and additionally sanitizes the
 payload client-side to absolute http(s) URLs before rendering. If the
 endpoint is unavailable, the tab shows its explanatory fallback notice.
 
-### 3. SPA fallback (Cloudflare Pages)
+### 3. SPA fallback (Cloudflare Pages) — artifact prepared
 
-History routing needs unknown paths to serve `index.html`:
+History routing needs unknown paths to serve `index.html`. The one-line
+artifact is now shipped with the React build:
 
 ```
-# react-ui/public/_redirects  (create at cutover)
+# react-ui/public/_redirects  (copies to dist/_redirects on build)
 /*  /index.html  200
 ```
 
-Plus direct navigation to `/notice`, `/dispatch`, `/admin` must return the
-app shell (200), and `/` with query strings must not redirect.
+It has no effect until the React build is actually deployed. At cutover,
+verify direct navigation to `/notice`, `/dispatch`, and `/admin` returns
+the app shell (200), and that `/` with query strings does not redirect.
 
 ### 4. Session cookie on localhost (dev only, not production)
 
@@ -94,7 +96,7 @@ Cloudflare Pages project for this build:
 | Root directory | `react-ui` |
 | Node version | from `react-ui/.node-version` (24.22.1) |
 | Env vars | none for the client build |
-| `_redirects` | SPA fallback (seam 3) |
+| `_redirects` | **already shipped** in `public/_redirects` — SPA fallback (copies to `dist/_redirects` on build; seam 3) |
 | `_headers` | **already shipped** in `public/_headers` — strict same-origin CSP, HSTS, `nosniff`, frame denial (copies to `dist/_headers` on build) |
 
 API paths are same-origin, so the Pages project must either (a) serve the API
