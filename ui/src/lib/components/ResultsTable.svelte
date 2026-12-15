@@ -90,7 +90,7 @@
       {#each rows as r (r.registration_number)}
         <tr class="text-[0.875rem] text-[var(--t-ink-soft)] border-b border-[var(--t-hairline)] transition-colors hover:bg-[var(--t-surface-3)]" style="content-visibility:auto;contain-intrinsic-size:56px">
           <td class="py-1.5 align-top">
-            <div class="relative w-9 h-11 rounded bg-[var(--t-surface)] flex items-center justify-center text-[0.7rem] font-semibold text-[var(--t-muted)]" aria-hidden="true">
+            <div class="relative w-9 h-11 rounded bg-[var(--t-surface)] flex items-center justify-center text-[0.7rem] font-semibold text-[var(--t-ink-soft)]" aria-hidden="true">
               {initials(r.name)}
               <img src={r.photo_sig ? `/api/photo/${r.registration_number}?sig=${r.photo_sig}` : `/api/photo/${r.registration_number}`} alt="" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.display = 'none')} loading="lazy" decoding="async" width="36" height="44" class="absolute inset-0 w-full h-full rounded object-cover" />
             </div>
