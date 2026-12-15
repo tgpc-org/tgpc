@@ -27,10 +27,13 @@ const PROXIED = [
 ];
 
 /**
- * `/api/dispatch` is 403 to the public by design (the listing is server-side
- * only), so the dev server builds it from the rendered page to keep the
- * dispatch view working against real file names. Downloads
- * (`/api/dispatch/<file>.pdf`) still go through the proxy below.
+ * Dev bridge for the dispatch listing. The real endpoint
+ * (`GET /api/dispatch` in ../ui) is preferred whenever upstream serves it;
+ * until that deploys, upstream answers 403 (the listing was page-server-only)
+ * and the dev server falls back to scraping the rendered page so the
+ * dispatch view works against real file names. Downloads
+ * (`/api/dispatch/<file>.pdf`) always go through the proxy below. This shim
+ * is dev-only and never bundled.
  */
 function dispatchListingDevShim(): Plugin {
   return {
@@ -41,6 +44,13 @@ function dispatchListingDevShim(): Plugin {
         // Prefix-mounted, so a file download arrives as '/DL01052026.pdf'.
         if (req.url && req.url !== '/' && req.url !== '') return next();
         try {
+          const direct = await fetch(`${UPSTREAM}/api/dispatch`);
+          if (direct.ok) {
+            res.setHeader('Content-Type', 'application/json');
+            res.setHeader('Cache-Control', 'no-store');
+            res.end(await direct.text());
+            return;
+          }
           const upstream = await fetch(`${UPSTREAM}/dispatch`, {
             headers: { accept: 'text/html' },
           });

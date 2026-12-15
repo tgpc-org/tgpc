@@ -3,6 +3,7 @@ import {
   validateQuery,
   sortByRegistration,
   rankRecords,
+  sanitizeLinkGroups,
 } from '../src/lib/api';
 import type { PharmacistRecord } from '../src/lib/types';
 
@@ -51,5 +52,38 @@ describe('rankRecords', () => {
   it('is stable on score ties', () => {
     const rows = [rec('TG000002', 'Zed'), rec('TG000001', 'Amy')];
     expect(rankRecords(rows, 'zzz').map((r) => r.name)).toEqual(['Amy', 'Zed']);
+  });
+});
+
+describe('sanitizeLinkGroups', () => {
+  it('keeps http(s) links and drops anything else', () => {
+    const out = sanitizeLinkGroups([
+      {
+        name: 'G',
+        items: [
+          { heading: 'ok', url: 'https://example.test/a', desc: 'd' },
+          { heading: 'js', url: 'javascript:alert(1)', desc: '' },
+          { heading: 'data', url: 'data:text/html;base64,x', desc: '' },
+          { heading: 'rel', url: '/local/path', desc: '' },
+          { heading: 'bad', url: 'not a url', desc: '' },
+          { heading: 'num', url: 42, desc: '' },
+        ],
+      },
+    ]);
+    expect(out).toEqual([
+      { name: 'G', items: [{ heading: 'ok', url: 'https://example.test/a', desc: 'd' }] },
+    ]);
+  });
+
+  it('drops groups left empty and tolerates junk payloads', () => {
+    expect(sanitizeLinkGroups([{ name: 'G', items: [{ heading: 'x', url: 'ftp://x.test', desc: '' }] }])).toEqual([]);
+    expect(sanitizeLinkGroups(null)).toEqual([]);
+    expect(sanitizeLinkGroups('nope')).toEqual([]);
+    expect(sanitizeLinkGroups([{ name: 7, items: [] }, null, 'junk'])).toEqual([]);
+  });
+
+  it('coerces missing heading/desc to empty strings', () => {
+    const out = sanitizeLinkGroups([{ name: 'G', items: [{ url: 'http://example.test' }] }]);
+    expect(out[0].items[0]).toEqual({ heading: '', url: 'http://example.test', desc: '' });
   });
 });

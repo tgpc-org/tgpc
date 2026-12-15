@@ -204,4 +204,34 @@ Verified after the pass: `tsc` build, ESLint, colour gate, 27 unit tests,
 47 Playwright e2e (incl. axe), bundle budget — all green; drawer
 Escape/focus behaviour re-verified in the browser preview.
 
+## Cutover seams implemented (2026-12-15, branch `feat/cutover-seams`)
+
+At the owner's direction ("go" on the cutover seams), both documented
+server seams were built — on a branch, **not merged or deployed**:
+
+- **Dispatch listing (seam 1):** new `GET /api/dispatch` endpoint in `../ui`
+  returning the bare JSON array the React client already speaks. The listing
+  logic was extracted to `ui/src/lib/server/dispatchListing.ts` (shared with
+  the SSR page, edge-cached identically, same `dispatch:` rate-limit budget
+  as downloads). Public-exposure analysis: the listing and the PDFs were
+  already public, so JSON adds no new surface. Unit-tested (filtering,
+  pagination, page cap). The React dev shim now prefers the real endpoint
+  and only scrapes HTML while upstream still 403s.
+- **Admin links (seam 2):** new session-gated `GET /api/admin/links`
+  (cookie-only, fail-closed) serving `adminLinkGroups()` per request. To
+  keep that module node-testable, its env read now follows the `auth.ts`
+  pattern (platform env first, guarded dynamic `$app/env/private` import)
+  instead of a static `appEnv` import — behaviour identical in production,
+  where `ADMIN_LINK_*` vars are declared private in `src/env.ts`. The React
+  Links tab fetches it on open and sanitizes URLs to http(s)-only before
+  rendering (unit-tested). Handler-level tests cover 403-without-session,
+  forged token, unconfigured-secret fail-closed, and env override.
+- `CUTOVER.md` updated: seams 1–2 implemented pending deploy; seam 3 (SPA
+  fallback `_redirects`) and seam 4 (localhost cookie caveat) unchanged.
+
+Verified: `ui` 137 unit tests + svelte-check + lint + colours; React 30
+unit tests + lint + build. Not yet verified live (endpoints deploy with the
+merge) — e2e dispatch still passes via the shim fallback.
+
+
 
