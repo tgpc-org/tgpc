@@ -42,9 +42,7 @@ export interface ContactLookup {
 export interface Notice {
   date: string;
   title: string;
-  // Optional, not always present: 7 of the 28 published notices carry no
-  // attachment links at all. The notices page already guards with `?.length`.
-  links?: NoticeLink[];
+  links: NoticeLink[];
 }
 
 export interface NoticeLink {

@@ -116,12 +116,16 @@ rule, and the prototype argues for it rather than against it.
   the blueprint gate + Password field render). Dispatch cards need an R2
   binding, which local dev lacks, so the card restyle is covered by build/unit
   tests and the empty-state panel only.
-- Shipped: PR #59 squash-merged to `main` (`07d37a4`) after the `gate` check
-  passed — `main` is protected, so it went via PR rather than a direct push.
-  Cloudflare Pages deployed in ~60s. Live verification on `tgpc.pages.dev`:
-  stats strip real (92,168 total RPh, same-day last sync), registry search
-  returns real rows (50 rendered for "Ramesh", 200 matches), dispatch renders
-  35 R2 cards for 2026 at 6px radius / hairline border, notices 26 links,
-  admin gate locked with no leaked panels, 0 console errors, no horizontal
-  overflow. The local-only caveats above (no Supabase key / R2 binding in dev)
-  are historical.
+- **Reverted.** The port was merged to `main` (`07d37a4`, 14 Dec 18:09 IST)
+  and deployed to `tgpc.pages.dev`, but that was not the ask: the brief was a
+  React system design that left the live SvelteKit app untouched. Bundling the
+  `ui/` restyle into the prototype's PR was the mistake. `ui/` and `README.md`
+  are restored to their pre-port state (`e4c922d`), and the follow-on live
+  changes (#61 avatar contrast, #62 notices feed) went with them. Nothing in
+  `ui/` remains from this work.
+- **What this directory is now:** the React prototype and this decision record,
+  as a design reference only — not deployed, not imported by `ui/`, no effect
+  on `tgpc.pages.dev`. The measurements below (Kumo's 20.6 KB gz premium, the
+  5.5 KB gz hand-built alternative) still stand as the reason not to adopt Kumo,
+  but the port itself is undone and would need an explicit request to redo.
+

@@ -450,17 +450,12 @@
   <SearchForm bind:query bind:searched onsearch={doSearch} onreset={reset} />
 
   {#if !searched}
-    <!-- First-visit empty state: show the way in, not a blank page. The
-         blueprint grid + hairline border are the prototype's empty-state
-         language (react-ui/DECISION.md path B), on --t-hairline so the
-         texture stays on-palette in both modes. -->
-    <div class="blueprint-grid grid place-items-center rounded-md border border-[var(--t-hairline)] py-8 sm:py-12">
-      <div class="mx-4 max-w-md bg-[var(--t-bg)] px-4 py-3 text-center space-y-4">
-        <h2 class="text-[1.1rem] font-bold" style="color:var(--t-ink)">Find a Registered Pharmacist</h2>
-        <p class="text-[0.85rem] max-w-md mx-auto" style="color:var(--t-muted)">
-          Search the registry by name, or by the RPC number exactly as printed on the registration certificate.
-        </p>
-      </div>
+    <!-- First-visit empty state: show the way in, not a blank page. -->
+    <div class="py-8 sm:py-12 text-center space-y-4">
+      <h2 class="text-[1.1rem] font-bold" style="color:var(--t-ink)">Find a Registered Pharmacist</h2>
+      <p class="text-[0.85rem] max-w-md mx-auto" style="color:var(--t-muted)">
+        Search the registry by name, or by the RPC number exactly as printed on the registration certificate.
+      </p>
     </div>
   {/if}
 
@@ -518,7 +513,7 @@
           <!-- A failed request is not an empty result: "No results" here would
                claim the records don't exist. Brand red is only the rule/accent
                (the copy is ink) so the text stays AA at this size. -->
-          <div class="py-10 px-4 text-center space-y-3 rounded-md border" style="border-color:rgba(239,68,68,0.28);background:rgba(239,68,68,0.06)">
+          <div class="py-10 px-4 text-center space-y-3 rounded-xl border" style="border-color:rgba(239,68,68,0.28);background:rgba(239,68,68,0.06)">
             <div class="mx-auto h-1 w-10 rounded-full" style="background:rgba(239,68,68,0.55)" aria-hidden="true"></div>
             <p class="text-[0.95rem] font-semibold" style="color:var(--t-ink)">{searchErrorText.title}</p>
             <p class="text-[0.8rem]" style="color:var(--t-muted)">{searchErrorText.detail}</p>
@@ -530,9 +525,8 @@
           </div>
         {:else if filtered.length === 0}
           <!-- Actionable empty state: say what to try next instead of a bare
-               "No results". Blueprint panel, same language as the hero. -->
-          <div class="blueprint-grid grid place-items-center rounded-md border border-[var(--t-hairline)] py-10">
-            <div class="mx-4 max-w-md w-full bg-[var(--t-bg)] px-4 py-3 text-center space-y-3">
+               "No results". -->
+          <div class="py-10 text-center space-y-3">
             <!-- 'No results' stays its own node so e2e getByText('No results',
                  { exact: true }) keeps matching. -->
             <p class="text-[0.95rem] font-semibold" style="color:var(--t-ink)"><span>No results</span>{#if query.trim()}<span> for “{query.trim()}”</span>{/if}</p>
@@ -543,12 +537,11 @@
             </ul>
             {#if refinersActive || category !== 'all'}
               <button onclick={clearAdvanced}
-                class="rounded border px-3 py-1.5 text-[0.75rem] font-semibold transition-colors hover:bg-[rgba(239,68,68,0.12)]"
+                class="rounded-full border px-3 py-1.5 text-[0.75rem] font-semibold transition-colors hover:bg-[rgba(239,68,68,0.12)]"
                 style="border-color:rgba(239,68,68,0.35);color:var(--t-ink)">
                 Clear filters
               </button>
             {/if}
-            </div>
           </div>
         {:else if isDesktop}
           <ResultsTable rows={visibleRows} sortKey={sortKey} sortDir={sortDir} onsort={toggleSort} onopen={openDrawer} />

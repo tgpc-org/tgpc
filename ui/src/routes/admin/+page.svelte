@@ -180,11 +180,10 @@
 
 <div bind:this={panel} style="height:{panelHeight}px;overflow:hidden;display:flex;flex-direction:column">
   {#if !authed}
-    <div class="blueprint-grid grid place-items-center rounded-md border border-[var(--t-hairline)] px-4 py-16">
-      <div class="w-full max-w-xs bg-[var(--t-bg)] px-4 py-3 text-center">
+    <div class="text-center py-16">
       <h1 class="text-2xl font-bold mb-1">Admin</h1>
-      <form onsubmit={(e) => { e.preventDefault(); login(); }} class="w-full">
-        <div class="flex items-center gap-2 border border-[var(--t-hairline)] rounded focus-within:border-[#00cc66] bg-[var(--t-bg)]">
+      <form onsubmit={(e) => { e.preventDefault(); login(); }} class="max-w-xs mx-auto">
+        <div class="flex items-center gap-2 border border-[var(--t-border)] rounded focus-within:border-[#00cc66] bg-[var(--t-bg)]">
           <input
             type={show ? 'text' : 'password'}
             bind:value={secret}
@@ -213,7 +212,6 @@
           <p class="text-xs text-[var(--t-ink)] bg-[rgba(239,68,68,0.12)] rounded px-2 py-1 mt-2 inline-block">{error}</p>
         {/if}
       </form>
-      </div>
     </div>
   {:else}
     <div class="flex items-center justify-between pb-1">
@@ -230,7 +228,7 @@
           style="text-decoration:none;padding:2px 4px;font-weight:700;color:{tab === 'contacts' ? '#00cc66' : 'var(--t-muted)'};white-space:nowrap;cursor:pointer;border:none;background:transparent">CONTACTS</button>
       </div>
       <button onclick={logout}
-        class="shrink-0 text-xs font-semibold px-3 py-1.5 rounded border border-[var(--t-hairline)] text-[var(--t-muted)] hover:bg-[var(--t-surface-2)] hover:text-[#ef4444] transition-colors">
+        class="shrink-0 text-xs font-semibold px-3 py-1.5 rounded border border-[var(--t-border)] text-[var(--t-muted)] hover:bg-[var(--t-surface-2)] hover:text-[#ef4444] transition-colors">
         LOGOUT
       </button>
     </div>
@@ -263,8 +261,8 @@
 
           {#if report}
             {#each report.services as service (service.name)}
-              <div class="mb-5 border border-[var(--t-hairline)] rounded-md overflow-hidden">
-                <div class="bg-[var(--t-surface-2)] px-3 py-2 font-semibold text-sm border-b border-[var(--t-hairline)]">
+              <div class="mb-5 border border-[var(--t-border)] rounded-lg overflow-hidden">
+                <div class="bg-[var(--t-surface-2)] px-3 py-2 font-semibold text-sm border-b border-[var(--t-border)]">
                   {service.name}
                 </div>
                 {#if service.error}
@@ -274,16 +272,16 @@
                 {:else}
                   <table class="w-full text-xs">
                     <thead>
-                      <tr class="text-left text-[var(--t-muted)] border-b border-[var(--t-hairline)]">
+                      <tr class="text-left text-[var(--t-muted)] border-b border-[var(--t-border)]">
                         <th class="px-3 py-1.5 font-medium">Metric</th>
                         <th class="px-3 py-1.5 font-medium text-right">Value</th>
                       </tr>
                     </thead>
                     <tbody>
                       {#each service.items as item (item.label)}
-                        <tr class="border-b border-[var(--t-hairline)] last:border-b-0">
+                        <tr class="border-b border-[var(--t-border)] last:border-b-0">
                           <td class="px-3 py-1.5">{item.label}</td>
-                          <td class="px-3 py-1.5 text-right tabular-nums">{item.used}</td>
+                          <td class="px-3 py-1.5 text-right font-mono">{item.used}</td>
                         </tr>
                       {/each}
                     </tbody>
@@ -296,20 +294,20 @@
           {/if}
         </div>
       {:else if tab === 'links'}
-        <div class="border border-[var(--t-hairline)] rounded-md overflow-hidden" style="flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column">
-          <div class="divide-y divide-[var(--t-hairline)]" style="flex:1;display:flex;flex-direction:column">
+        <div class="border border-[var(--t-border)] rounded-lg overflow-hidden" style="flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column">
+          <div class="divide-y divide-[var(--t-border)]" style="flex:1;display:flex;flex-direction:column">
             {#each groups as group (group.name)}
               <div style="flex:1">
-                <div class="bg-[var(--t-surface-2)] px-3 py-2 font-semibold text-sm border-b border-[var(--t-hairline)] text-[var(--t-ink)]">
+                <div class="bg-[var(--t-surface-2)] px-3 py-2 font-semibold text-sm border-b border-[var(--t-border)] text-[var(--t-ink)]">
                   {group.name}
                 </div>
-                <div class="divide-y divide-[var(--t-hairline)]">
+                <div class="divide-y divide-[var(--t-border)]">
                   {#each group.items as item (item.url)}
                     <div class="flex items-center gap-2 px-3 py-1.5">
                       <span class="flex-1 text-xs font-mono text-[var(--t-link)] break-all">{item.url}</span>
                       <button
                         onclick={() => copyUrl(item.url)}
-                        class="shrink-0 text-xs font-semibold px-2 py-1 rounded border border-[var(--t-hairline)] text-[var(--t-muted)] hover:bg-[var(--t-surface-2)] transition-colors"
+                        class="shrink-0 text-xs font-semibold px-2 py-1 rounded border border-[var(--t-border)] text-[var(--t-muted)] hover:bg-[var(--t-surface-2)] transition-colors"
                       >{copied === item.url ? 'Copied!' : 'Copy'}</button>
                       <a
                         href={item.url}
@@ -348,16 +346,16 @@
           {/if}
 
           {#if lookup?.base}
-            <div class="mb-5 border border-[var(--t-hairline)] rounded-md overflow-hidden">
-              <div class="bg-[var(--t-surface-2)] px-3 py-2 font-semibold text-sm border-b border-[var(--t-hairline)]">
+            <div class="mb-5 border border-[var(--t-border)] rounded-lg overflow-hidden">
+              <div class="bg-[var(--t-surface-2)] px-3 py-2 font-semibold text-sm border-b border-[var(--t-border)]">
                 {lookup.base.registration_number} — {lookup.base.name}
               </div>
               <table class="w-full text-xs">
                 <tbody>
                   {#each [['Father', lookup.base.father_name], ['Category', lookup.base.category], ['Gender', lookup.base.gender], ['Status', lookup.base.status], ['Valid till', lookup.base.validity_date]] as [label, value] (label)}
-                    <tr class="border-b border-[var(--t-hairline)] last:border-b-0">
+                    <tr class="border-b border-[var(--t-border)] last:border-b-0">
                       <td class="px-3 py-1.5 text-[var(--t-muted)]">{label}</td>
-                      <td class="px-3 py-1.5 text-right tabular-nums">{value || '—'}</td>
+                      <td class="px-3 py-1.5 text-right font-mono">{value || '—'}</td>
                     </tr>
                   {/each}
                 </tbody>
@@ -367,19 +365,19 @@
 
           {#if lookup}
             {#if contactEmpty(lookup.contact)}
-              <div class="px-3 py-3 text-xs text-[var(--t-muted)] border border-[var(--t-hairline)] rounded-md">No DG contact record for this registration.</div>
+              <div class="px-3 py-3 text-xs text-[var(--t-muted)] border border-[var(--t-border)] rounded-lg">No DG contact record for this registration.</div>
             {:else}
-              <div class="mb-5 border border-[var(--t-hairline)] rounded-md overflow-hidden">
-                <div class="bg-[var(--t-surface-2)] px-3 py-2 font-semibold text-sm border-b border-[var(--t-hairline)]">
+              <div class="mb-5 border border-[var(--t-border)] rounded-lg overflow-hidden">
+                <div class="bg-[var(--t-surface-2)] px-3 py-2 font-semibold text-sm border-b border-[var(--t-border)]">
                   Contact details
                 </div>
                 <table class="w-full text-xs">
                   <tbody>
                     {#each Object.entries(lookup.contact ?? {}) as [key, value] (key)}
                       {#if key !== 'renewal_validity'}
-                      <tr class="border-b border-[var(--t-hairline)] last:border-b-0">
+                      <tr class="border-b border-[var(--t-border)] last:border-b-0">
                         <td class="px-3 py-1.5 text-[var(--t-muted)]">{CONTACT_LABELS[key] ?? key}</td>
-                        <td class="px-3 py-1.5 text-right tabular-nums break-all">{value || '—'}</td>
+                        <td class="px-3 py-1.5 text-right font-mono break-all">{value || '—'}</td>
                       </tr>
                       {/if}
                     {/each}

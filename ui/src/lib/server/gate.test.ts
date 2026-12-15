@@ -26,9 +26,6 @@ describe('gatePath', () => {
 		for (const p of ['/', '/notice', '/dispatch']) {
 			assert.equal(gatePath(p).kind, 'open');
 		}
-		// The notices Atom feed is derived from public data, so it must not
-		// sit behind the admin gate (readers fetch it without cookies).
-		assert.equal(gatePath('/notice/feed.xml').kind, 'open');
 		for (const p of [
 			'/api/stats',
 			'/api/search',

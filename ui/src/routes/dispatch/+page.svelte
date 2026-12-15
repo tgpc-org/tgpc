@@ -108,12 +108,12 @@
 
 {#snippet dispatchCard(f: DispatchFile)}
   <a href={`/api/dispatch/${f.name}`} target="_blank" rel="noopener"
-    class="flex items-center gap-2.5 p-3 border border-[var(--t-hairline)] rounded-md no-underline text-[var(--t-ink)] hover:bg-[var(--t-surface-3)] transition-colors">
+    class="flex items-center gap-2.5 p-3 border border-[var(--t-border)] rounded-xl no-underline text-[var(--t-ink)] hover:bg-[var(--t-surface-3)] transition-colors">
     <img src="/pdf.svg" alt="" width="24" height="24" class="block flex-shrink-0" />
     <div class="min-w-0">
-      <div class="micro-label-sm">Dispatch List</div>
-      <div class="text-[0.85rem] font-semibold tabular-nums truncate">{fmt(f.parsed!)}</div>
-      <div class="text-[0.7rem] tabular-nums text-[var(--t-muted)]">{sizes[f.name] ? Math.round(sizes[f.name] / 1024) + ' KB' : ''}{#if f.stale}<span class="ml-1 inline-block rounded-sm px-1.5 py-0.5 text-[0.65rem] font-semibold" style="background:rgba(239,68,68,0.12);color:var(--t-ink)">may be stale</span>{/if}</div>
+      <div class="text-[0.65rem] font-semibold uppercase tracking-widest text-[var(--t-muted)]">Dispatch List</div>
+      <div class="text-[0.85rem] font-semibold truncate">{fmt(f.parsed!)}</div>
+      <div class="text-[0.7rem] text-[var(--t-muted)]">{sizes[f.name] ? Math.round(sizes[f.name] / 1024) + ' KB' : ''}{#if f.stale}<span class="ml-1 inline-block rounded px-1.5 py-0.5 text-[0.65rem] font-semibold" style="background:rgba(239,68,68,0.12);color:var(--t-ink)">may be stale</span>{/if}</div>
     </div>
   </a>
 {/snippet}
@@ -158,11 +158,10 @@
     </div>
   </div>
 
-  <div class="-mx-1 px-1 flex flex-nowrap overflow-x-auto sm:flex-wrap gap-1.5 [mask-image:linear-gradient(to_right,black_calc(100%-1.75rem),transparent)] sm:[mask-image:none]" style="scrollbar-width:thin;scrollbar-color:var(--t-border) transparent;-webkit-overflow-scrolling:touch">
-    <span class="micro-label self-center shrink-0">Year</span>
+  <div class="-mx-1 px-1 flex-nowrap overflow-x-auto sm:flex-wrap gap-1.5 text-[0.75rem]" style="scrollbar-width:thin;scrollbar-color:var(--t-border) transparent;-webkit-overflow-scrolling:touch">
     {#each years as y (y)}
       <button onclick={() => tab = y}
-        class="px-2.5 py-1.5 rounded text-[0.75rem] tabular-nums font-semibold transition-colors cursor-pointer border-none whitespace-nowrap"
+        class="px-2.5 py-1.5 rounded text-[0.75rem] font-semibold transition-colors cursor-pointer border-none whitespace-nowrap"
         style={y === tab
           ? 'background:#00cc66;color:var(--t-ink)'
           : 'background:var(--t-surface);color:var(--t-ink-soft)'}
@@ -173,13 +172,11 @@
   {#if loading}
     <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
       {#each Array(8) as _, i (i)}
-        <div class="h-16 bg-[var(--t-surface)] rounded-md"></div>
+        <div class="h-16 bg-[var(--t-surface)] rounded"></div>
       {/each}
     </div>
   {:else if filtered.length === 0}
-    <div class="blueprint-grid grid place-items-center rounded-md border border-[var(--t-hairline)] py-16">
-      <p class="bg-[var(--t-bg)] px-4 py-3 text-[0.85rem] text-center" style="color:var(--t-muted)">No files</p>
-    </div>
+    <p class="text-[0.85rem] py-8 text-center" style="color:var(--t-muted)">No files</p>
   {:else}
     <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
       {#each limited as f (f.name)}
