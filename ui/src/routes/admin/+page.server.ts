@@ -19,5 +19,5 @@ export const load: PageServerLoad = async ({ cookies, platform }) => {
     return { authed: false as const, groups: [] };
   }
 
-  return { authed: true as const, groups: adminLinkGroups(platform) };
+  return { authed: true as const, groups: await adminLinkGroups(platform) };
 };

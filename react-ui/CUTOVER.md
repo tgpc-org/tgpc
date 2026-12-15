@@ -23,36 +23,40 @@ vars: every call is same-origin relative `/api/...`.
 
 ## Remaining seams (must be closed before cutover)
 
-### 1. Dispatch listing — server-side source needed
+Seams 1–2 are implemented on branch `feat/cutover-seams` (endpoints in
+`../ui`, consumers in this app) and close at deploy; seam 3 is a five-line
+deploy artifact; seam 4 is dev-only.
 
-Today `/api/dispatch` returns **403** to the public by design; the live page
-gets its listing from `ui/src/routes/dispatch/+page.server.ts` (server-side R2
-listing). The React dev server bridges this with an HTML-scraping shim
-(`src/lib/dispatchListingHtml.ts`, dev-only, never bundled).
+### 1. Dispatch listing — endpoint implemented (branch `feat/cutover-seams`)
 
-At cutover the React app needs a listing source with the same posture. Options,
-in order of preference:
+**Implemented, pending deploy.** `GET /api/dispatch` in `../ui` now returns
+the listing as JSON (`[{ name, size? }, …]`, bare array — the shape the React
+client and the dev shim already speak). Security posture, deliberately:
 
-- **SSR/pre-render the listing** into the dispatch page from the Worker
-  (closest to today's design; no new public endpoint).
-- **A gated listing endpoint** (e.g. `/api/dispatch` behind the same
-  rate-limit the download route uses). This widens the public surface —
-  requires an explicit security decision, not a silent default.
+- The listing was already public (server-rendered page) and the PDFs
+  themselves download unauthenticated, so JSON adds no new exposure.
+- It shares the download route's per-IP rate-limit budget (`dispatch:`,
+  60/min strict) and the page's edge cache (`/__edge/dispatch-list`, 300s),
+  and listing logic lives in one tested helper
+  (`ui/src/lib/server/dispatchListing.ts`) used by both page and endpoint.
+- Failures degrade to `[]`, mirroring the page's empty-list fallback.
 
-Do not ship the HTML-scraping shim to production.
+Deploy sequence: merge the `ui/` endpoint → production serves
+`/api/dispatch` → the dev shim (`vite.config.ts`) now prefers the real
+endpoint and only scrapes on 403, so it needs no change to retire; delete
+it in a follow-up once the endpoint is live. **Do not ship the
+HTML-scraping shim to production** (it is dev-only and never bundled).
 
-### 2. Admin internal-link reference — server payload needed
+### 2. Admin internal-link reference — endpoint implemented (branch `feat/cutover-seams`)
 
-`Admin.tsx`'s Links tab deliberately shows an explanatory notice instead of a
-list. The link groups map a government system's endpoints, so in the live app
-they are served only in the authenticated server payload
-(`ui/src/routes/admin/+page.server.ts` → `adminLinkGroups()`) and must never
-enter a client bundle.
-
-At cutover the React build needs the identical delivery: server payload from
-the authenticated session (SSR load or a session-gated endpoint). The two
-credential-bearing URLs come from Cloudflare Pages env vars
-(`ADMIN_LINK_PHARMACIST_URL`, `ADMIN_LINK_EMAIL_VERIFY_URL`) exactly as today.
+**Implemented, pending deploy.** `GET /api/admin/links` in `../ui` returns
+`{ groups: LinkGroup[] }` behind the admin session cookie (cookie-only,
+fail-closed 403 — no header-secret path, unlike `/api/usage`). Groups are
+assembled server-side per request by `adminLinkGroups()`; the two
+credential-bearing URLs still come only from Cloudflare Pages env vars.
+The React Links tab fetches it when opened and additionally sanitizes the
+payload client-side to absolute http(s) URLs before rendering. Until the
+endpoint deploys, the tab shows its explanatory fallback notice.
 
 ### 3. SPA fallback (Cloudflare Pages)
 

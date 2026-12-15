@@ -6,11 +6,12 @@ import NoticePanel from '../components/NoticePanel';
 import {
   adminLogin,
   adminLogout,
+  getAdminLinks,
   getContacts,
   getUsage,
   type AdminResult,
 } from '../lib/api';
-import type { ContactLookup, UsageReport } from '../lib/types';
+import type { ContactLookup, LinkGroup, UsageReport } from '../lib/types';
 
 type Tab = 'usage' | 'links' | 'contacts';
 type AuthState = 'checking' | 'locked' | 'authed';
@@ -287,19 +288,112 @@ function UsagePanel() {
 }
 
 /**
- * The internal link reference is deliberately server-only in the live app: it
- * maps a government system's endpoints, so it is never put in a browser
- * bundle. This panel therefore does not ship the list; a production cutover
- * must serve it from the authenticated server payload, exactly as
- * `routes/admin/+page.server.ts` does today.
+ * The internal link reference. The list maps a government system's endpoints,
+ * so it is never bundled client-side: it is fetched from the session-gated
+ * `/api/admin/links` endpoint, which assembles it server-side per request
+ * (the API counterpart of the live admin's page payload). Until that
+ * endpoint is deployed the fetch simply fails and the panel explains itself.
  */
 function LinksPanel() {
+  const [state, setState] = useState<'loading' | 'ready' | 'unauthorized' | 'error'>('loading');
+  const [groups, setGroups] = useState<LinkGroup[]>([]);
+  const [copied, setCopied] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getAdminLinks().then((result) => {
+      if (cancelled) return;
+      if (result === 'unauthorized') {
+        setState('unauthorized');
+      } else if (result && result.length > 0) {
+        setGroups(result);
+        setState('ready');
+      } else {
+        setState('error');
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const copyUrl = async (url: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(url);
+      window.setTimeout(() => setCopied((c) => (c === url ? null : c)), 2000);
+    } catch {
+      /* clipboard unavailable (insecure context); the URL stays selectable */
+    }
+  };
+
+  if (state === 'loading') {
+    return (
+      <div className="space-y-2 rounded-[6px] border border-kumo-hairline p-4" aria-busy="true">
+        <SkeletonLine className="h-5 w-40" />
+        <SkeletonLine className="h-4 w-full" />
+        <SkeletonLine className="h-4 w-5/6" />
+        <SkeletonLine className="h-4 w-2/3" />
+      </div>
+    );
+  }
+
+  if (state === 'unauthorized') {
+    return (
+      <NoticePanel
+        title="Session expired"
+        body="Sign in again to view the internal link reference."
+        icon={<LockIcon size={16} aria-hidden="true" />}
+      />
+    );
+  }
+
+  if (state === 'error') {
+    return (
+      <NoticePanel
+        title="Internal link reference unavailable"
+        body="This list is served only by the authenticated server payload, never bundled client-side, and could not be loaded right now."
+        icon={<LockIcon size={16} aria-hidden="true" />}
+      />
+    );
+  }
+
   return (
-    <NoticePanel
-      title="Internal link reference"
-      body="This list is served only by the authenticated server payload, never bundled client-side. A production cutover must provide it from the server, as the current admin page does."
-      icon={<LockIcon size={16} aria-hidden="true" />}
-    />
+    <div className="overflow-hidden rounded-[6px] border border-kumo-hairline">
+      <div className="divide-y divide-kumo-hairline">
+        {groups.map((group) => (
+          <section key={group.name}>
+            <h3 className="border-b border-kumo-hairline bg-kumo-tint px-3 py-2 text-[13px] font-semibold text-kumo-strong">
+              {group.name}
+            </h3>
+            <ul className="divide-y divide-kumo-hairline">
+              {group.items.map((item) => (
+                <li key={item.url} className="flex items-center gap-2 px-3 py-2">
+                  <span className="min-w-0 flex-1 break-all font-mono text-[12px] text-kumo-link">
+                    {item.url}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void copyUrl(item.url)}
+                    className="shrink-0 rounded-[4px] border border-kumo-line px-2 py-1 text-[11px] font-medium text-kumo-strong hover:bg-kumo-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kumo-focus"
+                  >
+                    {copied === item.url ? 'Copied!' : 'Copy'}
+                  </button>
+                  <a
+                    href={item.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="shrink-0 rounded-[4px] bg-tgpc-green px-2 py-1 text-[11px] font-semibold text-kumo-strong hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kumo-focus"
+                  >
+                    Open
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </div>
   );
 }
 

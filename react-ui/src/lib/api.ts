@@ -303,5 +303,63 @@ export async function getContacts(
   }
 }
 
-/** Admin link groups come from the gated page payload, not a public endpoint. */
+/**
+ * Admin link groups, served by the session-gated `/api/admin/links`
+ * endpoint (assembled server-side per request; never bundled). The payload
+ * is first-party, but it is still validated before rendering: only absolute
+ * http(s) URLs survive, so a malformed or hostile value cannot turn into a
+ * `javascript:` href.
+ */
 export type AdminLinksResult = LinkGroup[] | 'unauthorized' | null;
+
+function safeHttpUrl(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:' ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Reduce an unknown payload to renderable link groups (defence in depth). */
+export function sanitizeLinkGroups(payload: unknown): LinkGroup[] {
+  if (!Array.isArray(payload)) return [];
+  const groups: LinkGroup[] = [];
+  for (const group of payload) {
+    if (!group || typeof group !== 'object') continue;
+    const { name, items } = group as { name?: unknown; items?: unknown };
+    if (typeof name !== 'string' || !Array.isArray(items)) continue;
+    const cleanItems = items.flatMap((item) => {
+      if (!item || typeof item !== 'object') return [];
+      const { heading, url, desc } = item as {
+        heading?: unknown;
+        url?: unknown;
+        desc?: unknown;
+      };
+      const safeUrl = safeHttpUrl(url);
+      if (!safeUrl) return [];
+      return [
+        {
+          heading: typeof heading === 'string' ? heading : '',
+          url: safeUrl,
+          desc: typeof desc === 'string' ? desc : '',
+        },
+      ];
+    });
+    if (cleanItems.length > 0) groups.push({ name, items: cleanItems });
+  }
+  return groups;
+}
+
+export async function getAdminLinks(): Promise<AdminLinksResult> {
+  try {
+    const r = await fetch('/api/admin/links');
+    if (r.status === 403) return 'unauthorized';
+    if (!r.ok) return null;
+    const data = (await r.json()) as { groups?: unknown };
+    return sanitizeLinkGroups(data.groups);
+  } catch {
+    return null;
+  }
+}

@@ -15,17 +15,48 @@
  */
 
 import type { LinkGroup } from '#lib/types.js';
-import { envVal } from './appEnv.js';
+
+/**
+ * Env resolution without a static `$app/env` import, mirroring
+ * `lib/server/auth.ts`: this module must stay importable from `node:test`
+ * unit tests (no Vite resolver for `$app/*` there), so the `$app/env/private`
+ * read is a dynamic import with a fail-closed catch. Under the Workers
+ * runtime it resolves normally; `platform.env` stays first for local
+ * preview. (The static-import variant lives in `lib/server/appEnv.ts`.)
+ */
+async function linkEnv(
+  platform: App.Platform | undefined,
+  name: string
+): Promise<string | undefined> {
+  const fromPlatform = platform?.env?.[name];
+  if (typeof fromPlatform === 'string' && fromPlatform) return fromPlatform;
+  try {
+    const priv = (await import('$app/env/private')) as unknown as Record<
+      string,
+      string | undefined
+    >;
+    return priv[name] || undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 const base = 'https://www.pharmacycouncil.telangana.gov.in';
 
-export function adminLinkGroups(platform: App.Platform | undefined): LinkGroup[] {
+export async function adminLinkGroups(
+  platform: App.Platform | undefined
+): Promise<LinkGroup[]> {
+  const [pharmacistEnv, emailEnv] = await Promise.all([
+    linkEnv(platform, 'ADMIN_LINK_PHARMACIST_URL'),
+    linkEnv(platform, 'ADMIN_LINK_EMAIL_VERIFY_URL')
+  ]);
+
   const pharmacistUrl =
-    envVal(platform, 'ADMIN_LINK_PHARMACIST_URL') ||
+    pharmacistEnv ||
     `${base}/pharmacy/viewpharmacist?referenceid=REFERENCEID-HERE&random_no1=RANDOMNO1-HERE`;
 
   const emailVerifyUrl =
-    envVal(platform, 'ADMIN_LINK_EMAIL_VERIFY_URL') ||
+    emailEnv ||
     `${base}/pharmacy/getemailverify?rid1=RID1-HERE&rid2=RID2-HERE&rid3=RID3-UUID-HERE`;
 
   const all: LinkGroup[] = [
