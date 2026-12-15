@@ -69,6 +69,10 @@ export default defineConfig({
     // `localhost` bind can come up IPv6-only on some machines.
     host: '127.0.0.1',
     port: 5199,
+    // Off by default (localhost only). Set TGPC_ALLOWED_HOSTS=1 when exposing
+    // the dev server through a tunnel for a preview link — Vite otherwise
+    // rejects non-local hostnames with 403.
+    allowedHosts: process.env.TGPC_ALLOWED_HOSTS === '1' ? true : undefined,
     proxy: {
       // `/api/dispatch/` (with the trailing slash) is the per-file download
       // route; the bare `/api/dispatch` listing is answered by the shim above.
