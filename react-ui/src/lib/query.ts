@@ -7,6 +7,7 @@
  * strings come from the address bar and from links other people paste.
  */
 import { isCategory, type Category } from './types.ts';
+import { isIsoDate, parseDdMmYyyy } from './dates.ts';
 
 export interface RegistryState {
   q: string;
@@ -54,6 +55,20 @@ function text(sp: URLSearchParams, key: string): string {
 export function parseRegistryState(sp: URLSearchParams): RegistryState {
   const rawSort = sp.get('sort') ?? '';
   const sort = (SORT_KEYS as string[]).includes(rawSort) ? (rawSort as SortKey) : 'rank';
+  // Valid-till is stored as ISO (yyyy-mm-dd) and written as `valid=` — the
+  // canonical key the earlier live site used, so its deep links restore here.
+  // The prototype-era `till=DD/MM/YYYY` is still accepted for old links.
+  const validRaw = (sp.get('valid') ?? '').trim();
+  const tillRaw = (sp.get('till') ?? '').trim();
+  const till = isIsoDate(validRaw)
+    ? validRaw
+    : isIsoDate(tillRaw)
+      ? tillRaw
+      : tillRaw
+        ? (parseDdMmYyyy(tillRaw) ?? '')
+        : '';
+  const gender = sp.get('gender') ?? '';
+  const status = sp.get('status') ?? '';
   return {
     q: text(sp, 'q'),
     categories: (sp.get('cat') ?? '')
@@ -63,9 +78,9 @@ export function parseRegistryState(sp: URLSearchParams): RegistryState {
     name: text(sp, 'name'),
     father: text(sp, 'father'),
     rpc: text(sp, 'rpc'),
-    gender: text(sp, 'gender'),
-    status: text(sp, 'status'),
-    till: text(sp, 'till'),
+    gender: gender === 'Male' || gender === 'Female' ? gender : '',
+    status: status === 'Active' || status === 'Inactive' ? status : '',
+    till,
     sort,
     dir: sp.get('dir') === 'desc' ? 'desc' : 'asc',
   };
@@ -81,9 +96,11 @@ export function registrySearchParams(state: RegistryState): URLSearchParams {
   if (state.rpc.trim()) sp.set('rpc', state.rpc.trim());
   if (state.gender) sp.set('gender', state.gender);
   if (state.status) sp.set('status', state.status);
-  if (state.till.trim()) sp.set('till', state.till.trim());
-  if (state.sort !== EMPTY_REGISTRY.sort) sp.set('sort', state.sort);
-  if (state.dir !== 'asc') sp.set('dir', state.dir);
+  if (state.till.trim()) sp.set('valid', state.till.trim());
+  if (state.sort !== EMPTY_REGISTRY.sort) {
+    sp.set('sort', state.sort);
+    if (state.dir === 'desc') sp.set('dir', 'desc');
+  }
   return sp;
 }
 

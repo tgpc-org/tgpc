@@ -1,114 +1,101 @@
-import type { ChangeEvent, ReactNode } from 'react';
-import { Input } from '@cloudflare/kumo';
+/**
+ * Registry search field — a port of the live `SearchForm.svelte`: an
+ * underline field (no box), a SEARCH button that appears once there is text
+ * (disabled below 3 characters, with a hint saying why), and a Clear button
+ * once a search has run. Typing is instant; the parent debounces the fetch
+ * and canonicalises the URL.
+ */
+import type { KeyboardEvent } from 'react';
 import { MagnifyingGlassIcon } from '@phosphor-icons/react';
-import { CATEGORIES, CATEGORY_LABELS, type Category } from '../lib/types';
 
 interface Props {
   query: string;
   onQuery: (v: string) => void;
-  category: Category | 'all';
-  onCategory: (v: Category | 'all') => void;
-  count: number;
-  /** Refiners, rendered under the category row so the whole filter set is one panel. */
-  children?: ReactNode;
+  /** True once a search has been submitted/run — drives Clear + button tint. */
+  searched: boolean;
+  onSearch: () => void;
+  onReset: () => void;
 }
 
-function Chip({
-  active,
-  children,
-  onClick,
-}: {
-  active: boolean;
-  children: ReactNode;
-  onClick: () => void;
-}) {
+export default function SearchPanel({ query, onQuery, searched, onSearch, onReset }: Props) {
+  const len = query.trim().length;
+
+  // Brand fills carry ink text: white on brand green is only 2.1:1.
+  const buttonBg = len < 3 ? 'var(--t-surface)' : searched ? 'rgba(0,204,102,0.14)' : '#00cc66';
+
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      onSearch();
+    }
+  };
+
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={
-        active
-          ? 'shrink-0 rounded-[4px] border border-kumo-line bg-kumo-fill px-2.5 py-1 text-[12px] font-medium text-kumo-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kumo-focus sm:py-0.5'
-          : 'shrink-0 rounded-[4px] border border-transparent px-2.5 py-1 text-[12px] text-kumo-subtle hover:bg-kumo-tint hover:text-kumo-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kumo-focus sm:py-0.5'
-      }
-    >
-      {children}
-    </button>
-  );
-}
-
-export default function SearchPanel({
-  query,
-  onQuery,
-  category,
-  onCategory,
-  count,
-  children,
-}: Props) {
-  return (
-    <section className={`border-b border-kumo-hairline px-4 pt-7 ${children ? 'pb-4' : 'pb-7'}`}>
-      <div className="mx-auto max-w-6xl">
-        <h1 className="text-[22px] font-semibold tracking-tight text-kumo-strong">
-          Pharmacist registry
-        </h1>
-        <p className="mt-1 max-w-2xl text-[13px] text-kumo-subtle">
-          Search registered pharmacists of Telangana by name, registration number or father&apos;s
-          name.
-        </p>
-
-        <form
-          className="mt-4 flex flex-col gap-2 sm:flex-row"
-          onSubmit={(e) => e.preventDefault()}
-          role="search"
-        >
-          <div className="relative flex-1">
-            <MagnifyingGlassIcon
-              size={15}
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-kumo-subtle"
-            />
-            <Input
-              value={query}
-              onChange={(e: ChangeEvent<HTMLInputElement>) => onQuery(e.target.value)}
-              placeholder="Name, TS number, or father's name"
-              aria-label="Search the registry"
-              autoComplete="off"
-              spellCheck={false}
-              className="w-full pl-9"
-            />
-          </div>
-          <button
-            type="submit"
-            className="shrink-0 rounded-[6px] bg-tgpc-green px-4 py-2.5 text-[13px] font-semibold text-tgpc-ink transition-colors hover:bg-tgpc-green-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kumo-focus sm:py-0"
-          >
-            Search
-          </button>
-        </form>
-
-        <div className="mt-3 flex items-center gap-2">
-          <span className="shrink-0 text-[11px] uppercase tracking-[0.08em] text-kumo-subtle">
-            Category
-          </span>
-          {/* Mobile scrolls the chips; the fade edge says so instead of clipping a label. */}
-          <div className="min-w-0 flex-1 overflow-x-auto [mask-image:linear-gradient(to_right,black_calc(100%-1.75rem),transparent)] [scrollbar-width:none] sm:overflow-visible sm:[mask-image:none]">
-            <div className="flex items-center gap-1">
-              <Chip active={category === 'all'} onClick={() => onCategory('all')}>
-                All
-              </Chip>
-              {CATEGORIES.map((c) => (
-                <Chip key={c} active={category === c} onClick={() => onCategory(c)}>
-                  {CATEGORY_LABELS[c]}
-                </Chip>
-              ))}
+    <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center">
+      <div className="flex w-full min-w-0 items-center border-b-2 border-[var(--t-border)] transition-colors focus-within:border-[#00cc66]">
+        <div className="relative min-h-[2rem] min-w-0 flex-1">
+          <MagnifyingGlassIcon
+            size={16}
+            className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-[#9ca3af]"
+            aria-hidden="true"
+          />
+          <label htmlFor="tgpc-search" className="sr-only">
+            Search by name or Registered Pharmacist Certificate (RPC) number
+          </label>
+          <input
+            id="tgpc-search"
+            type="text"
+            value={query}
+            onChange={(e) => onQuery(e.target.value)}
+            onKeyDown={onKeyDown}
+            placeholder="Search by Name or Registered Pharmacist Certificate (RPC) Number"
+            aria-label="Search"
+            autoComplete="off"
+            spellCheck={false}
+            className={`w-full bg-transparent py-1.5 pl-9 text-[0.95rem] outline-none max-sm:text-base ${searched ? 'pr-36' : 'pr-16'}`}
+          />
+          {query.trim() && (
+            <div className="absolute right-0.5 top-1/2 z-10 flex -translate-y-1/2 items-center gap-1">
+              <button
+                type="button"
+                onClick={onSearch}
+                disabled={len < 3}
+                className={`cursor-pointer rounded border-none transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                  searched ? 'px-2.5 py-1.5 text-[0.7rem] font-semibold' : 'px-3 py-1.5 text-[0.75rem] font-bold'
+                }`}
+                style={{ background: buttonBg, color: len >= 3 ? 'var(--t-ink)' : 'var(--t-muted)' }}
+              >
+                SEARCH
+              </button>
+              {searched && (
+                <button
+                  type="button"
+                  onClick={onReset}
+                  className="cursor-pointer rounded border-none px-2.5 py-1.5 text-[0.7rem] font-semibold uppercase transition-colors"
+                  style={{ background: 'rgba(239,68,68,0.12)', color: 'var(--t-ink)' }}
+                >
+                  Clear
+                </button>
+              )}
             </div>
-          </div>
-          <span className="hidden shrink-0 text-[12px] tabular-nums text-kumo-subtle sm:inline">
-            {count.toLocaleString('en-IN')} matching
-          </span>
+          )}
+          {len > 0 && len < 3 && (
+            <>
+              {/* The SEARCH button sits disabled below 3 chars; this says why
+                  instead of leaving the tap doing nothing. */}
+              <p aria-live="polite" className="sr-only">
+                Type at least 3 characters to search
+              </p>
+              <span
+                className="absolute -bottom-4 right-0.5 z-10 whitespace-nowrap text-[0.65rem]"
+                style={{ color: 'var(--t-muted)' }}
+              >
+                Type at least 3 characters
+              </span>
+            </>
+          )}
         </div>
-
-        {children}
       </div>
-    </section>
+    </div>
   );
 }

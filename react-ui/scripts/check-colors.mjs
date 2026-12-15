@@ -3,8 +3,7 @@
  *
  * The single source of truth is `../ui/src/lib/BrandColors.md`. This script
  * extracts every hex literal used in `src/` and fails on anything that is not
- * on the sanctioned palette (the same list the SvelteKit gate enforces, plus
- * the Kumo theme tokens defined in app.css).
+ * on the sanctioned palette (the same list the SvelteKit gate enforces).
  *
  * Run: `npm run check:colors`
  */
@@ -17,7 +16,8 @@ const SRC = join(ROOT, 'src');
 
 /**
  * Sanctioned hex values (lowercase, `#rrggbb` or `#rgb`).
- * Mirrors ui/src/lib/BrandColors.md + the Kumo token block in app.css.
+ * Mirrors ui/src/lib/BrandColors.md + the --t-* token block in app.css
+ * (including the registered night background #2a2a2a).
  */
 const ALLOWED = new Set([
   // TGPC brand
@@ -25,13 +25,8 @@ const ALLOWED = new Set([
   // supporting neutrals
   '#111827', '#6b7280', '#e5e7eb', '#f4f4f5', '#ffffff', '#f3f4f6', '#f8f9fa',
   '#f9fafb', '#374151', '#d1d5db',
-  // kumo theme block (app.css @theme) — canvas/surface/ink scale
-  '#0b0d10', '#12161c', '#171d24', '#1e242e', '#252c37', '#39424f',
-  '#59616d', '#78818e', '#9aa3ae', '#c3cad4', '#dde3ea', '#f6f8fa',
-  // blueprint grid / print
-  '#e8edf2', '#10151b',
-  // dark-mode link: brand blue lightened for contrast on dark surfaces
-  '#93b4f5',
+  // night page background (dark mode), registered 2026-10-06
+  '#2a2a2a',
 ]);
 
 // Short forms expand to their long equivalents.

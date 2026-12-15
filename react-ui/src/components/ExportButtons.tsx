@@ -1,16 +1,11 @@
 /**
- * CSV / PDF export for the current result set.
- *
- * Same two exports as the live page, in the dense idiom: 28px controls, tinted
- * fills with ink text (white-on-brand would fail contrast), and a PDF that
- * loads jsPDF on demand so the homepage bundle pays nothing.
+ * CSV / PDF export buttons for the current result set — same two exports,
+ * same placement and styling as the live page (tinted fills, ink text,
+ * uppercase labels in the result header row). The PDF loads jsPDF on demand
+ * so the homepage bundle pays nothing.
  */
 import { useState } from 'react';
-import { FileCsvIcon, FilePdfIcon } from '@phosphor-icons/react';
 import { exportCSV, exportPDF, type ExportContext } from '../lib/exporters';
-
-const BASE =
-  'flex h-7 items-center gap-1 rounded-[4px] border border-transparent px-2 text-[11px] font-medium text-kumo-strong transition-colors disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kumo-focus';
 
 export default function ExportButtons({ ctx }: { ctx: ExportContext }) {
   const [busy, setBusy] = useState(false);
@@ -39,9 +34,9 @@ export default function ExportButtons({ ctx }: { ctx: ExportContext }) {
   };
 
   return (
-    <div className="flex items-center gap-1.5">
+    <>
       {error && (
-        <span role="status" className="text-[11px] text-kumo-subtle">
+        <span role="status" className="text-[0.7rem]" style={{ color: 'var(--t-muted)' }}>
           {error}
         </span>
       )}
@@ -49,21 +44,21 @@ export default function ExportButtons({ ctx }: { ctx: ExportContext }) {
         type="button"
         onClick={onCsv}
         disabled={empty || busy}
-        className={`${BASE} bg-tgpc-green-tint hover:border-tgpc-green/40`}
+        className="flex cursor-pointer items-center gap-1 whitespace-nowrap rounded border-none px-2.5 py-1.5 text-[0.7rem] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45"
+        style={{ background: 'rgba(0,204,102,0.14)', color: 'var(--t-ink)' }}
       >
-        <FileCsvIcon size={12} />
-        CSV
+        EXPORT CSV
       </button>
       <button
         type="button"
         onClick={() => void onPdf()}
         disabled={empty || busy}
         aria-busy={busy}
-        className={`${BASE} bg-tgpc-red-tint hover:border-tgpc-red/40`}
+        className="flex cursor-pointer items-center gap-1 whitespace-nowrap rounded border-none px-2.5 py-1.5 text-[0.7rem] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45"
+        style={{ background: 'rgba(239,68,68,0.12)', color: 'var(--t-ink)' }}
       >
-        <FilePdfIcon size={12} />
-        {busy ? 'PDF…' : 'PDF'}
+        EXPORT PDF
       </button>
-    </div>
+    </>
   );
 }
