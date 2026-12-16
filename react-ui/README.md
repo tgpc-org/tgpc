@@ -49,7 +49,7 @@ credential path cannot leak into the client bundle.
 |---|---|
 | `npm run lint` | ESLint over client, worker, tests and scripts |
 | `npm run check:colors` | every hex in `src/` is on the sanctioned palette (`BrandColors.md`) |
-| `npm run test:unit` | Vitest client suite (31) + `node:test` worker suite (89) |
+| `npm run test:unit` | Vitest client suite (37) + `node:test` worker suite (89) |
 | `npm run build` + `npm run check:budget` | typecheck, build, worker bundle, gzip ceilings (`budget.json`) |
 | `npx tsc -b` | typecheck (also part of build) |
 

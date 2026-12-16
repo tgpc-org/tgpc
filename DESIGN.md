@@ -360,7 +360,9 @@ byte-identical to a MISS (`X-Cache` reports which).
   `lim := least(greatest(lim,1),200)`. When the set comes back full the UI says
   it is truncated and asks for a narrower query.
 - Refiners: RPC, name, father's name, gender, category, status, valid-till.
-  Refiner-only searches (no text query) are valid.
+  Refiner-only searches (no text query) are valid. Category chips are sent to
+  the server with the same filter set, so the 200-row cap applies after the
+  category filter.
 - Export: CSV with a formula-injection guard, PDF via jsPDF/autotable.
 
 ---
