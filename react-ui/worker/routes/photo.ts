@@ -18,7 +18,10 @@ export async function GET({ env, url, ip, params }: Ctx): Promise<Response> {
 		return new Response('Bad registration number', { status: 400 });
 	}
 
-	const secretKey = envVal(env, 'SUPABASE_SECRET_KEY') ?? '';
+	const secretKey = envVal(env, 'SUPABASE_SECRET_KEY');
+	if (!secretKey) {
+		return new Response('Not configured', { status: 500 });
+	}
 	const sig = url.searchParams.get('sig') ?? '';
 	if (!verifyPhotoToken(reg, sig, secretKey)) {
 		return new Response('Forbidden', { status: 403 });

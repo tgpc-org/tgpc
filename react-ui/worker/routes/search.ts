@@ -6,6 +6,8 @@ import { withoutPhotoUrl } from '../lib/publicRow.ts';
 import { toPublicRecords } from '../lib/db/records.ts';
 
 const MAX_LIM = 200;
+/** Mirrors the client's validateQuery() cap so a valid query never 400s here. */
+const MAX_QUERY_LENGTH = 200;
 
 /**
  * Public search proxy (the browser never holds a database key). Forwards to
@@ -23,7 +25,7 @@ export async function GET({ env, url, ip }: Ctx): Promise<Response> {
   }
 
   const q = (url.searchParams.get('q') || '').trim();
-  if (q.length < 1 || q.length > 100) {
+  if (q.length < 1 || q.length > MAX_QUERY_LENGTH) {
     return new Response('Bad query', { status: 400 });
   }
   const rawLim = Number(url.searchParams.get('lim') || MAX_LIM);

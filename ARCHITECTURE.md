@@ -129,19 +129,23 @@ tgpc/
 │   ├── wrangler.toml               # Pages config: dist/ output + R2 DISPATCH binding
 │   ├── vite.config.ts              # React + Tailwind plugins, dev proxy for /api/*
 │   └── budget.json                 # Client bundle ceilings (client assets only)
-├── tests/                          # 298 tests, 17 files (all mocked — no real HTTP/Supabase)
-│   ├── test_scraper.py             # 24: timeouts, WAF/blocked detection, table fallback, bad rows, detail parsing, legacy headers, missing tables, TLS verification + source-host rules
-│   ├── test_manager_update.py      # 7: safety guard, dedup/sort/GITHUB_OUTPUT, deterministic ordering, source-unavailable, +3 sync return-value regressions
+├── tests/                          # 306 tests, 17 files (all mocked — no real HTTP/Supabase)
+│   ├── test_scraper.py             # 29: timeouts, WAF/blocked detection, table fallback, bad rows, detail parsing, legacy headers, missing tables, TLS verification + source-host rules
+│   ├── test_manager_update.py      # 9: safety guard, dedup/sort/GITHUB_OUTPUT, deterministic ordering, source-unavailable, +3 sync return-value regressions
 │   ├── test_manager_enrichment.py  # 3: enrichment save, registration mismatch, null serial_number regression
-│   ├── test_manager_sync.py        # 17: every sync destination's fail-closed/success/failure contract
+│   ├── test_manager_sync.py        # 18: every sync destination's fail-closed/success/failure contract
 │   ├── test_manager_photos.py      # 11: photo upload/verify/retry pipeline, batch error isolation
 │   ├── test_quota.py               # 8: quota reporter helpers + fail-closed paths
-│   ├── test_inactive_sweep.py      # 6: JSONL parsing, checkpoint roundtrip, resume/partial runs
-│   ├── test_bugfix_regressions.py  # 18: restore/backup/release/force regressions
+│   ├── test_inactive_sweep.py      # 19: JSONL parsing, checkpoint roundtrip, resume/partial runs
+│   ├── test_cli.py                 # 42: subcommand dispatch, flags, WARP ownership, creds
+│   ├── test_dispatch.py            # 18: dispatch-list naming, page parsing, upload verification
+│   ├── test_enrich_actives.py      # 8: reactivation enrichment + upsert guards
+│   ├── test_enrichment_no_details.py  # 11: listed-but-unserved reporting
+│   ├── test_bugfix_regressions.py  # 19: restore/backup/release/force regressions
 │   ├── test_security_audit_regressions.py  # 27: audit remediations (DG PII RLS posture, R2 publicity gate, email escaping, rclone temp paths)
-│   ├── test_details_dg.py          # 47: DG caption/detail parsing, captcha handling, RLS/Storage posture
+│   ├── test_details_dg.py          # 56: DG caption/detail parsing, captcha handling, RLS/Storage posture
 │   ├── test_merge_refresh.py       # 3: post-scrape merged-column refresh (fill/newer-wins/skip rules)
-│   ├── test_run_status.py          # 18: run record, day-boundary predicate, alert payload/failure isolation
+│   ├── test_run_status.py          # 20: run record, day-boundary predicate, alert payload/failure isolation
 │   └── test_backfill_missing.py    # 5: blank-only backfill contract (never overwrites, never blanks)
 └── (credentials stored in macOS Keychain, not files)
 ```
@@ -543,7 +547,7 @@ Re-querying the live database corrected two earlier assumptions:
   `GRANT SELECT` away from a leak, and `anon`/`authenticated` additionally held
   INSERT/UPDATE/DELETE/TRUNCATE grants (RLS blocks row writes; TRUNCATE is not
   RLS-protected). `supabase/migrations/20260101000003_security_hardening.sql`
-  revokes them; it is written but **not yet applied**.
+  revokes them; applied and verified 2026-10-21 (see below).
 - The duplicate policies (five on `metadata`, two on `rph`) are normalised in
   `supabase/migrations/20260101000001_rls.sql`.
 
@@ -604,7 +608,7 @@ One such row is normal — a withdrawn or never-completed registration lingering
 | `RELEASE_PASSWORD` | `sync_to_release()`, CI | Password for the AES-256 encrypted release zip |
 | `TGPC_PROXY_URL` | `Config.load()` | Optional outbound proxy for scraping |
 | `TGPC_BASE_URL` | `Config.load()` | Override the source base URL. Default is the **apex** host `https://pharmacycouncil.telangana.gov.in` — its certificate covers that name, which is what allows strict TLS hostname verification (the `www.` variant's cert does not). |
-| `TGPC_TLS_CERT_SHA256` | `Config.load()` | Optional SHA-256 fingerprint pin for the TGPC host certificate (hex, colons allowed). Unset = current behaviour (hostname match relaxed, chain validated); set = fingerprint enforced in place of the hostname check (audit F5/F10) |
+| `TGPC_TLS_CERT_SHA256` | `Config.load()` | Optional SHA-256 fingerprint pin for the TGPC host certificate (hex, colons allowed). Unset = normal chain + hostname verification; set = the fingerprint is enforced in addition to the hostname match (audit F5/F10) |
 | `TGPC_ENRICHMENT_DIR` | `Config.load()` | Override enrichment working directory |
 | `TGPC_R2_PUBLIC_BASE` | `Config.load()` | R2 public bucket base URL (default: the `pub-…r2.dev` host) |
 | `TGPC_R2_DG_BUCKET` | `details_dg.push_file_to_r2()` | **Private** bucket for DG PII artifacts. Unset (or set to the public bucket) = pushes refuse; never falls back to the public bucket |
@@ -711,7 +715,7 @@ server-side, so the anon/publishable key is never shipped to the client:
 |---|---|---|
 | `searchRecords()` | `/api/search?q=&lim=` | `search_pharmacists` RPC |
 | `searchWithRefiners()` | `/api/refine?...` | one capped PostgREST query |
-| `getRecord()` | `/api/record?reg=` | one row, eleven allowlisted columns |
+| `getRecord()` | `/api/record?reg=` | one row, ten allowlisted columns |
 | `getStats()` / `getLastSync()` | `/api/stats` | stats RPC + `metadata.last_sync` |
 
 Each route re-validates its input server-side (the client's `validateQuery()`
@@ -806,7 +810,7 @@ mypy                                         # tgpc/ only, config in pyproject.t
 pytest tests/ -q --cov --cov-fail-under=75   # what CI runs
 ```
 
-298 tests across 17 files. Coverage is measured over the installed package
+306 tests across 17 files. Coverage is measured over the installed package
 (`tgpc/`, configured in `pyproject.toml`) and sits at ~77% today; CI fails
 below **75%**. The number is a floor against erosion, not a target — raise it
 when the suite genuinely improves, never lower it to unblock a change. The
@@ -837,19 +841,20 @@ Per-file breakdown:
 
 | File | Tests | What's tested |
 |---|---|---|
-| `test_scraper.py` | 26 | `_request` timeouts + clean pass-through, WAF/blocked detection (`BlockedError`), `extract_basic_records` (no table, bad rows, fallback table), `extract_detailed_info` (no records, full parse with photo/education/validity, legacy headers, missing tables, photo downscale → WebP on disk, no `img_dir`), TLS verification (chain + hostname, opt-in fingerprint pin), source-host rules (apex default, `TGPC_BASE_URL` override, TGPC photo-host allowlist) |
-| `test_manager_update.py` | 7 | Safety guard (90% threshold), dedup/sort/GITHUB_OUTPUT, deterministic detail ordering, source-unavailable skip, +3 regressions covering `sync_to_*` return values |
+| `test_scraper.py` | 29 | `_request` timeouts + clean pass-through, WAF/blocked detection (`BlockedError`), `extract_basic_records` (no table, bad rows, fallback table), `extract_detailed_info` (no records, full parse with photo/education/validity, legacy headers, missing tables, photo downscale → WebP on disk, no `img_dir`), TLS verification (chain + hostname, opt-in fingerprint pin), source-host rules (apex default, `TGPC_BASE_URL` override, TGPC photo-host allowlist) |
+| `test_manager_update.py` | 9 | Safety guard (90% threshold), dedup/sort/GITHUB_OUTPUT, deterministic detail ordering, source-unavailable skip, +3 regressions covering `sync_to_*` return values |
 | `test_manager_enrichment.py` | 3 | Enrichment saves first pending record, raises DataIntegrityError on registration mismatch, resolves records with `serial_number = None` (M2 regression) |
-| `test_manager_sync.py` | 17 | Every `sync_to_*` destination's contract: fail-closed on missing credentials, True on success, False on transport/API failure. Release test uses real pyzipper and verifies encryption at upload time; email test asserts the Resend request shape |
+| `test_manager_sync.py` | 18 | Every `sync_to_*` destination's contract: fail-closed on missing credentials, True on success, False on transport/API failure. Release test uses real pyzipper and verifies encryption at upload time; email test asserts the Resend request shape |
 | `test_manager_photos.py` | 11 | Photo upload→verify→local-delete pipeline, retry/backoff, size-mismatch rejection, batch error isolation (scrape/upsert failures don't abort the batch), `retry_photos` |
 | `test_quota.py` | 8 | Quota reporter helpers (ref parsing, formatting) and every `check_*` fail-closed path on missing credentials |
 | `test_inactive_sweep.py` | 19 | JSONL parsing (good/bad lines), checkpoint save/load roundtrip and corrupt-checkpoint fallback, resume skipping completed batches, partial-run slicing, `_sweep_regs` outcome counting + dedupe of already-known actives + per-record error isolation + parallel worker coverage + one-bar offset, batch loop checkpointing, CLI flag wiring |
-| `test_cli.py` | 31 | `python3 -m tgpc` dispatch: which Manager method each subcommand reaches, a failed destination exits 1, `update` delta/removal/no-change paths, `--no-sync` skipping every cloud step, the `fetch-dg` guards (`--no-resume` refuses to wipe a checkpoint, no IDs is a usage error, worker override clamps to 16), `dispatch` flags passed through and a failed upload exiting 1, WARP ownership (never disconnects a connection it did not open), creds set/list/delete |
+| `test_cli.py` | 42 | `python3 -m tgpc` dispatch: which Manager method each subcommand reaches, a failed destination exits 1, `update` delta/removal/no-change paths, `--no-sync` skipping every cloud step, the `fetch-dg` guards (`--no-resume` refuses to wipe a checkpoint, no IDs is a usage error, worker override clamps to 16), `dispatch` flags passed through and a failed upload exiting 1, WARP ownership (never disconnects a connection it did not open), creds set/list/delete |
 | `test_dispatch.py` | 18 | Dispatch-list sync: every council naming scheme normalised to `DLDDMMYYYY[suffix].pdf`, impossible dates and unrelated PDFs rejected, page parsing (dedupe, date sort, `jsessionid` stripped), missing-only plan, download/upload verification (error pages and size mismatches refused), and a council 404 logged without failing the run |
 | `test_enrich_actives.py` | 8 | The phase-3 upsert: identity mismatch refused, NULL serials do not collide, photo upload→link→delete and the failed-upload keep, `--limit`/`--workers` paths, missing-from-source counted as failed |
-| `test_bugfix_regressions.py` | 18 | Restore-to-temp validation, backup rotation, release return codes, `--force` overrides, DetailError vs absence |
+| `test_bugfix_regressions.py` | 19 | Restore-to-temp validation, backup rotation, release return codes, `--force` overrides, DetailError vs absence |
 | `test_security_audit_regressions.py` | 27 | Audit remediations: DG PII RLS posture, DG artifacts kept out of the public R2 bucket, report-email HTML escaping, rclone temp paths, photo redirect validation, backup restore validation, DG Storage bucket publicity gate |
-| `test_details_dg.py` | 49 | DG caption/detail parsing, captcha handling, and the RLS/Storage posture of the DG pipeline |
+| `test_details_dg.py` | 56 | DG caption/detail parsing, captcha handling, and the RLS/Storage posture of the DG pipeline |
+| `test_enrichment_no_details.py` | 11 | The listed-but-unserved report: normal-run one-liner + file, alert only when volume shows listing/detail divergence |
 | `test_merge_refresh.py` | 3 | Post-scrape merged-column refresh: fill/newer-wins/skip rules, changed-columns-only upserts, fail-closed credentials |
 | `test_backfill_missing.py` | 5 | Blank-only backfill contract: fills an empty column from the source, never overwrites an existing value, never blanks a column, never patches a record whose identity differs |
 
@@ -860,7 +865,7 @@ All tests use mocking (no real HTTP or Supabase calls). The `supabase` module is
 **Unit tests:** `react-ui` runs two suites under one command (`npm run test:unit`).
 
 - **Client (Vitest)** — 31 tests across 5 files: `tests/query.test.ts` (URL ↔ search-state roundtrip), `tests/api.test.ts` (every status mapping: 404/400/429 + `Retry-After`/5xx/throw), `tests/exporters.test.ts` (CSV formula-injection guard), `tests/dates.test.ts` (IST formatting) and `tests/dispatchNames.test.ts` (file-name validation).
-- **Worker (`node:test`)** — 82 tests across 12 files under `worker/`: signed-cookie session creation/verification and the `isAuthed` fail-closed path (`lib/auth.test.ts`), the two-tier limiter (`lib/rateLimit.test.ts`), the edge cache, the record contract (`lib/db/records.test.ts`, `lib/publicRow.test.ts`), dispatch-name and listing rules, DG contact mapping, IST timestamps, the API router (404/405/HEAD, dynamic segments, security headers — `router.test.ts`), and the session-gated admin links endpoint (`routes/adminLinks.test.ts`).
+- **Worker (`node:test`)** — 89 tests across 14 files under `worker/`: signed-cookie session creation/verification and the `isAuthed` fail-closed path (`lib/auth.test.ts`), the two-tier limiter (`lib/rateLimit.test.ts`), the edge cache, the record contract (`lib/db/records.test.ts`, `lib/publicRow.test.ts`), dispatch-name and listing rules, DG contact mapping, IST timestamps, photo-token signing/verification (`lib/photoToken.test.ts`), search-query validation (`routes/search.test.ts`), the API router (404/405/HEAD, dynamic segments, security headers — `router.test.ts`), and the session-gated admin links endpoint (`routes/adminLinks.test.ts`).
 
 The worker tests import the same `.ts` sources the bundle is built from (no
 build step, no framework: Node's built-in runner strips the types), so a route

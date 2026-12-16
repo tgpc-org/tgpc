@@ -94,7 +94,7 @@ deployment with no adapter in between.
 | Layer | Runner | Count | What it pins |
 |---|---|---|---|
 | Client units | Vitest | 31 | URL codec, API status mapping, CSV hardening, dates, dispatch names |
-| Worker units | `node:test` | 82 | session signing/verification + fail-closed auth, rate limits, edge cache, record contract, admin links gate |
+| Worker units | `node:test` | 89 | session signing/verification + fail-closed auth, rate limits, edge cache, record contract, photo-token signing, admin links gate |
 | E2E | Playwright (desktop + Pixel 5) | on demand | search/URL roundtrip, drawer, notices, dispatch, admin gate, axe a11y light+dark |
 | Gate contract | Playwright vs the deployed origin | in CI | public endpoints open, admin endpoints 403 without a session |
 

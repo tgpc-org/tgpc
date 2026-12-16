@@ -306,7 +306,7 @@ and production cannot drift.
 | Route | Rendering | Notes |
 |---|---|---|
 | `/` | client search | Query, refiners and sort are mirrored to the URL, so links and back/forward restore the same result set |
-| `/notice`, `/dispatch` | SSR with load-`fetch` | Data fetched during SSR so crawlers and no-JS visitors see content, not an empty shell |
+| `/notice`, `/dispatch` | client-side fetch | Static React pages call `/api/notice` / `/api/dispatch` after load; there is no SSR |
 | `/admin` | gated | Usage, internal links, DG contact lookup |
 | `/api/*` | proxies | See §7.3 |
 
@@ -325,7 +325,7 @@ The browser holds **no** Supabase key:
 |---|---|---|
 | `searchRecords()` | `/api/search?q=&lim=` | `search_pharmacists` RPC |
 | `searchWithRefiners()` | `/api/refine?…` | one capped, allowlisted PostgREST query |
-| `getRecord()` | `/api/record?reg=` | one row, eleven safe columns |
+| `getRecord()` | `/api/record?reg=` | one row, ten safe columns |
 | `getStats()` / `getLastSync()` | `/api/stats` | stats RPC + `metadata.last_sync` |
 
 Each proxy is the security boundary, not the client: `lim` is clamped to 1..200
@@ -347,8 +347,8 @@ retry block instead of a false negative.
 There is no profile or sitemap cache any more: both routes were removed, and
 `/rph/*` plus `/sitemap*` are excluded from Functions in `vite.config.ts`.
 
-Cache keys, security headers and the CSP nonce travel with the cached response,
-so a HIT is byte-identical to a MISS (`X-Cache` reports which).
+Cache keys and security headers travel with the cached response, so a HIT is
+byte-identical to a MISS (`X-Cache` reports which).
 
 ### 7.5 Search semantics
 
@@ -376,7 +376,7 @@ The site is public by design; the security work is about **not** widening that.
 | Credential brute force | 5 attempts/min, constant-time compare, fixed 250 ms delay, shared counter on every attempt |
 | DG PII | Separate table, RLS on, zero policies, no anon grant; private R2 bucket required (pushes refuse to use the public bucket) |
 | SSRF via photos | Photo redirects restricted to the two TGPC hosts; TLS chain + hostname verified; optional SHA-256 pin |
-| XSS | Per-request CSP nonce (`script-src 'self' 'nonce-…' 'strict-dynamic'`), `nosniff`, `DENY` framing, HSTS, COOP/CORP |
+| XSS | Static same-origin CSP (`default-src 'self'; script-src 'self'`; external same-origin theme script, no nonce needed), `nosniff`, `DENY` framing, HSTS, COOP/CORP |
 | CSV injection | Cells starting with `= + - @` are neutralised |
 | ReDoS / bad input | Length caps, regex-free sanitisation, allowlisted enums |
 | Silent authority | Every page states the project is unofficial |
@@ -390,7 +390,7 @@ shared counter is the real limit; the local one keeps normal traffic off SQL.
 
 ## 9. Dependency updates
 
-Dependabot opens grouped weekly PRs (npm `/ui`, pip root, GitHub Actions).
+Dependabot opens grouped weekly PRs (npm `/react-ui`, pip root, GitHub Actions).
 `dependabot-auto-merge.yml` merges any Dependabot PR once the `gate` check
 passes — majors included; `dependabot-auto-close.yml` closes any Dependabot PR
 whose CI fails, so a breaking bump never sits in a queue. The two together mean
@@ -513,8 +513,9 @@ cadence, and the lease the router shows is local, not upstream).
 
 ## 12. Quality strategy
 
-Eight gates, run together by `make check` (it runs *all* of them, because the
-question is "what did I break?", not "what failed first"):
+`make check` runs the seven hermetic gates together (it runs *all* of them,
+because the question is "what did I break?", not "what failed first");
+Playwright e2e is on-demand, never in the push gate:
 
 | Gate | Guards against |
 |---|---|
@@ -536,10 +537,10 @@ Everything external is faked — no test touches the live council, Supabase or R
 E2E runs against production for the public surface and against a signed-in
 session (when `E2E_ADMIN_SECRET` exists) for `/admin`.
 
-CI (`ci.yml`) has a `changes` job that diffs paths and runs `python`, `ui` and
-`e2e` only for what changed; an unusable base or a change to `ci.yml` runs
-everything, because a skipped gate looks exactly like a passing one. A single
-`gate` job aggregates results and is the only required check.
+CI (`ci.yml`) has a `changes` job that diffs paths and runs `python`,
+`react-ui` and `e2e` only for what changed; an unusable base or a change to
+`ci.yml` runs everything, because a skipped gate looks exactly like a passing
+one. A single `gate` job aggregates results and is the only required check.
 
 ---
 
@@ -551,7 +552,7 @@ make sync       # re-push data/rph.json without scraping
 make dispatch   # capture newly published council PDFs
 make quota      # free-tier usage: Supabase / R2 / Resend / Drive
 make logs       # newest run log (FOLLOW=1 to tail)
-make check      # all eight gates
+make check      # all seven gates
 ```
 
 `rphsync.yml` is manual (`workflow_dispatch`, optional `force_sync`). All steps
@@ -584,7 +585,7 @@ endpoint you check when you care.
 | R2 as the only dispatch copy | Local mirror + Drive + parity audit | R2 is the serving copy and durable; extra copies added moving parts without a user-visible benefit |
 | Immutable dispatch filenames | Keep council filenames | The download route has one accepted grammar; normalising at capture time makes every future file serveable |
 | 404s as unavailable, not failure | Fail the run | Seven links are permanently dead; a daily red run teaches the operator to ignore red, so count them separately instead |
-| Profile HTML edge-cached | Re-query Postgres per request | 77k crawlable pages would otherwise be 77k reads/day |
+| Removed public profile URLs | Public profile pages | A crawler mirrored all 78k profile URLs in one sweep and consumed 79% of the daily Functions quota; records now open in the search drawer |
 | No scheduled health prober | 6-hourly cron | Nobody read the result; `/api/health` is the check of record |
 | Auto-merge all dependency PRs | Manual review of majors | Audit gates fail only after an advisory exists; a red bump is auto-closed and retried |
 
@@ -621,6 +622,6 @@ Read [`ARCHITECTURE.md`](./ARCHITECTURE.md) for the exact file-level wiring, the
 3. Keep the failure posture: preserve last-known-good, fail loudly, never
    half-publish.
 4. If a change touches what becomes *public*, add a test that pins it.
-5. Run `make check` — all eight gates, not a subset.
+5. Run `make check` — all seven gates, not a subset.
 6. If a change alters behaviour described here, update this file in the same
    commit.
