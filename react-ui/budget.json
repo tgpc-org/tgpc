@@ -1,5 +1,5 @@
 {
-  "_comment": "Gzip KB ceilings for the built client, enforced by scripts/check-budget.mjs in CI after npm run build. Raise with a deliberate note, never to make a red build green. Measured 2026-12-15 after the Svelte-parity rewrite dropped @cloudflare/kumo (native markup + --t-* tokens): JS total ~368 KB (incl. lazy jsPDF chunks; initial main chunk ~88 KB), largest chunk 129.6 KB (lazy jsPDF), CSS 6.8 KB — roughly 5-10% headroom each.",
+  "_comment": "Gzip KB ceilings for the built client (dist/assets), enforced by scripts/check-budget.mjs in CI after npm run build. The server bundle (dist/_worker.js) is not counted. Raise with a deliberate note, never to make a red build green. Measured 2026-12-16 on the final React build (native markup + --t-* tokens, no component kit): JS total ~354 KB including the lazy jsPDF chunks (initial main chunk ~88 KB), largest chunk 124 KB (lazy jsPDF), CSS 6.6 KB — roughly 5-10% headroom each.",
   "jsGzipKb": 390,
   "largestChunkGzipKb": 145,
   "cssGzipKb": 10

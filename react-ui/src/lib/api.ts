@@ -1,7 +1,7 @@
 /**
  * Client for the live public API.
  *
- * Every function mirrors the corresponding SvelteKit handler in `ui/` exactly:
+ * Every function mirrors the corresponding API handler exactly:
  * the same paths, the same parameters, and — importantly — the same failure
  * vocabulary. A 429 or a 502 is never reported as "no records": telling a
  * visitor a pharmacist is unregistered because a proxy was busy is the one

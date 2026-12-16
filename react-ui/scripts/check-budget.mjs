@@ -4,9 +4,9 @@
  *
  * Walks the built `dist/` output, gzips every asset the way a CDN would, and
  * fails when the payload crosses the thresholds in `budget.json`. The numbers
- * were set from the first full build and are deliberately tighter than the
- * SvelteKit app's (this build has no SSR to ship); raise with a deliberate
- * note, never to make a red build green.
+ * were set from the first full build and cover the client only (the API worker
+ * is a separate, server-side bundle); raise with a deliberate note, never to
+ * make a red build green.
  *
  * Run after `npm run build`; skips (exit 0) when there is no build output, so
  * checks stay fast on a fresh checkout. CI runs it right after build.

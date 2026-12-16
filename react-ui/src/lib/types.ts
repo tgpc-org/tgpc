@@ -1,5 +1,5 @@
 /**
- * Public data contract, mirrored from the live SvelteKit app
+ * Public data contract, mirrored from the API worker
  * (`ui/src/lib/types.ts`) so both implementations speak the same shapes.
  *
  * Any change here must match the backend, not the other way around: the server

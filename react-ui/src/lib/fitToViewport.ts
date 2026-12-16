@@ -7,7 +7,7 @@
  * to be re-tuned whenever the shell changed — the list either stopped short of
  * the full viewport or slid under the footer.
  *
- * Ported from the live Svelte action (`ui/src/lib/fitToViewport.ts`):
+ * Ported from the earlier live action:
  * `availableHeight` is the pure arithmetic; `useFitToViewport` measures the
  * live DOM and re-measures on resize / content changes.
  */

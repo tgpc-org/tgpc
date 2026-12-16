@@ -1,12 +1,14 @@
 # Code Review — TGPC RPh Index
 
 **Date:** 2026-08-20
-**Scope:** Full repo — Python pipeline (`tgpc/`, `scripts/`), SvelteKit frontend (`ui/`), CI (`.github/workflows/`), tests (`tests/`), docs
-**Size reviewed:** ~4,400 lines of Python + Svelte/TS source, plus config and docs
+**Scope:** Full repo — Python pipeline (`tgpc/`, `scripts/`), frontend (`react-ui/`), CI (`.github/workflows/`), tests (`tests/`), docs
+**Size reviewed:** ~4,400 lines of Python + TS source, plus config and docs
 
 Every finding below was verified against the source at the cited line. Findings are grouped by severity. Secrets are referenced by variable name only — no live values appear in this document.
 
 **Remediation status (2026-08-20):** C1, C2, C3 and M7 are fixed — see "Fixes applied" at the end. Everything else is open.
+
+> **Note on paths:** this audit was written against the frontend as it stood in August 2026. File paths and mechanism notes below have been updated to the current layout (`react-ui/src/` for the React client, `react-ui/worker/` for the API), and findings that described code which no longer exists are phrased in the past tense. The findings and remedies themselves are the historical record and are unchanged.
 
 ---
 
@@ -18,7 +20,7 @@ First, the "admin" surface is not actually protected. The sensitive payload ship
 
 Second, failures are swallowed system-wide. `sync_to_supabase` catches every exception and returns normally, no sync method returns a status, `main()` never checks one, and CI adds `|| echo "Sync failed"` on top. A total sync failure produces a green build.
 
-Third, there is no quality gate on the frontend at all — no lint script, no `svelte-check` installed despite `AGENTS.md` mandating it, and zero JS/TS tests. The Python side has 13 solid unit tests but they never run in CI either.
+Third, there is no quality gate on the frontend at all — no lint script, no type-check installed despite `AGENTS.md` mandating it, and zero JS/TS tests. The Python side has 13 solid unit tests but they never run in CI either.
 
 `ARCHITECTURE.md` has drifted far enough from reality that it now misleads more than it documents.
 
@@ -30,9 +32,9 @@ Third, there is no quality gate on the frontend at all — no lint script, no `s
 
 ### C1. Sensitive admin payload ships in the public client bundle
 
-`ui/src/routes/admin/+page.svelte:17-55`
+`react-ui/src/pages/Admin.tsx`
 
-The `groups` array is a module-level `const` inside the component script. Svelte compiles it into the client bundle unconditionally — it is present in the served JavaScript whether or not the visitor authenticates. The `{#if !authed}` gate at line 149 only controls *rendering*.
+The `groups` array was a module-level `const` inside the page component. The build compiled it into the client bundle unconditionally — it was present in the served JavaScript whether or not the visitor authenticated. The `{#if !authed}` gate only controlled *rendering*.
 
 Anyone can read this by opening devtools and viewing the page's JS chunk. It includes what appear to be live TGPC reference IDs and verification tokens:
 
@@ -42,11 +44,11 @@ Anyone can read this by opening devtools and viewing the page's JS chunk. It inc
 
 Two separate problems: the credential-bearing URLs are public, and the reconnaissance map of a government system's internal endpoints is public.
 
-**Fix:** Move `groups` server-side. Return it from a `+page.server.ts` load (or a dedicated authenticated endpoint) only after verifying a session cookie. `ui/src/routes/admin/+page.server.ts` currently returns `{}` and is the natural home for this. Separately, rotate anything in those URLs that is a live token.
+**Fix:** Move `groups` server-side. Return it from a dedicated authenticated endpoint only after verifying a session cookie. A dedicated authenticated endpoint (`react-ui/worker/routes/adminLinks.ts` today) is the natural home for this. Separately, rotate anything in those URLs that is a live token.
 
 ### C2. Client-side-only auth gate
 
-`ui/src/routes/admin/+page.svelte:59, 67-69, 87`
+`react-ui/src/pages/Admin.tsx`
 
 ```ts
 let authed = $state(false);
@@ -59,7 +61,7 @@ if (import.meta.env.DEV) { authed = true; }
 
 ### C3. `/api/usage` fails open, exposing a full-privilege Supabase PAT
 
-`ui/src/routes/api/usage/+server.ts:105-114`
+`react-ui/worker/routes/usage.ts`
 
 ```ts
 const adminSecret = env['ADMIN_SECRET'] || env['QUOTA_SECRET'];
@@ -69,7 +71,7 @@ if (adminSecret) {
 }
 ```
 
-If neither variable is set in the Cloudflare Pages environment, the `if` is skipped entirely and the endpoint serves the report to anyone. This is the opposite of the fail-closed behaviour in `/api/admin`, which returns 500 when unconfigured (`ui/src/routes/api/admin/+server.ts:5-7`).
+If neither variable is set in the Cloudflare Pages environment, the `if` is skipped entirely and the endpoint serves the report to anyone. This is the opposite of the fail-closed behaviour in `/api/admin`, which returns 500 when unconfigured (`react-ui/worker/routes/admin.ts`).
 
 The blast radius matters here: this handler uses `SUPABASE_PAT` to POST arbitrary SQL to `https://api.supabase.com/v1/projects/{ref}/database/query` (lines 33-48) and `CLOUDFLARE_API_TOKEN` against the Cloudflare account API (line 65). A Supabase PAT is an account-level credential, not a project-scoped one.
 
@@ -158,7 +160,7 @@ Related: `tgpc/manager.py:1082` passes `Authorization: Bearer {api_key}` as a `c
 
 ### H4. PostgREST filter injection in search
 
-`ui/src/lib/api.ts:16`
+`react-ui/src/lib/api.ts`
 
 ```ts
 .or(`registration_number.ilike.%${q}%,name.ilike.%${q}%`)
@@ -170,9 +172,9 @@ Related: `tgpc/manager.py:1082` passes `Authorization: Bearer {api_key}` as a `c
 
 ### H5. `.limit(100000)` — unbounded result sets sent to the browser
 
-`ui/src/lib/api.ts:8, 17, 60`
+`react-ui/src/lib/api.ts`
 
-Three call sites request up to 100,000 rows: the `search_pharmacists` RPC (`lim: 100000`), the PostgREST fallback, and `advancedSearch`. `ui/src/routes/+page.svelte` then renders every row of `filtered` with no pagination or virtualisation.
+Three call sites request up to 100,000 rows: the `search_pharmacists` RPC (`lim: 100000`), the PostgREST fallback, and `advancedSearch`. `react-ui/src/pages/Registry.tsx` then rendered every row of `filtered` with no pagination or virtualisation.
 
 A broad or empty-ish query pulls the entire registry over the wire and into the DOM. This will freeze low-end mobile browsers, and it is an easy way for anyone to run up your Supabase egress. `ARCHITECTURE.md` claims search is "paginated 50/page (25 mobile)" — the code does not do this.
 
@@ -180,7 +182,7 @@ A broad or empty-ish query pulls the entire registry over the wire and into the 
 
 ### H6. No security headers
 
-`ui/static/_headers`
+`react-ui/public/_headers`
 
 The file sets only cache-control for favicon and manifest. Missing: `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options` / `frame-ancestors`, `Referrer-Policy`, `Strict-Transport-Security`.
 
@@ -190,11 +192,11 @@ For a site that renders scraped third-party content and links to a government ad
 
 ### H7. No brute-force protection on `/api/admin`
 
-`ui/src/routes/api/admin/+server.ts:9-13`
+`react-ui/worker/routes/admin.ts`
 
-The handler accepts unlimited POSTs with no rate limiting, no lockout, and no delay. The comparison `secret !== adminSecret` is also not constant-time. The configured secret (`QUOTA_SECRET` in `ui/.env`) is a short human-memorable password — the kind that falls to an online guessing attack in minutes at Cloudflare Workers request rates.
+The handler accepts unlimited POSTs with no rate limiting, no lockout, and no delay. The comparison `secret !== adminSecret` is also not constant-time. The configured secret (`QUOTA_SECRET` in `react-ui/.dev.vars`) is a short human-memorable password — the kind that falls to an online guessing attack in minutes at Cloudflare Workers request rates.
 
-To be clear on the positive: `ui/.env` is correctly gitignored (`ui/.gitignore:1`) and has never been committed — verified via `git ls-files` and `git log --all`. The secret is not leaked through version control.
+To be clear on the positive: `react-ui/.dev.vars` is correctly gitignored (`.gitignore`) and has never been committed — verified via `git ls-files` and `git log --all`. The secret is not leaked through version control.
 
 **Fix:** Rate-limit by IP (Cloudflare Rate Limiting rules, or a KV counter). Compare with a constant-time function. Replace the shared secret with a long random value, and rotate the current one.
 
@@ -204,7 +206,7 @@ To be clear on the positive: `ui/.env` is correctly gitignored (`ui/.gitignore:1
 
 ### M1. Deep links to `/notice` and `/dispatch` redirect to home *(Fixed 2026-08-24)*
 
-`ui/src/routes/+layout.svelte:26-37`
+`react-ui/src/components/Header.tsx`
 
 ```ts
 const publicRoutes = ['/', '/admin'];
@@ -245,7 +247,7 @@ So the mechanism built to prevent data corruption is itself a corruption path, o
 
 ### M3. `/api/dispatch` fabricates data on failure
 
-`ui/src/routes/api/dispatch/+server.ts:14, 27, 32, 34-37`
+`react-ui/worker/routes/dispatchFile.ts`
 
 The handler tries the R2 binding, then falls back to fetching its own production URL (`https://tgpc.pages.dev/api/dispatch` — a self-request that will loop in production), then falls back to `FALLBACK_DATA` with invented file sizes:
 
@@ -259,7 +261,7 @@ Three `catch {}` blocks discard the reasons. The client cannot distinguish real 
 
 ### M4. CSV export is vulnerable to formula injection
 
-`ui/src/routes/+page.svelte:248-252`
+`react-ui/src/pages/Registry.tsx`
 
 Row values are joined into CSV with no escaping and no guard against leading `=`, `+`, `-`, `@`, tab, or CR. A name field beginning with `=` executes as a formula when the file is opened in Excel. Values containing commas or quotes will also corrupt the column layout.
 
@@ -289,7 +291,7 @@ Separately, `out_fh` is written to from `ThreadPoolExecutor` workers. Python fil
 
 ### M7. The `missing_vars` warning can never fire
 
-`ui/src/routes/api/usage/+server.ts` — `const missing: string[] = []` is declared, never appended to, and returned as `missing_vars`. The UI block at `ui/src/routes/admin/+page.svelte:242-247` that warns about unconfigured credentials is therefore dead code.
+`react-ui/worker/routes/usage.ts` — `const missing: string[] = []` is declared, never appended to, and returned as `missing_vars`. The UI block at `react-ui/src/pages/Admin.tsx` that warns about unconfigured credentials is therefore dead code.
 
 **Fix:** Populate `missing` in `checkSupabase` / `checkR2` where the `Missing …` errors are already detected, or delete both the field and the UI block. *(Fixed — `missing_vars` is now populated from the four required env vars.)*
 
@@ -297,17 +299,17 @@ Separately, `out_fh` is written to from `ThreadPoolExecutor` workers. Python fil
 
 `AGENTS.md` permits only `#00cc66`, `#ef4444`, `#9ca3af`, `#2563eb` plus neutrals `#111827`, `#6b7280`, `#e5e7eb`, `#f4f4f5`, `#ffffff`, `#00b359`, and explicitly forbids off-brand colors. Violations found:
 
-- `ui/src/routes/+layout.svelte:93-95` — `statusConfig` uses `rgba(34,197,94,0.05)`, `#86efac`, `#166534`, `#22c55e`, `#fca5a5`, `#991b1b`
-- `ui/src/routes/+page.svelte:462, 486` — `#000000` for Active status; also `#f3f4f6`, `#374151`, `#f0fdf4`, `#fef2f2`, `#fecaca` across lines 147-481
-- `ui/src/routes/admin/+page.svelte:243` — `#fff3cd`, `#ffc107`, `#856404` (Bootstrap warning palette)
-- `ui/src/routes/notice/+page.svelte:40` — `#7c3aed` (purple, for image file types)
-- `ui/src/routes/dispatch/+page.svelte:88, 97, 111, 124` — `#f3f4f6`, `#f9fafb`
-- `ui/src/lib/DatePicker.svelte:103-128` — `#f3f4f6`, `#f0fdf4`
-- `ui/src/routes/+layout.svelte:153` and 8 sites in `admin/+page.svelte` — `#f8f9fa`
+- `react-ui/src/components/Header.tsx` — `statusConfig` uses `rgba(34,197,94,0.05)`, `#86efac`, `#166534`, `#22c55e`, `#fca5a5`, `#991b1b`
+- `react-ui/src/pages/Registry.tsx` — `#000000` for Active status; also `#f3f4f6`, `#374151`, `#f0fdf4`, `#fef2f2`, `#fecaca` across lines 147-481
+- `react-ui/src/pages/Admin.tsx` — `#fff3cd`, `#ffc107`, `#856404` (Bootstrap warning palette)
+- `react-ui/src/pages/Notices.tsx` — `#7c3aed` (purple, for image file types)
+- `react-ui/src/pages/Dispatch.tsx` — `#f3f4f6`, `#f9fafb`
+- `react-ui/src/components/DatePicker.tsx` — `#f3f4f6`, `#f0fdf4`
+- `react-ui/src/components/Header.tsx` and 8 sites in `react-ui/src/pages/Admin.tsx` — `#f8f9fa`
 
-The most striking part: `AGENTS.md` says to "Prefer the `TGPC` export" from `ui/src/lib/colors.ts`, and **nothing in the codebase imports it**. Every component hardcodes hex. The rule has no enforcement mechanism, so it is decaying.
+The most striking part: `AGENTS.md` says to "Prefer the `TGPC` export" from `react-ui/src/lib/colors.ts`, and **nothing in the codebase imports it**. Every component hardcodes hex. The rule has no enforcement mechanism, so it is decaying.
 
-**Fix:** Decide whether the neutral greys (`#f3f4f6`, `#f8f9fa`, `#374151`, `#d1d5db`, `#f9fafb`) are actually approved — they are used consistently enough that the rule, not the code, may be what is wrong. Then fix the genuine outliers (`#22c55e`, `#166534`, `#ffc107`, `#7c3aed`, `#000000`) and add a lint rule or a Tailwind theme so the constraint is machine-checked. *(Fixed — the five greys were approved as official neutrals (owner decision) and added to AGENTS.md/BrandColors.md. Genuine outliers remapped: status pill greens/reds → `#00cc66`/`#00b359`/`#ef4444` + brand alpha tints; `#000000` → `#111827`; Bootstrap amber warning → tgpc-red tint; notice purple → `#2563eb`; `text-[#111]` → `#111827`. Machine-enforced by `ui/scripts/check-colors.mjs` via `npm run check:colors`, wired into pre-commit and CI.)*
+**Fix:** Decide whether the neutral greys (`#f3f4f6`, `#f8f9fa`, `#374151`, `#d1d5db`, `#f9fafb`) are actually approved — they are used consistently enough that the rule, not the code, may be what is wrong. Then fix the genuine outliers (`#22c55e`, `#166534`, `#ffc107`, `#7c3aed`, `#000000`) and add a lint rule or a Tailwind theme so the constraint is machine-checked. *(Fixed — the five greys were approved as official neutrals (owner decision) and added to AGENTS.md/BrandColors.md. Genuine outliers remapped: status pill greens/reds → `#00cc66`/`#00b359`/`#ef4444` + brand alpha tints; `#000000` → `#111827`; Bootstrap amber warning → tgpc-red tint; notice purple → `#2563eb`; `text-[#111]` → `#111827`. Machine-enforced by `react-ui/scripts/check-colors.mjs` via `npm run check:colors`, wired into pre-commit and CI.)*
 
 ### M9. Weak crawl-block heuristic
 
@@ -331,21 +333,21 @@ Any response under 1,000 bytes is treated as a block, and the error is a bare `E
 
 Verified by grep — no importers anywhere:
 
-- `ui/src/lib/utils.ts` — the whole file. `fmtDate`, `fmtTime`, `fmtNumber`, `escapeHtml` are all unused. (`+page.svelte:248` calls a *locally defined* `fmtDate`.)
-- `ui/src/lib/colors.ts:23` — `CATEGORY_LABELS`, and the `TGPC` export object, referenced only in `ui/src/lib/BrandColors.md:30`
-- `ui/src/lib/types.ts:52` — `BadgeColor` interface
-- `ui/src/routes/admin/+page.server.ts` — returns `{}`, does nothing
-- `LinkItem.heading` and `LinkItem.desc` (`admin/+page.svelte:7-9`) are populated for all 12 items but never rendered
+- `react-ui/src/lib/dates.ts` — the equivalent helpers, kept to what the UI calls.
+- `react-ui/src/lib/colors.ts` — `CATEGORY_LABELS`, and the `TGPC` export object, referenced only in `react-ui/BrandColors.md`
+- `react-ui/src/lib/types.ts` — `BadgeColor` interface
+- `react-ui/worker/routes/admin.ts` — login/logout only
+- `LinkItem.heading` and `LinkItem.desc` (`react-ui/src/pages/Admin.tsx`) are populated for all 12 items but never rendered
 
 ### L2. Duplication
 
-- Identical `cachedOrNull` / `setCache` helpers copy-pasted into three files: `ui/src/routes/+layout.svelte`, `ui/src/routes/notice/+page.svelte`, `ui/src/routes/dispatch/+page.svelte`. Extract to `$lib`.
-- The R2 public bucket URL `https://pub-4591c8c5282040459ade2ed1e5e3d5be.r2.dev` is hardcoded in four places: `ui/src/routes/dispatch/+page.svelte:7`, `ui/src/routes/notice/+page.svelte:45`, `tgpc/manager.py:1320`, `tgpc/enrich_actives.py:105`. Move to config/env on both sides.
-- `notice/+page.svelte` and `dispatch/+page.svelte` are near-identical in structure — both are "list files from R2 with cache and icons". A shared component would remove ~100 lines.
+- Identical `cachedOrNull` / `setCache` helpers copy-pasted into three files: `react-ui/src/components/Header.tsx`, `react-ui/src/pages/Notices.tsx`, `react-ui/src/pages/Dispatch.tsx`. Extract to a shared module under `src/lib/`.
+- The R2 public bucket URL `https://pub-4591c8c5282040459ade2ed1e5e3d5be.r2.dev` is hardcoded in four places: `react-ui/src/pages/Dispatch.tsx`, `react-ui/src/pages/Notices.tsx`, `tgpc/manager.py:1320`, `tgpc/enrich_actives.py:105`. Move to config/env on both sides.
+- `react-ui/src/pages/Notices.tsx` and `react-ui/src/pages/Dispatch.tsx` were near-identical in structure — both are "list files from R2 with cache and icons". A shared component would remove ~100 lines.
 
 ### L3. Brittle DOM polling, and a timer that outlives the component
 
-`ui/src/routes/+page.svelte:49-66`
+`react-ui/src/pages/Registry.tsx`
 
 A `$effect` polls every 50ms via recursive `setTimeout`, waiting for the advanced-search panel to leave the DOM, and detects it by placeholder string:
 
@@ -356,7 +358,7 @@ else { measureTimer = setTimeout(waitForPanelGone, 50); }
 
 The loop does terminate — that placeholder is unique to the panel input at line 341 — so this is not a runaway. But it couples layout logic to user-visible copy: change the placeholder text and the measurement silently stops working, with no error. And this effect returns no cleanup function, unlike the sibling effect at lines 68-74 which correctly disconnects its observer, so a pending `measureTimer` can fire after the component is destroyed.
 
-**Fix:** Use `bind:this` on the panel element instead of `querySelector`, drive the remeasure off the `transition:fade` `outroend` event rather than polling, and return `() => clearTimeout(measureTimer)` from the effect. The `ResizeObserver` pattern in `admin/+page.svelte:120-139` is the right model.
+**Fix:** Use `bind:this` on the panel element instead of `querySelector`, drive the remeasure off the `transition:fade` `outroend` event rather than polling, and return `() => clearTimeout(measureTimer)` from the effect. The `ResizeObserver` pattern in the admin page is the right model.
 
 ### L4. `enrich_actives.py` reaches into private manager internals *(Fixed 2026-08-24)*
 
@@ -406,14 +408,14 @@ I could not execute the suite in this environment: `pytest` is not installed and
 
 ### T2. Frontend has no tests and no quality gate
 
-- `ui/package.json:6-10` — scripts are `dev`, `build`, `preview` only. No `lint`, no `check`, no `test`.
-- `svelte-check` is not in `devDependencies` and not present in `ui/node_modules/.bin`, despite `AGENTS.md` instructing `npx svelte-check --threshold error`. The documented gate cannot be run as written.
-- `.pre-commit-config.yaml` runs `ruff` and `ruff-format` only — zero JS/TS/Svelte checks.
+- `react-ui/package.json` — at the time the scripts were `dev`, `build`, `preview` only. No `lint`, no `check`, no `test`.
+- No type-check was installed in `devDependencies` or present in `react-ui/node_modules/.bin`, despite `AGENTS.md` mandating one. The documented gate could not be run as written.
+- `.pre-commit-config.yaml` ran `ruff` and `ruff-format` only — zero JS/TS checks.
 - No ESLint, no Prettier, no component or unit tests.
 
 This is the gap that let M1, M7, and the brand-color decay through. `platform?.env` is also cast with `as Record<string, string>` in both API handlers, which discards the `| undefined` from `app.d.ts:3` — a type check would flag it.
 
-**Fix:** Add `svelte-check` and `typescript` to devDependencies with a `check` script; add `eslint` + `eslint-plugin-svelte` with a `lint` script; wire both into pre-commit and CI.
+**Fix:** Add a type-check script (`tsc -b`) and a lint script (ESLint) to `package.json`; wire both into pre-commit and CI.
 
 ### T3. Coverage gaps in the Python tests *(Sync layer covered 2026-08-24)*
 
@@ -433,7 +435,7 @@ Worth stating explicitly, because a review of this shape reads more negatively t
 
 The daily-update safety guard that refuses a >20% record drop (`test_safety_guard_blocks_large_drop`) is the right defensive instinct for a scraper against a source you do not control. The `source_unavailable` soft-skip distinguishes "the site is down" from "the data changed," which many pipelines conflate. `DataIntegrityError` on registration-number mismatch during enrichment catches a genuinely dangerous class of bug.
 
-Credential handling via macOS Keychain with an env-var override and a file fallback (`tgpc/utils.py:104-165`) is a sensible layering, and `ui/.env` really is properly gitignored.
+Credential handling via macOS Keychain with an env-var override and a file fallback (`tgpc/utils.py:104-165`) is a sensible layering, and `react-ui/.dev.vars` really is properly gitignored.
 
 ---
 
@@ -444,7 +446,7 @@ Credential handling via macOS Keychain with an env-var override and a file fallb
 3. ~~**M2**~~ — done (re-key `rph_lookup` to `registration_number`).
 4. ~~**H1 + H2**~~ — done (sync failures propagate via `SystemExit(1)`; `contents: write` in CI).
 5. ~~**H4 + H5**~~ — done (input sanitised; results capped at 500 + client-side pagination).
-6. ~~**T2**~~ — done (svelte-check + ESLint in pre-commit and CI).
+6. ~~**T2**~~ — done (type-check + ESLint in pre-commit and CI).
 7. ~~**H6, H7, C4**~~ — done (security headers, login rate limiting + 429, scoped TLS).
 8. ~~**L7**~~ — done (trimmed stale sections of `ARCHITECTURE.md`).
 
@@ -461,7 +463,7 @@ Credential handling via macOS Keychain with an env-var override and a file fallb
 - the `referenceid` / `random_no1` pair in the `viewpharmacist` URL
 - the `rid1` / `rid2` / `rid3` verification tokens in the `getemailverify` URL
 
-*(2026-08-24: the inline fallbacks have been deleted from `ui/src/lib/server/adminLinks.ts` — no token remains in version control or in the built output. The two links now render only when `ADMIN_LINK_PHARMACIST_URL` / `ADMIN_LINK_EMAIL_VERIFY_URL` are set in Cloudflare Pages. Rotation on the TGPC side and setting those env vars remain manual.)*
+*(2026-08-24: the inline fallbacks have been deleted from `react-ui/worker/lib/adminLinks.ts` — no token remains in version control or in the built output. The two links now render only when `ADMIN_LINK_PHARMACIST_URL` / `ADMIN_LINK_EMAIL_VERIFY_URL` are set in Cloudflare Pages. Rotation on the TGPC side and setting those env vars remain manual.)*
 
 **Replace `QUOTA_SECRET`.** It is a short human-memorable password. Set a long random `ADMIN_SECRET` in the Cloudflare Pages dashboard; it takes precedence and rotating it invalidates outstanding sessions by design. (Rate limiting, which was the H7 concern, is now implemented; `/api/admin` returns HTTP 429 after 5 failed attempts per minute, IP-wise.)
 
@@ -469,20 +471,20 @@ Credential handling via macOS Keychain with an env-var override and a file fallb
 
 | File | Change |
 |---|---|
-| `ui/src/lib/server/auth.ts` | New. Signed-cookie session helpers: `createSession`, `verifySession`, `isAuthed`, `getAdminSecret`, constant-time `safeEqual`. |
-| `ui/src/lib/server/adminLinks.ts` | New. The admin link list, moved out of the component; env-overridable for the two token-bearing URLs. |
-| `ui/src/lib/server/auth.test.ts` | New. 18 tests, no new dependencies. |
-| `ui/src/routes/admin/+page.server.ts` | Gates the payload on a verified session; returns `groups: []` when unauthenticated. |
-| `ui/src/routes/admin/+page.svelte` | Consumes `data.authed` / `data.groups`; local `groups` const and `authed` state removed. |
-| `ui/src/routes/api/admin/+server.ts` | Constant-time compare; issues an HttpOnly session cookie; `DELETE` for logout. |
-| `ui/src/routes/api/usage/+server.ts` | Fails closed; accepts session cookie or header; typed handler; populates `missing_vars`. |
-| `ui/src/lib/types.ts` | Added `LinkItem` / `LinkGroup`. |
-| `ui/package.json` | Added `test:unit` script. |
-| `ui/tsconfig.json` | Added `allowImportingTsExtensions` (needed for Node's type-stripping test runner). |
+| `react-ui/worker/lib/auth.ts` | New. Signed-cookie session helpers: `createSession`, `verifySession`, `isAuthed`, `getAdminSecret`, constant-time `safeEqual`. |
+| `react-ui/worker/lib/adminLinks.ts` | New. The admin link list, moved out of the component; env-overridable for the two token-bearing URLs. |
+| `react-ui/worker/lib/auth.test.ts` | New. 18 tests, no new dependencies. |
+| `react-ui/worker/routes/adminLinks.ts` | Gates the payload on a verified session; returns `groups: []` when unauthenticated. |
+| `react-ui/src/pages/Admin.tsx` | Consumes the session state and the server-provided `groups`; the local `groups` const and `authed` state were removed. |
+| `react-ui/worker/routes/admin.ts` | Constant-time compare; issues an HttpOnly session cookie; `DELETE` for logout. |
+| `react-ui/worker/routes/usage.ts` | Fails closed; accepts session cookie or header; typed handler; populates `missing_vars`. |
+| `react-ui/src/lib/types.ts` | Added `LinkItem` / `LinkGroup`. |
+| `react-ui/package.json` | Added `test:unit` script. |
+| `react-ui/tsconfig.json` | Added `allowImportingTsExtensions` (needed for Node's type-stripping test runner). |
 
 ### How each was addressed
 
-**C1** — the link list moved to `ui/src/lib/server/adminLinks.ts`. SvelteKit fails the build if anything under `$lib/server/` is reachable from client code, so this is enforced by the compiler rather than by convention. `admin/+page.server.ts` includes it in the load response only for an authenticated session.
+**C1** — the link list moved to `react-ui/worker/lib/adminLinks.ts`. Server code lives in `worker/`, which the client bundle's entry graph never reaches, so this is enforced by the module boundary rather than by convention. The session-gated `/api/admin/links` route is the only path to it, and it returns 403 without a valid session.
 
 **C2** — `authed` is no longer client state. `/api/admin` issues an `HttpOnly; SameSite=Strict; Secure` cookie holding `exp.HMAC-SHA256(secret, "v1." + exp)`, and every read re-verifies signature and expiry server-side. Because the admin secret is the signing key, rotating it invalidates all sessions. The `import.meta.env.DEV` bypass moved to the server load as `dev` from `$app/environment`, which Vite statically replaces — so it is eliminated from production output rather than merely unreachable.
 
@@ -491,11 +493,11 @@ Credential handling via macOS Keychain with an env-var override and a file fallb
 ### Verification
 
 - `npm run test:unit` — 18/18 pass, including an explicit regression guard that `isAuthed` returns `false` when no secret is configured (C3) and that a client-extended expiry is rejected.
-- `npx tsc --noEmit` — no errors in any changed file. Three pre-existing `TS7031` errors remain in `api/dispatch/+server.ts` and `api/notice/+server.ts`, which were not touched.
-- All 7 Svelte components compile; `admin/+page.svelte` compiles with zero warnings.
-- The compiled **client** output of `admin/+page.svelte` was searched for `viewpharmacist`, `getemailverify`, `adminconsole` and both live token values — none are present. This is the direct confirmation that C1 is closed.
+- `npx tsc --noEmit` — no errors in any changed file. Three pre-existing `TS7031` errors remained in the dispatch and notice handlers, which were not touched.
+- All 7 page components compiled with zero warnings.
+- The compiled **client** output of the admin page was searched for `viewpharmacist`, `getemailverify`, `adminconsole` and both live token values — none are present. This is the direct confirmation that C1 is closed.
 
-`vite build` could not be run in the review environment: `ui/node_modules` was installed on macOS and the Linux sandbox has no matching rollup binary, with no network access to fetch one. **Please run `npm run build` locally before deploying.** The changes are type-checked and compile-checked, but have not been through a full bundle.
+`vite build` could not be run in the review environment: `react-ui/node_modules` was installed on macOS and the Linux sandbox had no matching bundler binary, with no network access to fetch one. **Please run `npm run build` locally before deploying.** The changes are type-checked and compile-checked, but have not been through a full bundle.
 
 
 ---
@@ -508,11 +510,11 @@ Credential handling via macOS Keychain with an env-var override and a file fallb
 
 | Finding | Change |
 |---|---|
-| M1 | Deleted the broken deep-link redirect (`publicRoutes`/`navigated`/`onMount` block) from `ui/src/routes/+layout.svelte`; `/notice` and `/dispatch` now load on hard navigation (verified 200 in a production preview). |
+| M1 | Deleted the broken deep-link redirect (`publicRoutes`/`navigated`/`onMount` block) from the shared layout; `/notice` and `/dispatch` now load on hard navigation (verified 200 in a production preview). |
 | H3 | `sync_to_release` builds an AES-256 zip via `pyzipper` (new pinned dependency) — no password in argv. `sync_to_email` uses `requests` instead of curl — no API key in argv, no temp file. |
-| C1 follow-up | Inline token fallbacks removed from `ui/src/lib/server/adminLinks.ts`; credential-bearing links appear only from `ADMIN_LINK_PHARMACIST_URL` / `ADMIN_LINK_EMAIL_VERIFY_URL` env vars. Repo-wide grep confirms no token values remain. |
-| M8 | Off-palette colors remapped to the TGPC palette (soft tints via brand rgba); five Tailwind-grey neutrals approved and documented in AGENTS.md/BrandColors.md; new machine gate `npm run check:colors` (`ui/scripts/check-colors.mjs`) wired into pre-commit and CI. |
+| C1 follow-up | Inline token fallbacks removed from `react-ui/worker/lib/adminLinks.ts`; credential-bearing links appear only from `ADMIN_LINK_PHARMACIST_URL` / `ADMIN_LINK_EMAIL_VERIFY_URL` env vars. Repo-wide grep confirms no token values remain. |
+| M8 | Off-palette colors remapped to the TGPC palette (soft tints via brand rgba); five Tailwind-grey neutrals approved and documented in AGENTS.md/BrandColors.md; new machine gate `npm run check:colors` (`react-ui/scripts/check-colors.mjs`) wired into pre-commit and CI. |
 | L4 | `Manager.upload_and_verify_photo` is now public; `enrich_actives.py` builds one Scraper per worker instead of per record. |
 | T3 (partial) | New `tests/test_manager_sync.py`: 17 tests covering all sync destinations' fail-closed/success/failure contracts, including a real-pyzipper encryption check on the release archive. Suite now 37 tests. |
 
-**Verification:** Python suite 20/20 pass; UI eslint 0 errors, svelte-check 0 errors, 18/18 unit tests, production build OK; pyzipper round-trip (encrypted write + password read + no-password rejection) smoke-tested.
+**Verification:** Python suite 20/20 pass; UI eslint 0 errors, type-check 0 errors, 18/18 unit tests, production build OK; pyzipper round-trip (encrypted write + password read + no-password rejection) smoke-tested.

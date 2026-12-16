@@ -109,9 +109,9 @@ saved search, and no write path exposed to the public.
           │ service key   │ public URLs
           ▼               ▼
   ┌──────────────────────────────────────────────────────────────┐
-  │ SvelteKit on Cloudflare Pages  `ui/`                         │
-  │  /  /notice  /dispatch  /admin                               │
-  │  /api/{search,refine,record,stats,health,dispatch,notice}    │
+  │ Cloudflare Pages  `react-ui/`                                │
+  │  React shell: /  /notice  /dispatch  /admin                  │
+  │  Worker: /api/{search,refine,record,stats,health,dispatch,…}  │
   │  edge cache (stats 120s)                                     │
   └───────────────────────────┬──────────────────────────────────┘
                               ▼
@@ -296,9 +296,10 @@ refresh hiccup must never fail a scrape that already succeeded.
 
 ### 7.1 Stack
 
-SvelteKit 3 + Tailwind v4, TypeScript, deployed with `@sveltejs/adapter-cloudflare`
-to Cloudflare Pages. Node is pinned by `ui/.node-version` — the same file Pages
-reads — so CI and production cannot drift.
+React 19 + Tailwind v4, TypeScript, built with Vite. The same Pages project
+also runs the API Worker (`react-ui/worker/`), bundled to `dist/_worker.js`.
+Node is pinned by `react-ui/.node-version` — the same file Pages reads — so CI
+and production cannot drift.
 
 ### 7.2 Pages
 
@@ -517,11 +518,11 @@ question is "what did I break?", not "what failed first"):
 
 | Gate | Guards against |
 |---|---|
-| `svelte-check` | type errors in Svelte/TS (runs `svelte-kit sync` first — stale `.svelte-kit` yields 51 phantom errors) |
-| `eslint` | JS/Svelte defects |
+| `tsc -b` | type errors in the client, worker and tests |
+| `eslint` | TS/TSX defects across client, worker and scripts |
 | `check:colors` | off-brand hex values (0 offenders required) |
-| `node:test` unit tests | URL state, limits, exporters, auth, rate limiting, SSR wiring |
-| Playwright typecheck + e2e | search flow, URL roundtrip, mobile layout, a11y, contrast baseline, admin gate |
+| Vitest + `node:test` unit tests | URL state, limits, exporters, auth, rate limiting, record contract |
+| Playwright e2e | search flow, URL roundtrip, mobile layout, a11y, admin gate (on demand) |
 | `ruff` | lint + formatting |
 | `mypy` | type errors in `tgpc/` |
 | `pytest` with `--cov-fail-under=75` | behaviour + coverage erosion |

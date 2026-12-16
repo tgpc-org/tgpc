@@ -36,7 +36,7 @@ of `0003`.
 
 The deployed app never uses the anon/publishable key — every read goes through
 `/api/search`, `/api/refine`, `/api/record`, `/api/stats`, `/api/health`, all of
-which use `SUPABASE_SECRET_KEY` server-side. `grep -r anonKey ui/src` returns
+which use `SUPABASE_SECRET_KEY` server-side. `grep -rn anonKey react-ui/` returns
 nothing. `service_role` bypasses RLS and keeps full access, so revoking from
 `anon`/`authenticated` changes no application behaviour.
 

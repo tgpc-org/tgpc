@@ -1,5 +1,5 @@
 /**
- * Desktop results table — a port of the live `ResultsTable.svelte`: 52px
+ * Desktop results table — a port of the earlier live table: 52px
  * photo column with initials fallback, link-styled RPC button, category
  * dot, tinted status pill, sticky header inside a fit-to-viewport scroller.
  */

@@ -1,5 +1,5 @@
 /**
- * Registry home — a port of the live `+page.svelte` flow: URL-mirrored search
+ * Registry home — a port of the earlier live flow: URL-mirrored search
  * state, debounced typeahead, server search (refiners go to `/api/refine`),
  * client-side category chips + refiner narrowing over the fetched slice,
  * old column sort comparator, 50-row chunked rendering, and the desktop

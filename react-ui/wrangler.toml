@@ -1,0 +1,17 @@
+name = "tgpc"
+compatibility_date = "2026-06-05"
+compatibility_flags = ["nodejs_compat"]
+
+# `npm run build` writes the React shell plus `_worker.js`/`_routes.json` here.
+pages_build_output_dir = "dist"
+
+# The dispatch PDFs, notice attachments and profile photos all live in one
+# private bucket; the Worker reads them through this binding.
+[[r2_buckets]]
+binding = "DISPATCH"
+bucket_name = "tgpc"
+
+# No [env.preview] block: preview deployments inherit the binding above and
+# need no public variables (the frontend reads no build-time env at all).
+# Secrets are production-only on purpose — previews must never hold the
+# service key or an account PAT.

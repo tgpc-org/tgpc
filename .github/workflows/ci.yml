@@ -1,18 +1,19 @@
 name: CI
 
-# Both ecosystems in one workflow. They were two files (`python.yml`,
-# `ui.yml`) until 2026-11: two entries in the Actions list that bought nothing,
-# since the path filters already kept either side from running on the other's
-# changes.
+# Both ecosystems in one workflow. They were two files (`python.yml` and a
+# frontend workflow) until 2026-11: two entries in the Actions list that bought
+# nothing, since the path filters already kept either side from running on the
+# other's changes.
 #
 # A single workflow can only carry one `paths:` trigger, so the per-ecosystem
 # decision moved into the `changes` job: it diffs the push (or the PR against
-# its base) and sets `python` / `ui`. No extra action is involved --
+# its base) and sets `python` / `react`. No extra action is involved --
 # `fetch-depth: 0` makes the base commit reachable and `git diff --name-only`
 # is the whole implementation.
 #
-# The three jobs mirror the old ones exactly, including the pinned tool
-# versions and the deliberate absence of `PUBLIC_*` placeholders.
+# The jobs carry the pinned tool versions, and define no env or secrets: the
+# client bakes none in and the Worker resolves them per request from the Pages
+# project.
 
 on:
   push:
@@ -27,7 +28,6 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       python: ${{ steps.diff.outputs.python }}
-      ui: ${{ steps.diff.outputs.ui }}
       react: ${{ steps.diff.outputs.react }}
     steps:
       - uses: actions/checkout@v7
@@ -54,7 +54,6 @@ jobs:
              || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
             echo "base '$base' unusable - running every job"
             echo "python=true" >> "$GITHUB_OUTPUT"
-            echo "ui=true" >> "$GITHUB_OUTPUT"
             echo "react=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -62,7 +61,6 @@ jobs:
           echo "changed files:"
           printf '%s\n' "$changed"
           python=false
-          ui=false
           react=false
           while IFS= read -r f; do
             case "$f" in
@@ -70,19 +68,17 @@ jobs:
               # helpers; without it a scripts-only change would
               # skip the pytest run that guards it.
               tgpc/* | tests/* | scripts/* | pyproject.toml | uv.lock | supabase/migrations/*) python=true ;;
-              ui/*) ui=true ;;
               react-ui/*) react=true ;;
-              Makefile) python=true; ui=true ;;
+              Makefile) python=true; react=true ;;
             esac
           done <<< "$changed"
           # A change to this file or any workflow runs every job, so a broken
           # job definition cannot hide behind a filter that skipped it. Done as
           # a second check because `case` stops at the first matching arm.
           case "$changed" in
-            *"$SELF"* | *.github/workflows/*) python=true; ui=true; react=true ;;
+            *"$SELF"* | *.github/workflows/*) python=true; react=true ;;
           esac
           echo "python=$python" >> "$GITHUB_OUTPUT"
-          echo "ui=$ui" >> "$GITHUB_OUTPUT"
           echo "react=$react" >> "$GITHUB_OUTPUT"
 
   python:
@@ -134,44 +130,6 @@ jobs:
           pip freeze | grep -v "^-e " > /tmp/requirements-audit.txt
           pip-audit -r /tmp/requirements-audit.txt --progress-spinner off
 
-  ui:
-    needs: changes
-    if: needs.changes.outputs.ui == 'true'
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ui
-    # No PUBLIC_* placeholders here on purpose. Every public variable is
-    # declared non-static in src/env.ts, so values are resolved at runtime and
-    # the build needs none of them. Keep it that way: placeholders made CI go
-    # green while every Cloudflare preview build died on a missing var, because
-    # CI supplied what the real build environment lacked.
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          # Same file Cloudflare Pages reads for the production build, so CI
-          # and the deployed runtime cannot drift onto different Node versions.
-          node-version-file: ui/.node-version
-          cache: npm
-          cache-dependency-path: ui/package-lock.json
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run check:colors
-      - run: npm run check
-      - run: npm run test:unit
-      # Hermetic gate: build the SvelteKit backend alone. The production
-      # build (same script, no env) additionally overlays ../react-ui.
-      - run: npm run build
-        env:
-          TGPC_SKIP_REACT_OVERLAY: '1'
-      - run: npm run check:budget
-
-      # Dependency vulnerability scan. `--audit-level=high` fails the build on
-      # high/critical advisories without blocking on low/moderate noise.
-      - name: Audit npm dependencies
-        run: npm audit --audit-level=high
-
   react-ui:
     # The React rebuild (react-ui/). Hermetic gates only: lint, brand
     # colours, unit tests, typecheck+build, bundle budget. The Playwright
@@ -200,40 +158,32 @@ jobs:
         run: npm audit --audit-level=high
 
   e2e:
-    # Independent of `ui` on purpose: an e2e result is still worth having when
-    # lint or types fail, and the two used to run in parallel.
+    # The public gate contract, run against the deployed portal rather than a
+    # local server: no session may reach the admin API, and the public pages
+    # and data endpoints must stay open. Independent of the react-ui job on
+    # purpose: an e2e result is still worth having when lint or types fail.
     needs: changes
-    if: needs.changes.outputs.ui == 'true'
+    if: needs.changes.outputs.react == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: ui
+        working-directory: react-ui
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           # Same file Cloudflare Pages reads for the production build, so CI
           # and the deployed runtime cannot drift onto different Node versions.
-          node-version-file: ui/.node-version
+          node-version-file: react-ui/.node-version
           cache: npm
-          cache-dependency-path: ui/package-lock.json
+          cache-dependency-path: react-ui/package-lock.json
       - run: npm ci
-      - run: npm run check:e2e
       - run: npx playwright install --with-deps chromium
-      # Public-portal site: flow specs authenticate with the admin secret
-      # (repo secret E2E_ADMIN_SECRET — same value as Pages ADMIN_SECRET)
-      # for the gated admin surface. Without it, flow specs skip on the
-      # gated target and only the gate-contract specs run.
-      # Since the React cutover the production frontend is React, so CI runs
-      # only the gate-contract spec here (the backend/API contract); the
-      # React suite (react-ui job + on-demand e2e) covers the UI behaviour.
-      - run: npx playwright test gate.spec
-        env:
-          E2E_ADMIN_SECRET: ${{ secrets.E2E_ADMIN_SECRET }}
+      - run: npx playwright test --config=playwright.gate.config.ts
 
   codeql:
     # Static analysis for both languages. Runs on every push/PR regardless of
-    # the ecosystem path filters: a vulnerability can cross the Python/UI
+    # the ecosystem path filters: a vulnerability can cross the Python/client
     # boundary, and a skipped scan looks exactly like a passing one.
     runs-on: ubuntu-latest
     permissions:
@@ -263,9 +213,9 @@ jobs:
 
   gate:
     # Single required check for branch protection. Always runs, even when
-    # python/ui are skipped, so a skipped job never looks like a missing
+    # python/react-ui are skipped, so a skipped job never looks like a missing
     # check. Fails only if a job that actually ran failed or was cancelled.
-    needs: [changes, python, ui, react-ui, e2e, codeql, secrets]
+    needs: [changes, python, react-ui, e2e, codeql, secrets]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -274,7 +224,6 @@ jobs:
           for result in \
             "${{ needs.changes.result }}" \
             "${{ needs.python.result }}" \
-            "${{ needs.ui.result }}" \
             "${{ needs.react-ui.result }}" \
             "${{ needs.e2e.result }}" \
             "${{ needs.codeql.result }}" \

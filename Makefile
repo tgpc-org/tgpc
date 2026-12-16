@@ -1,4 +1,4 @@
-.PHONY: check audit scrape sync dispatch quota logs help scheduler-install scheduler-uninstall scheduler-status run-status dg-local dg-scheduler-install dg-scheduler-uninstall dg-scheduler-status dg-pending clean-data clean-ui clean
+.PHONY: check audit scrape sync dispatch quota logs help scheduler-install scheduler-uninstall scheduler-status run-status dg-local dg-scheduler-install dg-scheduler-uninstall dg-scheduler-status dg-pending clean-data clean-web clean
 
 # Use the repo venv when present (survives Homebrew Python upgrades).
 PY := $(shell test -x .venv/bin/python && echo .venv/bin/python || echo python3)
@@ -29,7 +29,7 @@ exit $$status
 endef
 
 audit:  # Dependency audits locally (npm high + pip-audit); CI enforces the same gates
-	cd ui && npm audit --audit-level=high
+	cd react-ui && npm audit --audit-level=high
 	@$(PY) -m pip freeze 2>/dev/null | grep -v "^-e " > /tmp/tgpc-audit-requirements.txt; \
 	if $(PY) -c "import pip_audit" 2>/dev/null; then \
 		$(PY) -m pip_audit -r /tmp/tgpc-audit-requirements.txt --progress-spinner off; \
@@ -39,15 +39,12 @@ audit:  # Dependency audits locally (npm high + pip-audit); CI enforces the same
 
 # Every gate AGENTS.md lists, in one command. Deliberately NOT chained with
 # `&&`: the usual reason to run this locally is "what exactly did I break?",
-# and stopping at the first failure would hide the other seven. Each gate
+# and stopping at the first failure would hide the rest. Each gate
 # prints its own ok/FAIL line, a failure shows the tail of its output, and the
 # target exits non-zero if any of them failed. The two dependency audits
 # (`npm audit`, `pip-audit`) stay in CI — they need the network and only fail
 # once an advisory exists.
-check:  # Run every quality gate (UI + Python); exits non-zero if any gate fails
-	@if [ ! -d ui/node_modules ]; then \
-		echo "check: ui/node_modules is missing — run 'cd ui && npm ci' first"; exit 1; \
-	fi
+check:  # Run every quality gate (client + worker + Python); exits non-zero on any failure
 	@if [ ! -d react-ui/node_modules ]; then \
 		echo "check: react-ui/node_modules is missing — run 'cd react-ui && npm ci' first"; exit 1; \
 	fi
@@ -81,11 +78,6 @@ check:  # Run every quality gate (UI + Python); exits non-zero if any gate fails
 	}; \
 	echo "tgpc quality gates"; \
 	printf "$$note"; \
-	run "ui svelte-check"  ui "npm run prepare --silent && npm run check"; \
-	run "ui eslint"        ui "npm run lint"; \
-	run "ui brand colors"  ui "npm run check:colors"; \
-	run "ui unit tests"    ui "npm run test:unit"; \
-	run "ui e2e typecheck" ui "npm run check:e2e"; \
 	run "react eslint"      react-ui "npm run lint"; \
 	run "react brand colors" react-ui "npm run check:colors"; \
 	run "react unit tests"   react-ui "npm run test:unit"; \
@@ -183,7 +175,7 @@ clean-data:  # Remove regenerable scratch under data/ (keeps every dataset)
 	rm -f data/dg_fetch_checkpoint.json.bak-*
 	@echo "kept: rph.json, backups/, dg_contacts.jsonl, *.jsonl"
 
-clean-ui:  # Remove UI build/cache/test artifacts
-	rm -rf ui/.svelte-kit ui/.wrangler ui/build ui/dist ui/test-results ui/playwright-report
+clean-web:  # Remove frontend build/cache/test artifacts
+	rm -rf react-ui/dist react-ui/test-results react-ui/playwright-report react-ui/.wrangler
 
-clean: clean-data clean-ui  # Both of the above
+clean: clean-data clean-web  # Both of the above

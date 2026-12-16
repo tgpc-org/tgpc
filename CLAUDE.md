@@ -1,7 +1,7 @@
 # CLAUDE.md — entry point for Claude Code
 
 TGPC RPh Index: public search portal for the Telangana State Pharmacy Council
-pharmacist registry — SvelteKit 3 frontend (`ui/`), Python pipeline (`tgpc/`),
+pharmacist registry — React frontend + TypeScript Worker API (`react-ui/`), Python pipeline (`tgpc/`),
 Supabase, Cloudflare Pages.
 
 **Read these first, and treat them as the source of truth.** This file
@@ -16,27 +16,28 @@ had gone stale).
 
 ## Non-negotiables
 
-- **Brand colors only.** Use `TGPC` from `ui/src/lib/colors.ts`; never invent
-  hex values. `cd ui && npm run check:colors` must stay at 0 offenders. Full
+- **Brand colors only.** Use `TGPC` from `react-ui/src/lib/colors.ts`; never invent
+  hex values. `cd react-ui && npm run check:colors` must stay at 0 offenders. Full
   palette and the contrast rule (brand hues are fills/tints/borders, small
-  text uses ink tokens): `ui/src/lib/BrandColors.md`.
+  text uses ink tokens): `react-ui/BrandColors.md`.
 - **Do not commit or push unless explicitly asked.**
-- **Gates before claiming done:** `cd ui && npm run check` (0 errors),
-  `npm run lint`, `npm run test:unit`, `npm run check:e2e`; from the repo
-  root `ruff check .`, `ruff format --check .`, `mypy`, `pytest tests/`.
+- **Gates before claiming done:** `cd react-ui && npx tsc -b` (0 errors),
+  `npm run lint`, `npm run test:unit`, `npm run build && npm run check:budget`;
+  from the repo root `ruff check .`, `ruff format --check .`, `mypy`,
+  `pytest tests/`. `make check` runs all of them.
 - **No data keys in the browser.** Every read goes through a rate-limited
-  `/api/*` proxy; SSR loaders must use SvelteKit's load `fetch`, never the
-  global one (a relative URL throws on Workers — see `ARCHITECTURE.md`,
-  "Data access").
+  `/api/*` Worker; client code must use the typed helpers in
+  `react-ui/src/lib/api.ts` (relative same-origin URLs), and never a database
+  client — see `ARCHITECTURE.md`, "Data access".
 
 ## Where things live
 
 | Area | Path |
 |---|---|
-| Search page, profile drawer, result exports | `ui/src/routes/+page.svelte` |
-| SSR profile pages `/rph/<RPC>` | `ui/src/routes/rph/[registration_number]/` |
-| Public API proxies (search, refine, record, stats, dispatch, health) | `ui/src/routes/api/` |
-| Server-only helpers (auth, gate, rate limits, records, edge cache) | `ui/src/lib/server/` |
+| Registry search, profile drawer, exports | `react-ui/src/pages/`, `src/components/` |
+| URL state (query, refiners, sort, valid-till) | `react-ui/src/lib/query.ts` |
+| Public API (search, refine, record, stats, dispatch, health) | `react-ui/worker/routes/` |
+| Server-only helpers (auth, rate limits, records, edge cache) | `react-ui/worker/lib/` |
 | Scrape → enrich → sync pipeline | `tgpc/` (`python3 -m tgpc update`) |
 | Schema, RLS, RPC SQL | `supabase/migrations/` |
 

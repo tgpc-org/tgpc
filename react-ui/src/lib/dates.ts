@@ -1,5 +1,5 @@
 /**
- * Shared date formatting helpers, mirrored from the live SvelteKit app
+ * Shared date formatting helpers
  * (`ui/src/lib/dates.ts`) so both builds format dates identically.
  *
  * The registry stores validity dates verbatim from the source in
@@ -36,7 +36,7 @@ const pad2 = (n: number) => String(n).padStart(2, '0');
 
 /**
  * dd/mm/yyyy → ISO yyyy-mm-dd. The refiner accepts the same typed format as
- * the live DatePicker (ui/src/lib/DatePicker.svelte); the API then converts to
+ * the live validator; the API then converts to
  * the DB's 'DD Mon YYYY'. Returns null for anything unparsable so a half-typed
  * date never filters the list down to nothing.
  */

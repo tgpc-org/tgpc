@@ -1,7 +1,8 @@
 /**
- * Brand palette for the prototype. Copied from `../../ui/src/lib/colors.ts`
- * (the single source of truth) — the category hues are brand-derived and used
- * for data, not decoration.
+ * Brand palette for the portal.
+ *
+ * The canonical guidelines live in `../BrandColors.md`; the category hues
+ * below are brand-derived and used for data, not decoration.
  */
 import type { Category } from './types.ts';
 

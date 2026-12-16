@@ -1,18 +1,24 @@
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import reactHooks from 'eslint-plugin-react-hooks';
+import globals from 'globals';
 
 /**
- * Flat ESLint config for the React build. Errors are blocking; the rules are
- * deliberately the standard TypeScript + hooks set, matching the strictness
- * of the SvelteKit app's gate in ../ui.
+ * Flat ESLint config for the portal: React client, API worker, and build
+ * scripts. Errors are blocking; the rules are deliberately the standard
+ * TypeScript + hooks set.
  */
 export default tseslint.config(
-  { ignores: ['dist', 'node_modules', 'test-results'] },
+  { ignores: ['dist', 'node_modules', 'test-results', 'playwright-report'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    files: ['src/**/*.{ts,tsx}', 'tests/**/*.ts'],
+    // Node-side code: the API worker and the build scripts.
+    files: ['worker/**/*.ts', 'scripts/**/*.mjs'],
+    languageOptions: { globals: { ...globals.node, ...globals.browser, caches: 'readonly' } },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}', 'tests/**/*.ts', 'worker/**/*.ts'],
     plugins: { 'react-hooks': reactHooks },
     rules: {
       ...reactHooks.configs.recommended.rules,

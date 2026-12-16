@@ -1,0 +1,43 @@
+import { lookupRecord } from '../lib/records.ts';
+import { rateLimitedStrict } from '../lib/rateLimitShared.ts';
+import { mintPhotoToken } from '../lib/photoToken.ts';
+import { envVal } from '../env.ts';
+import type { Ctx } from '../http.ts';
+
+/**
+ * Public single-record fetch. Reads with the service key server-side and
+ * returns the same eleven safe columns the pinned search RPC emits.
+ * Rate-limited per IP; no login required.
+ *
+ * The search page's drawer reads a record through this route. There is no
+ * public profile page: `/rph/<reg>` was removed, so nothing server-renders a
+ * single record.
+ */
+export async function GET({ env, url, ip }: Ctx): Promise<Response> {
+	if (await rateLimitedStrict('record:' + ip, env, 60)) {
+		return new Response('Too Many Requests', {
+			status: 429,
+			headers: { 'Retry-After': '60' }
+		});
+	}
+
+	const result = await lookupRecord(env, url.searchParams.get('reg'));
+
+	switch (result.kind) {
+		case 'invalid':
+			return new Response('Bad registration number', { status: 400 });
+		case 'unconfigured':
+			return new Response('Not configured', { status: 500 });
+		case 'upstream':
+			return new Response('Upstream error', { status: 502 });
+		case 'not-found':
+			return new Response('No such record', { status: 404 });
+		case 'ok': {
+			const secretKey = envVal(env, 'SUPABASE_SECRET_KEY') ?? '';
+			const record = { ...result.record, photo_sig: mintPhotoToken(result.record.registration_number, secretKey) };
+			return new Response(JSON.stringify(record), {
+				headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+			});
+		}
+	}
+}

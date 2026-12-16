@@ -10,7 +10,7 @@ Code-only repository for the **Telangana Pharmacy Council (TGPC)** pharmacist re
 
 The project consists of:
 - **Python pipeline** (`tgpc/`) — scrapes data from the Telangana Pharmacy Council website, syncs to Supabase, Cloudflare R2, Google Drive, GitHub Release, and sends email notification
-- **Frontend** (`ui/`) — production website served via Cloudflare Pages (SvelteKit)
+- **Frontend** (`react-ui/`) — production website served via Cloudflare Pages (React + a TypeScript Worker API)
 - **Documentation** (`ARCHITECTURE.md`, `CODE_REVIEW.md`, `README.md`)
 
 ---
@@ -20,7 +20,7 @@ The project consists of:
 ```
 tgpc/
 ├── .github/workflows/rphsync.yml   # Manual CI: single job, scrapes + syncs to all destinations + email
-├── .github/workflows/ci.yml        # Python (ruff/mypy/pytest/pip-audit) + UI (eslint/svelte-check/brand/tests/npm audit) + e2e
+├── .github/workflows/ci.yml        # Python (ruff/mypy/pytest/pip-audit) + react-ui (eslint/brand/tsc/tests/build/budget/npm audit) + e2e
 ├── .github/dependabot.yml          # Grouped weekly npm/pip/actions updates
 ├── .github/FUNDING.yml             # GitHub Sponsors + PayPal funding config
 ├── .husky/                         # Husky pre-commit hook → triggers pre-commit (ruff)
@@ -75,70 +75,60 @@ tgpc/
 │   ├── dg_local.sh                 # Nightly DG batch on this Mac (bounded batch, resumable, cloud sync)
 │   ├── com.tgpc.dg.plist           # LaunchAgent template (01:30 IST; __REPO__ filled in by make dg-scheduler-install)
 │   └── optimize_images.py          # Batch data/img/ → WebP q85, passport 413x531 resize
-├── ui/                            # Production frontend (SvelteKit)
+├── react-ui/                       # Production frontend: React client + API Worker
+│   ├── index.html                  # Vite HTML shell (inline theme bootstrap in public/mode-init.js)
 │   ├── src/
-│   │   ├── app.html               # HTML shell (%sveltekit.head/body); inline theme bootstrap
-│   │   ├── app.css                # Global stylesheet (Tailwind v4 entry, theme tokens)
-│   │   ├── app.d.ts               # Ambient types
-│   │   ├── env.ts                 # defineEnvVars: every server-read var must be declared here
-│   │   ├── hooks.server.ts        # Security headers on every function response (CSP lives in vite.config.ts)
-│   │   ├── routes/
-│   │   │   ├── +layout.svelte     # Shared header/footer/stats bar
-│   │   │   ├── +layout.ts         # SSR stats/last-sync load (via /api/stats)
-│   │   │   ├── +page.svelte       # Search page
-│   │   │   ├── notice/+page.svelte
-│   │   │   ├── dispatch/+page.svelte
-│   │   │   ├── admin/+page.svelte (server load gates payload)
-│   │   │   ├── sandbox/           # LOCAL-ONLY dev loader (gitignored data, never ships)
-│   │   │   └── api/
-│   │   │       ├── admin/+server.ts      # POST login / DELETE logout (session cookie)
-│   │   │       ├── admin/contacts/+server.ts # GET ?reg= session-gated DG contact lookup (service-side join, PII never public)
-│   │   │       ├── usage/+server.ts      # Service quota report (fail-closed)
-│   │   │       ├── dispatch/+server.ts   # R2 bucket listing proxy (stale fallback)
-│   │   │       ├── dispatch/[name]/+server.ts # PDF proxy w/ title rewrite
-│   │   │       ├── search/+server.ts     # Public ranked search proxy (capped 1..200)
-│   │   │       ├── record/+server.ts     # Public single-record proxy
-│   │   │       ├── refine/+server.ts      # Public refined-search proxy (allowlisted enums)
-│   │   │       ├── stats/+server.ts      # Public stats + last-sync proxy
-│   │   │       ├── health/+server.ts     # Connectivity + staleness health check
-│   │   │       └── notice/+server.ts     # Static notice JSON
+│   │   ├── main.tsx                # React root mount
+│   │   ├── App.tsx                 # Shell: header, stats strip, route outlet, footer
+│   │   ├── app.css                 # Global stylesheet (Tailwind v4 entry, --t-* theme tokens)
+│   │   ├── pages/
+│   │   │   ├── Registry.tsx        # Search page (URL-mirrored query state, drawer, exports)
+│   │   │   ├── Notices.tsx         # Council notices (client-searched)
+│   │   │   ├── Dispatch.tsx        # Dispatch PDFs (R2 listing via /api/dispatch)
+│   │   │   └── Admin.tsx           # Password login + session-held admin surfaces
+│   │   ├── components/             # Header, StatsStrip, SearchPanel, Refiners, ResultsTable,
+│   │   │                           # MobileCards, RecordDrawer, ContactDetails, DatePicker,
+│   │   │                           # ExportButtons, YearTabs
 │   │   └── lib/
-│   │       ├── api.ts              # Search/record/stats API + input sanitization + ranking
-│   │       ├── cache.ts            # localStorage TTL cache helpers
-│   │       ├── colors.ts          # TGPC palette + CATEGORY_COLORS (exempt from brand gate)
+│   │       ├── api.ts              # Typed client for every /api/* endpoint + input sanitization
+│   │       ├── query.ts            # URL <-> search-state serialization (+ tests/query.test.ts)
+│   │       ├── router.tsx          # History-API router (/, /notice, /dispatch, /admin) + deep links
+│   │       ├── colors.ts           # TGPC palette + CATEGORY_COLORS (exempt from brand gate)
 │   │       ├── dates.ts            # Shared MONTHS table + DD-Mon-YYYY parse/format helpers
-│   │       ├── exporters.ts        # PDF (jsPDF) + CSV export with formula-injection guard (+ exporters.test.ts)
-│   │       ├── fitToViewport.ts    # availableHeight() + `use:fitToViewport` action: list sizing above the fixed footer (+ fitToViewport.test.ts)
-│   │       ├── motion.ts           # prefersReducedMotion() helper
-│   │       ├── r2.ts              # R2 public asset URL helpers
-│   │       ├── recent.ts           # Recently-viewed records (localStorage) (+ recent.test.ts)
-│   │       ├── searchLimits.ts     # MAX_SEARCH_RESULTS cap + isTruncated() hint (+ searchLimits.test.ts)
-│   │       ├── searchUrl.ts        # URL <-> search-state serialization (+ searchUrl.test.ts)
-│   │       ├── theme.ts            # Light/dark theme store (localStorage tgpc-theme, system-preference fallback)
-│   │       ├── types.ts            # Shared TS interfaces
-│   │       ├── DatePicker.svelte
-│   │       ├── components/         # Clock, ProfileSidebar, ContactDetails, MobileCards, Refiners, ResultsTable, SearchForm
-│   │       └── server/             # Compiler-enforced server-only: appEnv.ts, auth.ts, adminLinks.ts, contacts.ts, gate.ts, rateLimit.ts (+ their .test.ts)
-│   ├── static/
+│   │       ├── dispatchNames.ts    # Dispatch file-name validation shared with the worker
+│   │       ├── exporters.ts        # PDF (jsPDF) + CSV export with formula-injection guard
+│   │       ├── fitToViewport.ts    # availableHeight() list sizing above the fixed footer
+│   │       ├── freshness.ts        # last-sync freshness helpers for the stats strip
+│   │       ├── searchLimits.ts     # MAX_SEARCH_RESULTS cap + isTruncated() hint
+│   │       └── types.ts            # Shared TS interfaces (public data contract)
+│   ├── worker/                     # The /api/* backend: plain TypeScript, no framework
+│   │   ├── index.ts                # Pages entry: default { fetch } -> router
+│   │   ├── router.ts               # Method/path table for the whole public API
+│   │   ├── env.ts                  # Worker bindings + envVal()/dispatchBucket()
+│   │   ├── http.ts                 # Ctx, request IP, cookie read/write, JSON helper
+│   │   ├── routes/                 # One module per endpoint (search, refine, record, stats,
+│   │   │                           # health, dispatch, dispatchFile, notice, noticeFile,
+│   │   │                           # photo, admin, adminContacts, adminLinks, usage)
+│   │   └── lib/                    # Server-only helpers: auth, rate limits, edge cache,
+│   │       │                       # admin links, contacts, photo tokens, dispatch listing
+│   │       ├── db/                 # PostgREST row -> public record mapping (+ schema types)
+│   │       └── shared/             # Pure modules shared with the client (dates, record query)
+│   ├── public/
 │   │   ├── favicon.svg, .ico, -192.png
-│   │   ├── pdf.svg, notice.json, manifest.json
+│   │   ├── pdf.svg, notice.json, manifest.json, mode-init.js
 │   │   ├── .well-known/strix-verify.txt
-│   │   └── _headers               # Security headers for Pages-served static assets (no CSP here — nonce comes from hooks)
-│   ├── playwright.config.ts       # Playwright: desktop + mobile (iPhone-SE) projects; baseURL = PROD_URL ?? tgpc.pages.dev
-│   ├── wrangler.toml              # Pages config: R2 DISPATCH binding + preview vars
-│   ├── vite.config.ts             # SvelteKit plugin + adapter-cloudflare + the single CSP definition
-│   ├── scripts/check-colors.mjs   # Brand-color gate (0 offenders required)
-│   ├── e2e/                       # Playwright specs (chromium; CI `e2e` job)
-│   │   ├── smoke.spec.ts          # Homepage shell, search flow, notice/dispatch, API locking
-│   │   ├── a11y.spec.ts           # axe: zero serious/critical violations (contrast excluded — see contrast spec)
-│   │   ├── contrast.spec.ts       # No NEW color-contrast violations vs baseline
-│   │   ├── mobile.spec.ts         # iPhone-SE viewport: no overflow, usable search, footer layering
-│   │   ├── drawer.spec.ts         # Admin console drawer
-│   │   ├── gate.spec.ts           # Unauthenticated contract: 302 -> /admin, 403 on gated APIs
-│   │   ├── searchUrl.spec.ts      # URL <-> search-state roundtrip
-│   │   ├── auth.setup.ts          # One-time admin login (E2E_ADMIN_SECRET) -> e2e/.auth.json
-│   │   ├── contrast-baseline.json # Tracked contrast debt baseline
-│   │   └── update-baseline.mjs    # Refresh the baseline after intentional palette changes
+│   │   ├── _headers                # Security headers + CSP for Pages-served assets (the Worker sends its own)
+│   │   └── _redirects              # SPA fallback (/* /index.html 200) for deep links
+│   ├── tests/                      # Vitest client tests + tests/gate (deployed API contract)
+│   ├── scripts/
+│   │   ├── build-worker.mjs        # Bundles worker/index.ts -> dist/_worker.js + _routes.json
+│   │   ├── check-colors.mjs        # Brand-color gate (0 offenders required)
+│   │   └── check-budget.mjs        # Gzip ceilings for the built client (budget.json)
+│   ├── playwright.config.ts        # Playwright: desktop + mobile (iPhone-SE), local dev server
+│   ├── playwright.gate.config.ts   # Public gate contract against PROD_URL ?? tgpc.pages.dev
+│   ├── wrangler.toml               # Pages config: dist/ output + R2 DISPATCH binding
+│   ├── vite.config.ts              # React + Tailwind plugins, dev proxy for /api/*
+│   └── budget.json                 # Client bundle ceilings (client assets only)
 ├── tests/                          # 298 tests, 17 files (all mocked — no real HTTP/Supabase)
 │   ├── test_scraper.py             # 24: timeouts, WAF/blocked detection, table fallback, bad rows, detail parsing, legacy headers, missing tables, TLS verification + source-host rules
 │   ├── test_manager_update.py      # 7: safety guard, dedup/sort/GITHUB_OUTPUT, deterministic ordering, source-unavailable, +3 sync return-value regressions
@@ -393,9 +383,9 @@ source-unavailable classification), and the photo pipeline
   `N unavailable at source (404)` in the run summary and in one INFO line with
   the affected names, so `12 missing, 5 uploaded, 0 failed` can never read as
   seven lost uploads. Every other failure exits 1.
-- The listing is server-rendered from the R2 binding in
-  `ui/src/routes/dispatch/+page.server.ts`; there is no public listing API and
-  no generated fallback block in the route to maintain.
+- The listing is read from the R2 binding by the `/api/dispatch` Worker route
+  (`react-ui/worker/routes/dispatch.ts`) and rendered by the React page; there
+  is no generated fallback block to maintain.
 - **The module does nothing else.** It does not mirror to Drive, does not keep a
   local archive, and does not run a parity audit: R2 is the serving copy and
   object storage is durable, so a second copy was extra moving parts without a
@@ -490,7 +480,7 @@ control under `supabase/migrations/`; `20260101000003_security_hardening.sql`
 revoked the leftover write grants and is applied. Do not re-grant SELECT as
 "defence in depth": every browser read goes through the service-role proxies.
 
-> **Note (2026-10):** the browser no longer holds the anon key. The "Layer 2" refactor moved every data read behind a rate-limited server proxy (`/api/search`, `/api/refine`, `/api/record`, `/api/stats`) that queries with the **service** key server-side. `ui/src/lib/supabase.ts` was deleted and `PUBLIC_SUPABASE_PUBLISHABLE_KEY` is no longer read by the app. The anon `SELECT` policies were revoked for the same reason; there is no browser-side fallback path to preserve.
+> **Note (2026-10):** the browser no longer holds the anon key. The "Layer 2" refactor moved every data read behind a rate-limited server proxy (`/api/search`, `/api/refine`, `/api/record`, `/api/stats`) that queries with the **service** key server-side. the browser Supabase client was deleted (the Worker does the same job from `react-ui/worker/`) and `PUBLIC_SUPABASE_PUBLISHABLE_KEY` is no longer read by the app. The anon `SELECT` policies were revoked for the same reason; there is no browser-side fallback path to preserve.
 
 `rph_dg_contacts` is the deliberate exception. It holds captcha-gated PII (mobile, email, home address) that TGPC gates behind a captcha on `getdetailsdg`, so it carries no anon grant at all — the publishable key cannot read it, and the enrichment pipeline is its only consumer (service role). See `tgpc/dg_migration.sql`.
 
@@ -623,67 +613,59 @@ One such row is normal — a withdrawn or never-completed registration lingering
 
 ### Frontend env vars
 
-The SvelteKit 3 app resolves server-side variables through `$app/env` (declared
-in `ui/src/env.ts`); `envVal()` in `ui/src/lib/server/appEnv.ts` tries
-`platform.env` first, then `$app/env`, and returns `null` when a variable is
-unset so every consumer fails closed. `platform.env` alone is empty on
-adapter-cloudflare v8 — reading it directly is the bug fixed in `8ee00ca`.
-
-Public variables are declared **non-static** on purpose. A `static` var is
-validated *at build time*, so any environment that lacks it fails the whole
-deploy — that is how every `dev` preview build died from 2026-10-01 until
-`d15bc20`. Non-static values are validated per request and shipped to the
-browser in the page's runtime env payload; a missing one degrades to `''`
-(`r2.ts` already guards) instead of blocking the build.
-
-**Where the values live matters for a wrangler-configured Pages project.**
-Plain-text variables set in the dashboard are not injected at all — measured
-2026-10-22: the dashboard listed `PUBLIC_R2_PHOTO_BASE` and
-`PUBLIC_SUPABASE_URL` for preview, yet the preview build failed with
-`env_invalid: PUBLIC_R2_PHOTO_BASE` and the deployed worker rendered
-`PUBLIC_SUPABASE_URL` as `""`. Production works only because its variables are
-stored as **secrets**. Preview therefore gets its public values from
-`[env.preview.vars]` in `ui/wrangler.toml`. Creating that block also stops the
-top-level `[[r2_buckets]]` from applying, so `DISPATCH` is redeclared under
-`[env.preview]` — the two declarations must stay in sync.
+The API Worker reads everything from the `env` object Cloudflare passes to
+`fetch(request, env, context)` — plain strings, plus live objects for bindings
+like the `DISPATCH` R2 bucket. `envVal()` in `react-ui/worker/env.ts` returns
+the first non-empty string among the names it is given and `null` otherwise, so
+every consumer can fail closed on a missing value; `dispatchBucket()` does the
+same null-safety for the bucket. The client reads **no** env at all: it calls
+same-origin `/api/*` and nothing is baked in at build time.
 
 | Variable | Scope | Purpose |
 |---|---|---|
-| `PUBLIC_SUPABASE_URL` | public | Supabase project URL (health check); runtime-resolved |
-| `SUPABASE_URL` / `SUPABASE_SECRET_KEY` | private | Service-role access for the data proxies |
+| `SUPABASE_URL` | private | Supabase project URL (service-side reads and the health probe) |
+| `SUPABASE_SECRET_KEY` | private | Service-role access for the data routes and the shared rate-limit counter |
 | `SUPABASE_PAT` | private | Account PAT for `/api/usage` and the admin contacts join |
 | `ADMIN_SECRET` (preferred) / `QUOTA_SECRET` | private | Signs the admin session cookie; absent = nobody is authorized |
 | `ADMIN_LINK_PHARMACIST_URL` / `ADMIN_LINK_EMAIL_VERIFY_URL` | private | The two credential-bearing admin links (no token fallbacks exist in code) |
 | `CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_API_TOKEN` | private | R2 usage queries for the quota report |
-| `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` | private | R2 S3-compatible credentials |
-| `TGPC_R2_DG_BUCKET` | private | Private DG bucket name (the app must never push PII to the public bucket) |
+| `DISPATCH` (binding) | private | R2 bucket for dispatch PDFs, notice files and photos (`react-ui/wrangler.toml`) |
 
 `PUBLIC_SUPABASE_PUBLISHABLE_KEY` is no longer read by the app — the browser
-holds no database key at all. It was removed from the Pages project and from
-`ui/.env` on 2026-10-22 (kept implied nowhere, so it cannot come back by
-accident). `@supabase/supabase-js` stays a dependency: `/api/health` still uses
-it server-side.
+holds no database key at all. It was removed from the Pages project on
+2026-10-22 (kept implied nowhere, so it cannot come back by accident).
+`@supabase/supabase-js` was dropped with the framework: `/api/health` now does
+two plain PostgREST fetches.
 
-CI deliberately defines **no** `PUBLIC_*` placeholders. Every public variable
-is non-static, so the build needs no values; supplying placeholders would let
-CI pass while a preview build fails on missing build-time config. A variable
-declared `static` again will now fail CI the same way it fails a preview build.
+CI defines **no** placeholders for any of these. The build needs none of them
+(they resolve per request from the Pages project), and supplying placeholders
+would let CI pass while a preview build fails on missing configuration. Local
+runs use `react-ui/.dev.vars` (gitignored) with `npx wrangler pages dev dist`.
 
 ---
 
-## Frontend (SvelteKit — Production)
+## Frontend (React + Worker — Production)
 
-Built with SvelteKit 3 + Tailwind CSS v4 + TypeScript.
+React 19 + Tailwind CSS v4 + TypeScript, built by Vite into `react-ui/dist`.
+The same Pages project runs the API Worker, bundled from `react-ui/worker/`
+into `dist/_worker.js`; `dist/_routes.json` includes **only** `/api/*`, so a
+static asset request never invokes it.
 
 ### Stack
 
 | Layer | Technology |
 |---|---|
-| Framework | SvelteKit 3 (`@sveltejs/adapter-cloudflare`) |
-| Styling | Tailwind CSS v4 |
-| Database | Supabase via server-side proxies (service key, RLS read-only for anon) |
-| Hosting | Cloudflare Pages (build: `ui/.svelte-kit/cloudflare`) |
-| Env vars | Public: `PUBLIC_SUPABASE_URL` — declared non-static, so it resolves per request instead of failing the build (CI provides no placeholder values, so a regression here fails CI). Server-side (Pages dashboard, stored as secrets): `ADMIN_SECRET` (preferred) or `QUOTA_SECRET` for the admin session; `ADMIN_LINK_PHARMACIST_URL` / `ADMIN_LINK_EMAIL_VERIFY_URL` for the two credential-bearing admin links (no token fallbacks exist in code). Preview deployments read their public values from `[env.preview.vars]` in `ui/wrangler.toml` (with `DISPATCH` redeclared under `[env.preview].r2_buckets`) |
+| Framework | React 19 + Vite 8 (client-side only; no SSR) |
+| Styling | Tailwind CSS v4 (`--t-*` tokens in `src/app.css`) |
+| Routing | History API router in `src/lib/router.tsx` (`/`, `/notice`, `/dispatch`, `/admin`) |
+| API | Plain TypeScript Worker (`worker/`) — `dist/_worker.js` via Rolldown |
+| Database | Supabase via the Worker (service key server-side; RLS read-only for anon) |
+| Files | Cloudflare R2 through the `DISPATCH` binding (dispatch PDFs, notice files, photos) |
+| Hosting | Cloudflare Pages (root `react-ui/`, output `dist/`) |
+
+Because the shell is static, every deep link is served by `_redirects`
+(`/* /index.html 200`) and the route is resolved in the browser — the query
+state is in the URL, so a reload or a shared link restores the same result set.
 
 ### Routes
 
@@ -692,40 +674,47 @@ Built with SvelteKit 3 + Tailwind CSS v4 + TypeScript.
 | `/` | Search: table (desktop) / cards (mobile), filter chips, result refiners (RPC/name/father/gender/status/valid-till), PDF/CSV export |
 | `/notice` | Notices table with year tabs, search, link badges |
 | `/dispatch` | Dispatch PDF grid with year tabs, search |
-| `/admin` | Operator console (USAGE + INTERNAL LINKS + CONTACTS tabs); payload served server-side only to a valid session |
-| `/sandbox` | LOCAL-ONLY dev loader for contact-block layouts against real local datasets; gitignored, never ships |
+| `/admin` | Operator console (USAGE + INTERNAL LINKS + CONTACTS tabs); the shell renders the login form and every payload comes from session-gated endpoints |
 | `/api/admin` | POST login (rate-limited, constant-time compare) issues an HttpOnly signed-cookie session; DELETE logs out |
 | `/api/admin/contacts` | GET `?reg=` — session-gated DG contact lookup; PII never public |
+| `/api/admin/links` | GET — session-gated internal link groups (credential-bearing URLs come from the Worker env, server-side only) |
 | `/api/usage` | Service quota report; fails closed without `ADMIN_SECRET`/`QUOTA_SECRET`; accepts session cookie or `x-quota-secret` header |
-| `/api/dispatch` | **Removed.** Dispatch listing is now loaded server-side in `+page.server.ts` (binding-backed). The JSON API is not publicly scrapable. |
+| `/api/dispatch` | Dispatch PDF listing from the R2 binding (name, size, year); edge-cached 60s |
 | `/api/dispatch/[name]` | Streams a dispatch PDF from R2 (strict `DL…pdf` name validation) under the same per-IP budget as the listing. Bytes are served **untouched** — rewriting `/Title` in place changes the file length without rebuilding the PDF xref table and corrupts downloads for strict readers; `Content-Disposition: inline; filename=…` gives the tab a sane title instead |
 | `/api/search` | Public ranked search proxy → `search_pharmacists` RPC; `lim` clamped to 1..200 server-side; rate-limited per IP (40/min, shared counter) |
 | `/api/refine` | Public refined-search proxy; allowlisted enums + sanitized text, one capped PostgREST query; rate-limited per IP (40/min, shared counter) |
 | `/api/record` | Public single-record proxy (ten safe columns); rate-limited per IP (60/min, shared counter) |
-| `/api/photo/[registration_number]` | Rate-limited photo proxy (edge-cached 24h; misses throttled 200/min per IP, shared counter). The portal never exposes the underlying R2 URL, so the bucket cannot be walked by registration number |
+| `/api/photo/[registration_number]` | Rate-limited photo proxy (edge-cached 24h; misses throttled 30/min and 120/hour per IP, shared counter). The portal never exposes the underlying R2 URL, so the bucket cannot be walked by registration number |
 | `/api/stats` | Public stats + last-sync payload (service key server-side); polled every 60s, not realtime; edge-cached 120s |
 | `/api/health` | Connectivity + staleness health check (Supabase latency, last_sync freshness; 503 when down); rate-limited per IP (30/min on the shared tier — each call costs two PostgREST queries) |
-| `/api/notice` | JSON — notice data from `static/notice.json` |
+| `/api/notice` | JSON — notice data from `public/notice.json` (edge-cached 5 minutes) |
 | `/api/notice-file/[name]` | Proxied notice PDF/image (binding-backed; bucket can be private). Rate-limited per IP (60/min, shared counter) |
 
-Server-only modules under `ui/src/lib/server/` (`appEnv.ts`, `auth.ts`, `adminLinks.ts`, `contacts.ts`, `gate.ts`, `rateLimit.ts`) are compiler-enforced: SvelteKit fails the build if client code imports them.
+Server-only code lives under `react-ui/worker/` and is physically separate from
+`src/`: the client bundle's entry graph never reaches it, so a credential path
+cannot be pulled into the browser by an accidental import.
 
-There is deliberately **no public profile route**. Records open in the search page's drawer; `/rph/<reg>` and the former `/sitemap.xml` / `/sitemap/[n].xml` routes were removed after a crawler mirrored all 78k profile URLs in one sweep and consumed 79% of the free daily Functions quota. `vite.config.ts` sets `routes.exclude` in the Cloudflare adapter (`<all>`, `/rph/*`, `/sitemap.xml`, `/sitemap/*`), so those paths answer a static 404 with **zero** Function invocations; `robots.txt` disallows them as well.
+There is deliberately **no public profile route**. Records open in the search
+page's drawer; `/rph/<reg>` and the former `/sitemap.xml` / `/sitemap/[n].xml`
+routes were removed after a crawler mirrored all 78k profile URLs in one sweep
+and consumed 79% of the free daily Functions quota. `_routes.json` includes
+only `/api/*`, so those paths answer a static 404 with **zero** Worker
+invocations; `robots.txt` disallows them as well.
 
 ### Data access (Layer 2)
 
 The browser holds **no database key**. Every data read goes through a
-rate-limited server proxy that queries Supabase with the **service** key
+rate-limited Worker route that queries Supabase with the **service** key
 server-side, so the anon/publishable key is never shipped to the client:
 
-| Browser call | Proxy | Upstream |
+| Browser call | Route | Upstream |
 |---|---|---|
 | `searchRecords()` | `/api/search?q=&lim=` | `search_pharmacists` RPC |
 | `searchWithRefiners()` | `/api/refine?...` | one capped PostgREST query |
 | `getRecord()` | `/api/record?reg=` | one row, eleven allowlisted columns |
 | `getStats()` / `getLastSync()` | `/api/stats` | stats RPC + `metadata.last_sync` |
 
-Each proxy re-validates its input server-side (the client's `validateQuery()`
+Each route re-validates its input server-side (the client's `validateQuery()`
 is a UX nicety, not the security boundary) and clamps the row ceiling to a
 fixed literal, so no caller — browser or direct — can exceed it.
 
@@ -735,38 +724,31 @@ answer**: `getRecord()` returns a tagged `RecordLookup`
 calls return `{ kind: 'ok', records } | ApiFailure`. The UI can therefore say
 "No record found" only when the server actually answered 404, and shows a
 retry block instead of "No results" when the request itself failed —
-`api.test.ts` pins every status mapping (404/400/429 + `Retry-After`/5xx/throw).
-
-Universal `load` functions may call these proxies during SSR too, but **only
-with the load `fetch`** (`fetchNotices(event.fetch)`, `+layout.ts`'s
-`fetch('/api/stats')`): a relative URL in the global `fetch` throws on
-Workers. The notice and dispatch loaders used the global one until
-2026-10-23, so SSR served "No notices" / an empty list to every crawler and
-no-JS visitor while hydration quietly filled it in — `ssrLoaders.test.ts`
-pins the wiring.
+`tests/api.test.ts` pins every status mapping (404/400/429 + `Retry-After`/
+5xx/throw).
 
 ### Key Features
 
-- **Shell** — sticky header (brand lockup · live status pill · theme toggle), a single horizontally scrollable stats strip (total + 6 category tiles + last-sync/active/inactive meta), and a primary tab nav with a measured green slider. Footer is in-flow on phones and fixed on `sm+`, so lists are sized to the footer by the shared `fitToViewport` action instead of hardcoded `100vh - Npx` offsets
-- **Stats strip** — total + per-category counts from the Supabase stats RPC, fetched server-side via `/api/stats`, cached in localStorage. `/api/stats` is also edge-cached for 120 s (one pair of Postgres reads per PoP per window, however many tabs are open) — the limiter still runs before the cache, so a HIT costs the caller one unit of its per-IP budget
+- **Shell** — sticky header (brand lockup · live status pill · theme toggle), a single horizontally scrollable stats strip (total + 6 category tiles + last-sync/active/inactive meta), and a primary tab nav with a measured green slider. Footer is in-flow on phones and fixed on `sm+`, so lists are sized to the footer by the shared `fitToViewport` helper instead of hardcoded `100vh - Npx` offsets
+- **Stats strip** — total + per-category counts from the Supabase stats RPC via `/api/stats`, cached in localStorage. `/api/stats` is also edge-cached for 120 s (one pair of Postgres reads per PoP per window, however many tabs are open) — the limiter still runs before the cache, so a HIT costs the caller one unit of its per-IP budget
 - **Freshness** — stats + last-sync polled every 60s from `/api/stats` instead of a Supabase Realtime channel (the channel needed the anon database key the browser no longer holds)
-- **Search** — server-side search through `/api/search` (min 3 chars, debounced 300ms) → `search_pharmacists` RPC (capped at `MAX_SEARCH_RESULTS` — 200 rows per query), ranked by prefix priority then numeric. Result refiners (RPC/name/father/gender/status/valid-till) go through `/api/refine`, which re-validates every filter server-side and returns one capped, allowlisted result set; results render in a single scrollable list sized by the `fitToViewport` action (`content-visibility: auto` on rows), with sortable headers (RPC / name / category / valid-till / status, `aria-sort`-tracked) that fall back to the server's relevance rank. When a result set comes back full, the header says so and asks for a narrower query — `isTruncated()` in `ui/src/lib/searchLimits.ts` drives that hint, and `searchLimits.test.ts` fails if any query path drops its limit or asks for more than the cap
-- **Shareable state** — the search query, refiners and sort order are mirrored to the URL (`searchUrl.ts`), so a link, a refresh and back/forward all restore the same result set
-
-The 200-row ceiling is enforced in **two** places: the client cap in `searchLimits.ts` and a server-side clamp in each proxy (`lim` → 1..200 in `/api/search`, a fixed `HARD_LIMIT` in `/api/refine`). The server clamp is the real boundary — a caller invoking the endpoint directly cannot exceed it. Keep the RPC's own `lim := least(greatest(lim, 1), 200)` clamp and Supabase's API **Max Rows** setting as the backstop. The RPC clamp is version-controlled in `supabase/migrations/20260101000002_rpc.sql` (applied to production 2026-10-21); Supabase's API **Max Rows** setting remains a backstop and lives in the dashboard.
+- **Search** — server-side search through `/api/search` (min 3 chars, debounced 300ms) → `search_pharmacists` RPC (capped at `MAX_SEARCH_RESULTS` — 200 rows per query), ranked by prefix priority then numeric. Result refiners (RPC/name/father/gender/status/valid-till) go through `/api/refine`, which re-validates every filter server-side and returns one capped, allowlisted result set; results render in a single scrollable list sized by `fitToViewport` (`content-visibility: auto` on rows), with sortable headers (RPC / name / category / valid-till / status, `aria-sort`-tracked) that fall back to the server's relevance rank. When a result set comes back full, the header says so and asks for a narrower query — `isTruncated()` in `src/lib/searchLimits.ts` drives that hint, and the shared limit module fails if any query path drops its limit or asks for more than the cap
+- **Shareable state** — the search query, refiners and sort order are mirrored to the URL (`src/lib/query.ts`), so a link, a refresh and back/forward all restore the same result set
 - **Export** — PDF via jsPDF + jspdf-autotable; CSV via Blob download with formula-injection guard
-- **Security headers** — applied globally in `hooks.server.ts` (+ `ui/_headers` for static assets, project root as adapter-cloudflare v8 requires):
-  - **CSP** with a per-request **nonce** for inline scripts on route HTML (`script-src 'self' 'nonce-<n>' 'strict-dynamic'`) plus `img-src`/`connect-src` allowlists for the R2 photo CDN and Supabase origin. The policy lives **only** in `vite.config.ts` (`csp.mode: 'auto'`) — SvelteKit injects the nonce and sends the matching header itself. Setting it again in `hooks.server.ts` or `_headers` creates a second enforced policy whose nonce never matches, which bricks hydration.
+
+The 200-row ceiling is enforced in **two** places: the client cap in `searchLimits.ts` and a server-side clamp in each route (`lim` → 1..200 in `/api/search`, a fixed `HARD_LIMIT` in `/api/refine`). The server clamp is the real boundary — a caller invoking the endpoint directly cannot exceed it. Keep the RPC's own `lim := least(greatest(lim, 1), 200)` clamp and Supabase's API **Max Rows** setting as the backstop. The RPC clamp is version-controlled in `supabase/migrations/20260101000002_rpc.sql` (applied to production 2026-10-21); Supabase's API **Max Rows** setting remains a backstop and lives in the dashboard.
+- **Security headers** — `react-ui/public/_headers` covers the static shell and assets, and `SECURITY_HEADERS` in `worker/http.ts` applies the same set to every API response. Pages does **not** apply `_headers` to advanced-mode Worker responses, so the duplicate is required, not belt-and-braces (`worker/router.test.ts` pins it):
+  - **CSP** `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:` — no nonce is needed because the build emits no inline script (the theme bootstrap is `public/mode-init.js`, an external same-origin file), and there is no third-party origin at all
   - `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Strict-Transport-Security`, `Permissions-Policy`
   - `Cross-Origin-Opener-Policy: same-origin` + `Cross-Origin-Resource-Policy: same-origin` (cross-origin isolation)
-- **Public portal, gated admin** — path classification lives in `#lib/server/gate.ts` (unit-tested) and is applied in `hooks.server.ts`. Search, notices, dispatch, stats and health are open; only `/admin`, `/api/admin/*`, `/api/usage` and `/sandbox` need a session. Gated API paths answer **403**, gated pages **302 → /admin**. The data APIs rate-limit per IP inside their own handlers instead of requiring a login. There is no public profile surface any more — records open in the search page's drawer.
-- **Profile data** — `/api/record` reads Supabase with the service key in-process (`#lib/server/records.ts`), so the browser never holds a database key and SSR never round-trips through its own HTTP API. The drawer calls `/api/record?reg=`; there is no server-rendered profile page and no edge cache for one.
-- **Photos** — served only through `/api/photo/<reg>` (edge-cached 24h). The R2 URL is never exposed, misses are throttled per IP (200/min, shared counter), and cached views bypass both the throttle and the R2 fetch. The proxy reads the bucket through the `DISPATCH` binding, so the bucket can be made private in the Cloudflare dashboard without breaking the portal.
-- **Notices** — PDFs/images served only through `/api/notice-file/<name>` (binding-backed, rate-limited 60/min). `notice.json` points at the proxy, not the bucket. The bucket can be made private.
-- **Admin auth** — HMAC-SHA256 signed, expiring session cookie (`HttpOnly`/`SameSite=Strict`); login uses constant-time comparison + a fixed 250ms delay on every attempt (timing side-channel + brute-force throttling). Rate limiting is **two-tier** (`#lib/server/rateLimit.ts`, env wrapper `rateLimitShared.ts`): a per-isolate window that costs no I/O, plus a shared fixed-window counter in Postgres (`bump_rate_limit` RPC, table `rate_limit`, buckets are SHA-256 hashes so it is not an address log). Credential paths consult the shared counter on **every** attempt — measured 2026-10-21, twelve sequential login attempts spread over isolates produced zero local blocks, so the per-isolate window alone is effectively no protection here. High-frequency read paths consult it only after a local budget is spent, so ordinary search traffic performs no SQL. Endpoints that do real work per request (`/api/health`, `/api/dispatch`, `/api/dispatch/[name]`) use `rateLimitedStrict`, which enforces an explicit budget on the shared counter on **every** call — the per-isolate window is useless against a scraper that never repeats a request inside one isolate (measured 2026-10-22: 130 sequential requests to one endpoint all returned 200). A shared-counter error falls back to the local verdict rather than failing the request. The local map is capped at 5,000 keys. The edge half is **not attachable to this deployment**: the account owns no zones and `tgpc.pages.dev` is Cloudflare-owned, so a Cloudflare Rate Limiting rule needs a custom domain on an owned zone first.
-- **Bindings reach the app through `$app/env`, not `event.platform` (F13)** — adapter-cloudflare v8 calls `server.respond(req, { getClientAddress })` with **no** `platform`, so `event.platform` is `undefined` in production and every `platform?.env?.X` read silently reports "missing". Configuration therefore resolves through `envVal()` (`$app/env`, declared in `src/env.ts`) — and native bindings need one extra rule: declare them **private and non-static** (`DISPATCH` in `src/env.ts`). `static` vars are serialised with `devalue`, which cannot carry an object with functions; non-static vars emit `export const NAME = env.NAME` and are exported by reference. The schema is a passthrough returning `undefined` (no issues) when the binding is absent, so binding-less builds still start. `dispatchBucket()` in `appEnv.ts` reads it that way, trying `platform.env` first so a future adapter fix keeps working. Verified 2026-10-22: `/api/dispatch` returns 221 files **with** sizes and every PDF downloads (before: 221 stale entries, every download 404).
-- **Admin contacts lookup** — `/api/admin/contacts?reg=` returns base record + DG contact details only to a valid session (same cookie + rate limit); single SQL join via the management API (account PAT), reg allowlisted before interpolation, PII excluded from logs (reg-number audit line only); `/admin` CONTACTS tab renders it, never cached (`no-store`)
-- **Responsive** — single component, CSS toggles between table and cards at 768px
+- **Public portal, gated admin** — there is no server-rendered page to gate: the shell is static and `/admin` simply renders a login form. The gate is the API itself — `/api/admin`, `/api/admin/*` and `/api/usage` require a valid session cookie and answer **403** without one (pinned by `worker/routes/adminLinks.test.ts` and the deployed gate contract in `tests/gate/`). Search, notices, dispatch, stats, photos and health are open but rate-limited per IP inside their own handlers. There is no public profile surface any more — records open in the search page's drawer
+- **Profile data** — `/api/record` reads Supabase with the service key in-process (`worker/lib/records.ts`); the drawer calls `/api/record?reg=` and there is no profile page to cache
+- **Photos** — served only through `/api/photo/<reg>` (edge-cached 24h). The R2 URL is never exposed, misses are throttled per IP (30/min and 120/hour, shared counter), and cached views bypass both the throttle and the R2 fetch. The route reads the bucket through the `DISPATCH` binding, so the bucket can be made private in the Cloudflare dashboard without breaking the portal
+- **Notices** — PDFs/images served only through `/api/notice-file/<name>` (binding-backed, rate-limited 60/min). `notice.json` points at the proxy, not the bucket. The bucket can be made private
+- **Admin auth** — HMAC-SHA256 signed, expiring session cookie (`HttpOnly`/`SameSite=Strict: 8h TTL, `Secure` when the request is HTTPS); login uses constant-time comparison + a fixed 250ms delay on every attempt (timing side-channel + brute-force throttling). Rate limiting is **two-tier** (`worker/lib/rateLimit.ts`, env wrapper `rateLimitShared.ts`): a per-isolate window that costs no I/O, plus a shared fixed-window counter in Postgres (`bump_rate_limit` RPC, table `rate_limit`, buckets are SHA-256 hashes so it is not an address log). Credential paths consult the shared counter on **every** attempt — measured 2026-10-21, twelve sequential login attempts spread over isolates produced zero local blocks, so the per-isolate window alone is effectively no protection here. High-frequency read paths consult it only after a local budget is spent, so ordinary search traffic performs no SQL. Endpoints that do real work per request (`/api/health`, `/api/dispatch`, `/api/dispatch/[name]`) use `rateLimitedStrict`, which enforces an explicit budget on the shared counter on **every** call — the per-isolate window is useless against a scraper that never repeats a request inside one isolate (measured 2026-10-22: 130 sequential requests to one endpoint all returned 200). A shared-counter error falls back to the local verdict rather than failing the request. The local map is capped at 5,000 keys. The edge half is **not attachable to this deployment**: the account owns no zones and `tgpc.pages.dev` is Cloudflare-owned, so a Cloudflare Rate Limiting rule needs a custom domain on an owned zone first
+- **Bindings arrive on `env` (F13)** — Pages passes `fetch(request, env, context)`, and the `DISPATCH` binding is a live object on that env, not serialised config. `envVal()` and `dispatchBucket()` (`worker/env.ts`) read it directly and return `null` when absent, so a binding-less deployment still starts, and every consumer degrades to a deliberate 503 rather than an unhandled throw
+- **Admin contacts lookup** — `/api/admin/contacts?reg=` returns base record + DG contact details only to a valid session (same cookie + rate limit); single SQL join via the management API (account PAT), reg allowlisted before interpolation, PII excluded from logs (reg-number audit line only); the `/admin` CONTACTS tab renders it, never cached (`no-store`)
+- **Responsive** — one component tree, CSS toggles between table and cards at 768px
 - **Connection status** — status pill (Busy/Live/Offline) with live clock
 - **Design** — TGPC brand palette only, machine-enforced by `npm run check:colors`
 
@@ -806,13 +788,13 @@ Job permissions: `actions: write`, `contents: write` (release upload).
 | `RELEASE_PASSWORD` | Password for the encrypted release zip |
 
 **Quality gates:**
-- `make check` is the local mirror of CI: it runs the eight gates (svelte-check, eslint, brand-color, unit tests, e2e typecheck, ruff, mypy, pytest-with-coverage) and exits non-zero if any fails. It deliberately does **not** chain them with `&&` — the usual reason to run it locally is "what exactly did I break?", and a first failure would hide the other seven. Each gate prints its own `ok`/`FAIL` line, and a failure prints the tail of that gate's output. It also compares the local `ruff`/`mypy` versions against the pins in `.github/workflows/ci.yml` (read from the file, never duplicated) and prints a note when they differ, because that skew is how a tree passes locally and fails CI. The two audit scans are excluded: they need the network and only fail once an advisory exists, so CI owns them.
-- `.github/workflows/ci.yml` is the only checks workflow (the separate `python.yml` and `ui.yml` were merged 2026-11; two entries bought nothing the filters did not already do). A single workflow can carry only one `paths:` trigger, so a `changes` job diffs the push — or the PR against its base — and sets `python` / `ui` outputs; the three real jobs run on those. It uses no extra action: `fetch-depth: 0` makes the base commit reachable and `git diff --name-only` is the whole implementation. An unusable base (new branch, force-push, all-zero sha) runs **every** job rather than none, because a skipped gate looks exactly like a passing one, and a change to `ci.yml` itself does the same.
-- The `ui` job runs on `ui/**` — ESLint + brand-color gate (`check:colors`) + svelte-check + the unit tests + a build + `npm audit --audit-level=high`. It defines **no** `PUBLIC_*` variables on purpose: they are declared non-static in `src/env.ts` and resolved at runtime, so the build needs none of them, and supplying placeholders in CI hid a real preview-build failure. Node comes from `ui/.node-version` (24.22.1 — the same file Cloudflare Pages reads) rather than a floating major, because the v3 build image defaults to Node 22.16.0, below Kit's `>=22.17` floor, and `engines` is ignored there (the default also emitted `EBADENGINE` on every deploy and is in LTS maintenance). Auto-deploys from `main` build `ui/`.
-- The `python` job runs on `tgpc/`, `tests/`, `scripts/`, or `pyproject.toml` — `ruff check`, `ruff format --check` (pinned 0.16.6, matching pre-commit), `mypy` over `tgpc/` (pinned 2.4.0), the full pytest suite with the coverage gate (75% of `tgpc/`, `pyproject.toml`), and a `pip-audit` dependency vulnerability scan. `scripts/**` is included because `tests/` covers the shipped helpers; without it a scripts-only change would skip the pytest run that guards it. Data freshness deliberately does **not** gate pushes: it is an operational condition, so `ui/e2e/smoke.spec.ts` asserts only the health *contract* (shape, not age) — freshness is the operator's job via the daily manual `make scrape`. (The former weekly k6 `load.yml` was removed 2026-09: agent-created, unread results. The 6-hourly `health.yml` freshness poll was removed 2026-10 for the same reason: manual scrape cadence made it pure noise. The 30-minute `uptime.yml` probe was removed 2026-11 on the same grounds — it alarmed through a GitHub issue nobody was watching, and lagged up to 30 minutes behind the failure it reported. `/api/health` is untouched: it still reports Supabase latency and `last_sync` age, and a browser visit is the check of record.)
+- `make check` is the local mirror of CI: it runs the seven gates (react eslint, brand-color, client + worker unit tests, the production build with the bundle budget, ruff, mypy, pytest-with-coverage) and exits non-zero if any fails. It deliberately does **not** chain them with `&&` — the usual reason to run it locally is "what exactly did I break?", and a first failure would hide the others. Each gate prints its own `ok`/`FAIL` line, and a failure prints the tail of that gate's output. It also compares the local `ruff`/`mypy` versions against the pins in `.github/workflows/ci.yml` (read from the file, never duplicated) and prints a note when they differ, because that skew is how a tree passes locally and fails CI. The two audit scans are excluded: they need the network and only fail once an advisory exists, so CI owns them.
+- `.github/workflows/ci.yml` is the only checks workflow (the separate `python.yml` and `ui.yml` were merged 2026-11; two entries bought nothing the filters did not already do). A single workflow can carry only one `paths:` trigger, so a `changes` job diffs the push — or the PR against its base — and sets `python` / `react` outputs; the real jobs run on those. It uses no extra action: `fetch-depth: 0` makes the base commit reachable and `git diff --name-only` is the whole implementation. An unusable base (new branch, force-push, all-zero sha) runs **every** job rather than none, because a skipped gate looks exactly like a passing one, and a change to `ci.yml` itself does the same.
+- The `react-ui` job runs on `react-ui/**` — ESLint + brand-color gate (`check:colors`) + `tsc -b` + the client (Vitest) and worker (`node:test`) unit tests + a production build (`vite build` plus the `_worker.js` bundle) + the bundle budget + `npm audit --audit-level=high`. It defines **no** variables or secrets on purpose: the client bakes none in and the Worker resolves them per request from the Pages project, so a build that needed a placeholder would hide exactly the failure this job exists to catch. Node comes from `react-ui/.node-version` (24.22.1 — the same file Cloudflare Pages reads) rather than a floating major. Auto-deploys from `main` build `react-ui/` into `dist/`.
+- The `python` job runs on `tgpc/`, `tests/`, `scripts/`, or `pyproject.toml` — `ruff check`, `ruff format --check` (pinned 0.16.6, matching pre-commit), `mypy` over `tgpc/` (pinned 2.4.0), the full pytest suite with the coverage gate (75% of `tgpc/`, `pyproject.toml`), and a `pip-audit` dependency vulnerability scan. `scripts/**` is included because `tests/` covers the shipped helpers; without it a scripts-only change would skip the pytest run that guards it. Data freshness deliberately does **not** gate pushes: it is an operational condition, so `react-ui/tests/e2e/app.spec.ts` asserts only the health *contract* (shape, not age) — freshness is the operator's job via the daily manual `make scrape`. (The former weekly k6 `load.yml` was removed 2026-09: agent-created, unread results. The 6-hourly `health.yml` freshness poll was removed 2026-10 for the same reason: manual scrape cadence made it pure noise. The 30-minute `uptime.yml` probe was removed 2026-11 on the same grounds — it alarmed through a GitHub issue nobody was watching, and lagged up to 30 minutes behind the failure it reported. `/api/health` is untouched: it still reports Supabase latency and `last_sync` age, and a browser visit is the check of record.)
 
 **Dependency updates:**
-`.github/dependabot.yml` opens grouped weekly PRs for minor + patch updates across `npm` (`/ui`), `pip` (root `pyproject.toml`) and `github-actions`, leaves majors as individual PRs, and caps open PRs at 5/3/3. Dependabot was removed 2026-09 in favour of manual bumps; it is back because the two audit gates (`pip-audit` in `.github/workflows/ci.yml`, `npm audit --audit-level=high` in `.github/workflows/ci.yml`) only fail **after** an advisory exists — the most expensive moment to upgrade — and they still run on every Dependabot PR, so a grouped bump cannot merge a known-vulnerable tree. `.github/workflows/dependabot-auto-merge.yml` then auto-merges every PR that passes the `gate` check — major, minor and patch — so no update waits for human review. `.github/workflows/dependabot-auto-close.yml` closes any Dependabot PR whose CI fails, so a breaking update never sits in the queue waiting for attention; Dependabot retries with newer versions next cycle. Together the two make dependency updates fully hands-off: success merges, failure disappears, and nothing lands on a human's plate.
+`.github/dependabot.yml` opens grouped weekly PRs for minor + patch updates across `npm` (`/react-ui`), `pip` (root `pyproject.toml`) and `github-actions`, leaves majors as individual PRs, and caps open PRs at 5/3/3. Dependabot was removed 2026-09 in favour of manual bumps; it is back because the two audit gates (`pip-audit` in `.github/workflows/ci.yml`, `npm audit --audit-level=high` in `.github/workflows/ci.yml`) only fail **after** an advisory exists — the most expensive moment to upgrade — and they still run on every Dependabot PR, so a grouped bump cannot merge a known-vulnerable tree. `.github/workflows/dependabot-auto-merge.yml` then auto-merges every PR that passes the `gate` check — major, minor and patch — so no update waits for human review. `.github/workflows/dependabot-auto-close.yml` closes any Dependabot PR whose CI fails, so a breaking update never sits in the queue waiting for attention; Dependabot retries with newer versions next cycle. Together the two make dependency updates fully hands-off: success merges, failure disappears, and nothing lands on a human's plate.
 
 ---
 
@@ -875,11 +857,32 @@ All tests use mocking (no real HTTP or Supabase calls). The `supabase` module is
 
 ### Frontend
 
-**Unit tests:** `ui/test:unit` runs `node --experimental-strip-types --test 'src/**/*.test.ts'` — 66 tests across 9 files: 18 in `auth.test.ts` (signed-cookie session creation/verification, constant-time comparison, the `isAuthed` fail-closed path with no secret), 9 in `searchUrl.test.ts` (URL ↔ search-state roundtrip), 8 in `recent.test.ts` (recently-viewed records), 8 in `searchLimits.test.ts` (every query path keeps its row cap), 6 in `exporters.test.ts` (CSV formula-injection guard), 5 each in `contacts.test.ts` and `gate.test.ts`, 4 in `fitToViewport.test.ts` (list-sizing arithmetic), 3 in `rateLimit.test.ts`. No test framework beyond Node's built-in runner.
+**Unit tests:** `react-ui` runs two suites under one command (`npm run test:unit`).
 
-**E2E tests:** `ui/test:e2e` runs the Playwright specs in `ui/e2e/` (chromium): smoke (shell + search flow + API locking), axe a11y (zero serious/critical violations, color-contrast excluded), a contrast-regression gate against `contrast-baseline.json`, mobile layout fingerprints at the iPhone-SE viewport, the admin drawer, and the URL-state roundtrip. `ui/test:e2e:update-baseline` refreshes the contrast baseline after intentional palette changes; `check:e2e` typechecks the specs. CI runs these in the `ci.yml` `e2e` job.
+- **Client (Vitest)** — 31 tests across 5 files: `tests/query.test.ts` (URL ↔ search-state roundtrip), `tests/api.test.ts` (every status mapping: 404/400/429 + `Retry-After`/5xx/throw), `tests/exporters.test.ts` (CSV formula-injection guard), `tests/dates.test.ts` (IST formatting) and `tests/dispatchNames.test.ts` (file-name validation).
+- **Worker (`node:test`)** — 82 tests across 12 files under `worker/`: signed-cookie session creation/verification and the `isAuthed` fail-closed path (`lib/auth.test.ts`), the two-tier limiter (`lib/rateLimit.test.ts`), the edge cache, the record contract (`lib/db/records.test.ts`, `lib/publicRow.test.ts`), dispatch-name and listing rules, DG contact mapping, IST timestamps, the API router (404/405/HEAD, dynamic segments, security headers — `router.test.ts`), and the session-gated admin links endpoint (`routes/adminLinks.test.ts`).
 
-The site is a public portal, so most specs run unauthenticated; the admin surface is login-first, so the suite authenticates for it: `e2e/auth.setup.ts` logs in once via `E2E_ADMIN_SECRET` (CI repo secret, same value as Pages `ADMIN_SECRET`) into `e2e/.auth.json` (gitignored), and the admin-flow specs run on that session. Without the secret, those specs skip on gated targets while `e2e/gate.spec.ts` still asserts the unauthenticated contract (302 → /admin, 403 APIs) with a fresh context. Local `vite dev` stays open, so everything runs there except the gate specs and the credential-dependent API tests.
+The worker tests import the same `.ts` sources the bundle is built from (no
+build step, no framework: Node's built-in runner strips the types), so a route
+handler is exercised exactly as it ships.
+
+**E2E tests:** `react-ui/tests/e2e/` (Playwright, desktop + Pixel 5 projects,
+against the Vite dev server whose `/api/*` proxy serves the live read API):
+shell/stats strip, search + URL roundtrip, a two-character query explanation,
+category chip, column sorting, profile drawer with photo, back-button restore,
+notices with working PDF links and a shareable year filter, the dispatch
+listing, the locked admin gate (renders locked; rejects a wrong key), unknown-
+path fallback and a deep link, plus axe a11y (zero serious/critical violations
+on every page in light and dark, results and drawer included). On demand
+(`npm run test:e2e`), never in the push gate — the upstream is a shared
+resource.
+
+**Gate contract:** `react-ui/tests/gate/gate.spec.ts` runs against a **deployed**
+origin (`npx playwright test --config=playwright.gate.config.ts`, baseURL
+`PROD_URL ?? https://tgpc.pages.dev`) with a fresh context: the public pages and
+data endpoints must answer, and `/api/usage`, `/api/admin/links` and
+`/api/admin/contacts` must answer 403 without a session. CI runs this in the
+`ci.yml` `e2e` job.
 
 ---
 
@@ -889,7 +892,7 @@ The site is a public portal, so most specs run unauthenticated; the admin surfac
 
 **Python** (root, via `astral-sh/ruff-pre-commit` v0.16.6): `ruff check --fix` + `ruff-format` on changed Python files.
 
-**UI** (local hooks, run from `ui/`): `ui-eslint` (ESLint flat config, 0 errors), `ui-svelte-check` (svelte-check), and `ui-check-colors` (brand-color gate, `npm run check:colors`) on changed Svelte/TS/JS files. `requirements`: a `node`/`npm` install is expected on the dev machine.
+**Frontend** (local hooks, run from `react-ui/`): `react-eslint` (ESLint flat config, 0 errors), `react-typecheck` (`tsc -b`) and `react-check-colors` (brand-color gate, `npm run check:colors`) on changed client/worker/script files. `requirements`: a `node`/`npm` install is expected on the dev machine.
 
 No Black, no trailing-whitespace, or end-of-file-fixer hooks.
 
@@ -899,7 +902,7 @@ No Black, no trailing-whitespace, or end-of-file-fixer hooks.
 
 | Component | Method | URL |
 |---|---|---|---|
-| Frontend | Cloudflare Pages (auto-deploy from `main`, builds `ui/`) | `https://tgpc.pages.dev` |
+| Frontend | Cloudflare Pages (auto-deploy from `main`, root `react-ui/`, output `dist/`) | `https://tgpc.pages.dev` |
 | CI/CD | GitHub Actions (manual trigger) | `github.com/tgpc-org/tgpc/actions` |
 | Data download | GitHub Release | Tag `rphjson`, file `rph.json` |
 
@@ -908,5 +911,5 @@ No Black, no trailing-whitespace, or end-of-file-fixer hooks.
 ## See Also
 
 - `DESIGN.md` — design rationale, failure posture and decision log
-- `ui/src/lib/BrandColors.md` — mandatory palette and enforcement notes
+- `react-ui/BrandColors.md` — mandatory palette and enforcement notes
 - `README.md` — Project overview and quick-start
