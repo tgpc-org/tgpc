@@ -1,10 +1,11 @@
 @import 'tailwindcss';
 
-/* Tailwind v4 preflight puts `isolation: isolate` on #root, which traps the
-   sticky header's z-50 inside #root's stacking context — the Radix drawer
-   portal (a body-level sibling) then paints its overlay over the header.
-   The earlier live shell had no such isolation and its header sits above
-   the drawer overlay, so drop it. */
+/* The mount node must not create a stacking context. `isolation: isolate`
+   here would trap the sticky header's z-50 inside #root, so the Radix drawer
+   portal (a body-level sibling) paints its overlay over the header — the
+   earlier live shell's header sits above that overlay. Pinned as a rule, not
+   left to a markup class, so removing the class cannot silently reintroduce
+   the bug. */
 #root {
   isolation: auto;
 }
