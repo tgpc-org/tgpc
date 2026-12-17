@@ -1,13 +1,12 @@
 /**
- * Site header — a faithful port of the earlier live shell
- * from the earlier live shell: tri-colour wordmark, Live/Busy/Offline
- * status pill with a ticking clock, the registry stats strip, and the
- * Search / Notices / Dispatch List tabs with the green slider underline.
+ * Site header: tri-colour wordmark, Live/Busy/Offline status pill with a
+ * ticking clock, the registry stats strip, and the Search / Notices / Dispatch
+ * List tabs with the green slider underline.
  *
- * Stats are polled every 60s from `/api/stats` (the old realtime channel is
- * gone); the freshness label ticks with the poll. The theme toggle flips
- * the `.dark` class the `--t-*` tokens key off and persists to
- * `localStorage` (`tgpc-theme`, the old site's key).
+ * Stats are polled every 60s from `/api/stats`; the freshness label ticks with
+ * the poll. The theme toggle flips the `.dark` class the `--t-*` tokens key off
+ * and persists to `localStorage` (`tgpc-theme`, read pre-paint by
+ * `/mode-init.js`).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MoonIcon, SunIcon } from '@phosphor-icons/react';
@@ -86,7 +85,7 @@ export default function Header() {
 
   // Stats snapshot: first load, then a 60s poll. A failed poll with no
   // payload yet reads Offline; a failed poll after a good one keeps the
-  // last numbers on screen (the old shell's SSR behaviour).
+  // last numbers on screen.
   const loadSnapshot = useCallback(async () => {
     const payload = await getStats();
     if (!payload) {

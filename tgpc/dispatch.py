@@ -3,7 +3,7 @@ Dispatch-list sync: council page -> R2 `dispatch/` prefix.
 
 The council publishes one PDF per dispatch date at
 `/site/dispatchListOfRegCert`, but the portal only serves what it finds in the
-bucket (`dispatch/` prefix, see `ui/src/routes/api/dispatch/+server.ts`), so a
+bucket (`dispatch/` prefix, see `react-ui/worker/routes/dispatchFile.ts`), so a
 list the council has published is invisible until its PDF is copied into R2.
 
 This module is that copy step and nothing else: fetch the page, normalise every
@@ -43,7 +43,7 @@ SOURCE_HOST = "https://pharmacycouncil.telangana.gov.in"
 DISPATCH_PAGE = f"{SOURCE_HOST}/site/dispatchListOfRegCert"
 
 # R2 key prefix every dispatch PDF lives under (must match DISPATCH_PREFIX in
-# ui/src/lib/dispatchNames.ts).
+# react-ui/worker/lib/shared/dispatchNames.ts).
 R2_PREFIX = "dispatch/"
 
 # Smallest plausible dispatch PDF. A council list is tens of KB; anything under

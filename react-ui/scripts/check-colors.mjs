@@ -65,7 +65,7 @@ for (const file of walk(SRC)) {
 if (offenders.length > 0) {
   console.error(`Brand colours: ${offenders.length} offender(s) — not on the sanctioned palette:`);
   for (const o of offenders) console.error(`  ${o}`);
-  console.error('\nPalette: ../ui/src/lib/BrandColors.md');
+  console.error('\nPalette: BrandColors.md');
   process.exit(1);
 }
 console.log('Brand colours: ok');

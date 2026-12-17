@@ -1,7 +1,6 @@
 /**
- * CSV/PDF export of the visible result set. Ported from
- * `../../ui/src/lib/exporters.ts`, including its hardening: raw query/refiner
- * text must not be able to split `#`-comment rows (CR/LF), CSV cells starting
+ * CSV/PDF export of the visible result set, hardened: raw query/refiner text
+ * must not be able to split `#`-comment rows (CR/LF), CSV cells starting
  * with a formula character get a `'` prefix so spreadsheets treat them as text,
  * and filenames are flattened.
  *

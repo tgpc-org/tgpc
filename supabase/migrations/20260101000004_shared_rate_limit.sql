@@ -4,13 +4,12 @@
 -- Why the database and not Cloudflare KV: the primary fix (an edge Rate
 -- Limiting rule) needs a zone, and this deployment has none - it is served
 -- from `tgpc.pages.dev`, which is Cloudflare-owned. A KV binding was the next
--- option, but bindings are unreachable from application code here:
--- adapter-cloudflare v8 does not pass `platform` to `server.respond`, so
--- `event.platform` is undefined in production and only `$app/env` values are
--- resolvable (see ui/src/lib/server/appEnv.ts and F13 in the audit record).
--- The Supabase service key is already resolved through `$app/env` and is
--- proven working in production, so it is the only shared, atomic store
--- available without new credentials.
+-- option, but at the time the framework adapter did not hand the bindings to
+-- the server entry, so the Pages project's bindings were unreachable from
+-- application code (audit F13; the plain Worker reads `env` directly and no
+-- longer needs this workaround). The Supabase service key was already
+-- resolvable in production, so it was the only shared, atomic store available
+-- without new credentials.
 --
 -- The credential limiter consults this on every attempt (volume is inherently
 -- tiny). The high-frequency public limiter only consults it once an isolate's

@@ -96,5 +96,5 @@ The site ships a theme toggle (header, `src/components/Header.tsx` + the pre-pai
 - Components reference tokens as `var(--t-bg)` (inline styles) or
   `bg-[var(--t-bg)]` (Tailwind arbitrary values) — never raw neutrals.
 - Preference persists in `localStorage` (`tgpc-theme`), defaulting to the OS
-  scheme; a CSP-nonce'd guard in `app.html` applies it pre-paint (no flash).
+  scheme; `/mode-init.js` (loaded in `index.html`) applies it pre-paint (no flash).
 - Exports (CSV/PDF/email) intentionally stay light — they are print artifacts.

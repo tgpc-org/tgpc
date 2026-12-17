@@ -2,9 +2,8 @@
  * Boundary between database rows and the UI's `PharmacistRecord`.
  *
  * PostgREST hands back `unknown` JSON. Casting it straight to
- * `PharmacistRecord` (the old behaviour) made the type a promise nobody
- * checked: a renamed column or a new category value sailed through and broke
- * rendering silently. This module is the one place that turns a row into a
+ * `PharmacistRecord` makes the type a promise nobody checks: a renamed column
+ * or a new category value sails through and breaks rendering silently. This module is the one place that turns a row into a
  * record, and it refuses rows that do not match the contract.
  *
  * Pure module (no bindings, no fetch), so `node --test` can import it.

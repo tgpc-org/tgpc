@@ -8,7 +8,7 @@
  * mistake this app must not make.
  *
  * Requests go to relative `/api/...` paths. In development `vite.config.ts`
- * proxies them to the deployed portal; at a real cutover they are same-origin.
+ * proxies them to the deployed portal; in production they are same-origin.
  */
 
 import type {
@@ -50,8 +50,8 @@ const MAX_QUERY_LENGTH = 200;
 
 /**
  * Strip characters that could alter a PostgREST filter expression or create
- * pathological LIKE patterns. Mirrors the live client (`ui/src/lib/api.ts`),
- * because the server re-validates but the two must agree on what is sent.
+ * pathological LIKE patterns. The server re-validates with the same rules, but
+ * the two must agree on what is sent.
  */
 export function validateQuery(raw: string): string {
   const trimmed = raw.trim();
@@ -79,7 +79,7 @@ export function sortByRegistration(data: PharmacistRecord[]): PharmacistRecord[]
   });
 }
 
-/** Relevance ranking, mirroring the live client so both order results alike. */
+/** Relevance ranking — kept in step with the server's ordering. */
 export function rankRecords(data: PharmacistRecord[], q: string): PharmacistRecord[] {
   const qq = q.toLowerCase();
   const score = (r: PharmacistRecord): number => {

@@ -1,9 +1,8 @@
 /**
- * Notices page — a port of the earlier live page: underline search,
- * year chips with counts, desktop date/title grid with notice-link chips
- * (PDFs get the red tint + dot from app.css), mobile cards, and the list
- * fitted to the space above the fixed footer. Year/search also mirror to
- * the URL (`?year=&q=`) so a view is shareable.
+ * Notices page: underline search, year chips with counts, desktop date/title
+ * grid with notice-link chips (PDFs get the red tint + dot from app.css), mobile
+ * cards, and the list fitted to the space above the fixed footer. Year/search
+ * also mirror to the URL (`?year=&q=`) so a view is shareable.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { MagnifyingGlassIcon, XIcon } from '@phosphor-icons/react';

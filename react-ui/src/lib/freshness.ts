@@ -1,7 +1,6 @@
 /**
- * Snapshot freshness — mirrors the production module in ../../ui/src/lib/freshness.ts
- * (fresh < 36h, aging >= 36h, stale >= 72h). The prototype only ever knows an
- * hour count, so this variant takes hours instead of an ISO timestamp.
+ * Snapshot freshness — fresh < 36h, aging >= 36h, stale >= 72h. The API reports
+ * an hour count, so this takes hours instead of an ISO timestamp.
  */
 export type FreshnessState = 'unknown' | 'fresh' | 'aging' | 'stale';
 

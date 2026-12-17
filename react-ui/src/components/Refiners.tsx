@@ -1,8 +1,7 @@
 /**
- * Result filters — unified here with the desktop results table, hidden
- * behind a toggle on mobile until a search has produced rows. A faithful
- * port of the earlier live refiner panel: RPC / name / father name inputs,
- * pill segmented controls for gender and status (Inactive carries brand
+ * Result filters — unified here with the desktop results table, hidden behind
+ * a toggle on mobile until a search has produced rows: RPC / name / father name
+ * inputs, pill segmented controls for gender and status (Inactive carries brand
  * red), and the calendar DatePicker for valid-till. The panel border turns
  * brand green while any filter is active.
  */

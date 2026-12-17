@@ -1,7 +1,7 @@
 /**
- * Desktop results table — a port of the earlier live table: 52px
- * photo column with initials fallback, link-styled RPC button, category
- * dot, tinted status pill, sticky header inside a fit-to-viewport scroller.
+ * Desktop results table: 52px photo column with initials fallback, link-styled
+ * RPC button, category dot, tinted status pill, sticky header inside a
+ * fit-to-viewport scroller.
  */
 import { CATEGORY_COLORS } from '../lib/colors';
 import type { PharmacistRecord } from '../lib/types';
