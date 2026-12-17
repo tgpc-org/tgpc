@@ -1,13 +1,14 @@
 /**
- * Notices page: underline search, year chips with counts, desktop date/title
- * grid with notice-link chips (PDFs get the red tint + dot from app.css), mobile
- * cards, and the list fitted to the space above the fixed footer. Year/search
- * also mirror to the URL (`?year=&q=`) so a view is shareable.
+ * Notices page: visible page header, underline search, year chips with counts,
+ * desktop date/title grid and mobile cards. The list fits the space above the
+ * fixed footer, and year/search mirror to the URL (`?year=&q=`).
  */
 import { useEffect, useMemo, useState } from 'react';
-import { MagnifyingGlassIcon, XIcon } from '@phosphor-icons/react';
+import PageHeader from '../components/PageHeader';
+import SearchField from '../components/SearchField';
 import YearTabs from '../components/YearTabs';
 import LoadError from '../components/LoadError';
+import EmptyState from '../components/EmptyState';
 import { fetchNotices, type ApiFailure } from '../lib/api';
 import { MONTHS } from '../lib/dates';
 import { useFitToViewport } from '../lib/fitToViewport';
@@ -31,18 +32,23 @@ function LinkChips({ links }: { links?: NoticeLink[] }) {
   }
   return (
     <>
-      {links.map((link, i) => (
-        <a
-          key={i}
-          href={link.url}
-          target="_blank"
-          rel="noopener"
-          className={`notice-link rounded px-2.5 py-1.5 text-[0.75rem] font-semibold no-underline ${isPdf(link.url) ? 'is-pdf' : ''}`}
-        >
-          {isPdf(link.url) ? <span className="notice-dot" aria-hidden="true" /> : null}
-          {link.label}
-        </a>
-      ))}
+      {links.map((link, i) => {
+        const pdf = isPdf(link.url);
+        return (
+          <a
+            key={i}
+            href={link.url}
+            target="_blank"
+            rel="noopener"
+            title="Opens in a new tab"
+            aria-label={`${link.label}${pdf ? ' (PDF)' : ''} — opens in a new tab`}
+            className={`notice-link rounded-lg px-2.5 py-1.5 text-[0.8rem] font-semibold no-underline transition-colors ${pdf ? 'is-pdf' : ''}`}
+          >
+            {pdf ? <span className="notice-dot" aria-hidden="true" /> : null}
+            {link.label}
+          </a>
+        );
+      })}
     </>
   );
 }
@@ -93,51 +99,38 @@ export default function Notices() {
   const activeYear = year && years.some((y) => y.year === year) ? year : (years[0]?.year ?? '');
 
   const filtered = useMemo(() => {
-    const q = query.toLowerCase();
+    const q = query.trim().toLowerCase();
     return (notices ?? []).filter((n) => {
       if (!activeYear || yearOf(n.date) !== activeYear) return false;
       if (!q) return true;
-      return n.title.toLowerCase().includes(q) || fmtDate(n.date).toLowerCase().includes(q);
+      return (
+        n.title.toLowerCase().includes(q) ||
+        fmtDate(n.date).toLowerCase().includes(q) ||
+        (n.links ?? []).some((l) => l.label.toLowerCase().includes(q))
+      );
     });
   }, [notices, activeYear, query]);
 
   const loading = notices === null && error === null;
+  const countLabel = loading ? 'Loading…' : `${filtered.length.toLocaleString('en-IN')} notice${filtered.length === 1 ? '' : 's'}`;
 
   return (
     <div className="space-y-4">
-      <h1 className="sr-only">TGPC notices and circulars</h1>
+      <PageHeader
+        title="Notices & circulars"
+        description="Council notices, circulars and linked documents, grouped by year."
+        meta={countLabel}
+      />
 
-      <div className="flex items-center gap-2">
-        <div className="relative flex-1">
-          <MagnifyingGlassIcon
-            size={16}
-            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#9ca3af]"
-            aria-hidden="true"
-          />
-          <label htmlFor="notice-search" className="sr-only">
-            Search notices
-          </label>
-          <input
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+        <div className="min-w-0 flex-1">
+          <SearchField
             id="notice-search"
-            type="text"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search notices"
-            aria-label="Search notices"
-            autoComplete="off"
-            className="w-full border-b-2 border-[var(--t-border)] bg-transparent py-1.5 pl-9 pr-9 text-[0.95rem] outline-none transition-colors focus:border-[#00cc66] max-sm:text-base"
+            onChange={setQuery}
+            placeholder="Search notices by title, date or link label"
+            label="Search notices"
           />
-          {query ? (
-            <button
-              type="button"
-              onClick={() => setQuery('')}
-              aria-label="Clear search"
-              className="absolute right-2 top-1/2 flex h-5 w-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-none transition-colors"
-              style={{ background: 'var(--t-surface)', color: 'var(--t-muted)' }}
-            >
-              <XIcon size={12} aria-hidden="true" />
-            </button>
-          ) : null}
         </div>
       </div>
 
@@ -156,9 +149,26 @@ export default function Notices() {
           onRetry={() => setAttempt((n) => n + 1)}
         />
       ) : filtered.length === 0 ? (
-        <p className="py-8 text-center text-[0.85rem]" style={{ color: 'var(--t-muted)' }}>
-          No notices
-        </p>
+        <EmptyState
+          title={query.trim() ? `No notices match “${query.trim()}”` : 'No notices for this year'}
+          detail={
+            query.trim()
+              ? 'Try a shorter search, check another year, or clear the search.'
+              : 'Choose a different year above.'
+          }
+          action={
+            query.trim() ? (
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                className="rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-[rgba(0,204,102,0.14)]"
+                style={{ borderColor: 'rgba(0,204,102,0.35)', color: 'var(--t-ink)' }}
+              >
+                Clear search
+              </button>
+            ) : undefined
+          }
+        />
       ) : (
         <div
           ref={boxRef}
@@ -167,17 +177,17 @@ export default function Notices() {
         >
           <div className="hidden md:block">
             <div
-              className="items-center border-b py-1.5 text-[0.7rem] font-semibold uppercase text-[var(--t-muted)]"
+              className="items-center border-b py-2 text-xs font-semibold uppercase text-[var(--t-muted)]"
               style={{
                 display: 'grid',
-                gridTemplateColumns: '96px 1fr',
+                gridTemplateColumns: '112px 1fr',
                 gap: 12,
                 borderColor: 'var(--t-border-soft)',
                 letterSpacing: '0.5px',
               }}
             >
               <span>Date</span>
-              <span>Title / Description &amp; links</span>
+              <span>Title / description &amp; links</span>
             </div>
             {filtered.map((n, i) => (
               <div
@@ -185,7 +195,7 @@ export default function Notices() {
                 className="text-[0.875rem]"
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: '96px 1fr',
+                  gridTemplateColumns: '112px 1fr',
                   columnGap: 12,
                   rowGap: 6,
                   alignItems: 'start',
@@ -194,7 +204,7 @@ export default function Notices() {
                 }}
               >
                 <span className="tabular-nums text-[var(--t-muted)]">{fmtDate(n.date)}</span>
-                <span style={{ minWidth: 0 }}>{n.title}</span>
+                <span className="text-[var(--t-ink)]" style={{ minWidth: 0 }}>{n.title}</span>
                 <span aria-hidden="true" />
                 <span className="flex flex-wrap items-center gap-1.5" style={{ minWidth: 0 }}>
                   <LinkChips links={n.links} />
@@ -203,13 +213,17 @@ export default function Notices() {
             ))}
           </div>
 
-          <div className="space-y-1 md:hidden">
+          <div className="space-y-2 md:hidden">
             {filtered.map((n, i) => (
-              <div key={i} className="border-b border-[var(--t-surface)] py-2.5">
-                <div className="text-[0.75rem] tabular-nums text-[var(--t-muted)]">{fmtDate(n.date)}</div>
-                <div className="mt-0.5 text-[0.875rem]">{n.title}</div>
+              <div
+                key={i}
+                className="rounded-xl border border-[var(--t-border)] p-3"
+                style={{ background: 'var(--t-surface-3)' }}
+              >
+                <div className="text-xs tabular-nums text-[var(--t-muted)]">{fmtDate(n.date)}</div>
+                <div className="mt-0.5 text-[0.875rem] font-medium text-[var(--t-ink)]">{n.title}</div>
                 {n.links?.length ? (
-                  <div className="mt-1 flex flex-wrap gap-1.5">
+                  <div className="mt-2 flex flex-wrap gap-1.5">
                     <LinkChips links={n.links} />
                   </div>
                 ) : null}
