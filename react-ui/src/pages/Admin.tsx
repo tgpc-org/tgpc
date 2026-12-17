@@ -1,16 +1,22 @@
 /**
  * Admin: centered password login (show/hide + Unlock), ADMIN / USAGE /
- * INTERNAL LINKS / CONTACTS text tabs with LOGOUT at right, usage service
- * tables with Refresh + "Updated …" in IST, server-only link groups with
- * Copy/Open, and contact lookup tables (renewal_validity excluded, labels via
- * CONTACT_LABELS).
+ * INTERNAL LINKS / CONTACTS tabs with Logout, usage service tables with
+ * Refresh + "Updated …" in IST, server-only link groups with Copy/Open, and
+ * contact lookup tables (renewal_validity excluded, labels via CONTACT_LABELS).
  *
  * This is a static SPA, so links come from the session-gated
  * `GET /api/admin/links` endpoint rather than an SSR payload — same
  * server-only guarantee, same session gate.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { EyeIcon, EyeSlashIcon } from '@phosphor-icons/react';
+import {
+  ArrowSquareOutIcon,
+  ArrowClockwiseIcon,
+  CopyIcon,
+  EyeIcon,
+  EyeSlashIcon,
+  LockKeyIcon,
+} from '@phosphor-icons/react';
 import {
   adminLogin,
   adminLogout,
@@ -53,12 +59,15 @@ function loginMessage(result: AdminResult): string {
   }
 }
 
-const PROFILE_BOX =
-  'mb-5 overflow-hidden rounded-lg border border-[var(--t-border)]';
+const PROFILE_BOX = 'card overflow-hidden';
 const PROFILE_HEAD =
-  'border-b border-[var(--t-border)] bg-[var(--t-surface-2)] px-3 py-2 text-sm font-semibold';
+  'border-b border-[var(--t-border)] bg-[var(--t-surface-2)] px-4 py-2.5 text-sm font-semibold text-[var(--t-ink)]';
 const ERROR_CHIP =
-  'mb-4 inline-block rounded bg-[rgba(239,68,68,0.12)] px-2 py-1 text-xs text-[var(--t-ink)]';
+  'inline-block rounded-lg border px-2.5 py-1.5 text-xs font-medium text-[var(--t-ink)]';
+const ERROR_CHIP_STYLE = {
+  background: 'rgba(239,68,68,0.1)',
+  borderColor: 'rgba(239,68,68,0.28)',
+};
 
 export default function Admin() {
   const [auth, setAuth] = useState<AuthState>('checking');
@@ -112,11 +121,11 @@ export default function Admin() {
 
   if (auth === 'checking') {
     return (
-      <div className="py-16 text-center" aria-busy="true">
-        <h1 className="mb-1 text-2xl font-bold">Admin</h1>
-        <div className="mx-auto mt-6 max-w-xs space-y-3">
-          <div className="h-9 animate-pulse rounded bg-[var(--t-surface)]" />
-          <div className="h-9 animate-pulse rounded bg-[var(--t-surface)]" />
+      <div className="flex flex-col items-center py-20" aria-busy="true">
+        <h1 className="text-3xl font-bold tracking-tight text-[var(--t-ink)]">Admin</h1>
+        <div className="mt-8 w-full max-w-sm space-y-3">
+          <div className="skeleton h-11 animate-pulse" />
+          <div className="skeleton h-11 animate-pulse" />
         </div>
       </div>
     );
@@ -124,112 +133,108 @@ export default function Admin() {
 
   if (auth === 'locked') {
     return (
-      <div className="py-16 text-center">
-        <h1 className="mb-1 text-2xl font-bold">Admin</h1>
-        <form onSubmit={signIn} className="mx-auto max-w-xs">
-          <div className="flex items-center gap-2 rounded border border-[var(--t-border)] bg-[var(--t-bg)] focus-within:border-[#00cc66]">
-            <label htmlFor="admin-password" className="sr-only">
-              Password
-            </label>
-            <input
-              id="admin-password"
-              type={show ? 'text' : 'password'}
-              value={secret}
-              onChange={(e) => setSecret(e.target.value)}
-              placeholder="Password"
-              disabled={signingIn}
-              autoComplete="current-password"
-              className="min-w-0 flex-1 border-none bg-transparent px-3 py-1.5 text-sm outline-none"
-            />
-            <button
-              type="button"
-              onClick={() => setShow((s) => !s)}
-              className="shrink-0 px-2 py-1 text-sm text-[var(--t-muted)] hover:text-[#00cc66]"
-              aria-label={show ? 'Hide password' : 'Show password'}
-              tabIndex={-1}
-            >
-              {show ? (
-                <EyeSlashIcon size={16} aria-hidden="true" />
-              ) : (
-                <EyeIcon size={16} aria-hidden="true" />
-              )}
-            </button>
-          </div>
-          <button
-            type="submit"
-            disabled={signingIn}
-            aria-busy={signingIn}
-            className="mt-2 w-full rounded bg-[#00cc66] px-4 py-2 text-sm font-semibold transition-opacity hover:opacity-90 disabled:opacity-50"
-            style={{ color: 'var(--t-ink)' }}
+      <div className="flex flex-col items-center py-12 sm:py-16">
+        <div className="card w-full max-w-sm p-6 sm:p-8">
+          <div
+            className="mx-auto grid h-12 w-12 place-items-center rounded-2xl"
+            style={{ background: 'rgba(0,204,102,0.14)', color: 'var(--t-ink)' }}
+            aria-hidden="true"
           >
-            {signingIn ? 'Checking...' : 'Unlock'}
-          </button>
-          {loginError && (
-            <p role="status" className={ERROR_CHIP + ' mt-2 inline-block'}>
-              {loginError}
-            </p>
-          )}
-        </form>
+            <LockKeyIcon size={22} />
+          </div>
+          <h1 className="mt-4 text-center text-2xl font-bold tracking-tight text-[var(--t-ink)]">Admin</h1>
+          <p className="mt-1 text-center text-sm text-[var(--t-muted)]">
+            Staff access to usage, internal links and contact lookup.
+          </p>
+          <form onSubmit={signIn} className="mt-6">
+            <label htmlFor="admin-password" className="type-label">
+              Staff password
+            </label>
+            <div className="relative mt-1.5">
+              <input
+                id="admin-password"
+                type={show ? 'text' : 'password'}
+                value={secret}
+                onChange={(e) => setSecret(e.target.value)}
+                placeholder="Enter password"
+                disabled={signingIn}
+                autoComplete="current-password"
+                className="input pr-12"
+              />
+              <button
+                type="button"
+                onClick={() => setShow((s) => !s)}
+                className="absolute right-1 top-1/2 grid h-10 w-10 -translate-y-1/2 cursor-pointer place-items-center rounded-lg border-none bg-transparent text-[var(--t-muted)] transition-colors hover:bg-[var(--t-surface)] hover:text-[var(--t-ink)]"
+                aria-label={show ? 'Hide password' : 'Show password'}
+              >
+                {show ? (
+                  <EyeSlashIcon size={17} aria-hidden="true" />
+                ) : (
+                  <EyeIcon size={17} aria-hidden="true" />
+                )}
+              </button>
+            </div>
+            <button
+              type="submit"
+              disabled={signingIn}
+              aria-busy={signingIn}
+              className="btn btn-primary mt-4 w-full"
+            >
+              {signingIn ? 'Checking…' : 'Unlock'}
+            </button>
+            {loginError && (
+              <p role="status" className={`${ERROR_CHIP} mt-3 w-full text-center`} style={ERROR_CHIP_STYLE}>
+                {loginError}
+              </p>
+            )}
+          </form>
+        </div>
       </div>
     );
   }
 
-  const tabBtn = (id: Tab) => ({
-    onClick: () => setTab(id),
-    style: {
-      textDecoration: 'none' as const,
-      padding: '2px 4px',
-      fontWeight: 700 as const,
-      color: tab === id ? '#00cc66' : 'var(--t-muted)',
-      whiteSpace: 'nowrap' as const,
-      cursor: 'pointer' as const,
-      border: 'none',
-      background: 'transparent',
-    },
-  });
+  const TABS: Array<{ id: Tab; label: string }> = [
+    { id: 'usage', label: 'Usage' },
+    { id: 'links', label: 'Internal links' },
+    { id: 'contacts', label: 'Contacts' },
+  ];
 
   return (
-    <div>
-      <div className="flex items-center justify-between pb-1">
-        <div className="flex items-center gap-0.5" style={{ fontSize: '0.7rem', paddingBottom: 3 }}>
-          <button
-            type="button"
-            style={{
-              textDecoration: 'none',
-              padding: '2px 4px',
-              fontWeight: 700,
-              color: '#ef4444',
-              whiteSpace: 'nowrap',
-              cursor: 'default',
-              border: 'none',
-              background: 'transparent',
-            }}
-          >
-            ADMIN
-          </button>
-          <span style={{ color: 'var(--t-border-soft)', fontWeight: 300, padding: 0, userSelect: 'none' }}>—</span>
-          <button type="button" {...tabBtn('usage')}>
-            USAGE
-          </button>
-          <span style={{ color: 'var(--t-border-soft)', fontWeight: 300, padding: 0, userSelect: 'none' }}>/</span>
-          <button type="button" {...tabBtn('links')}>
-            INTERNAL LINKS
-          </button>
-          <span style={{ color: 'var(--t-border-soft)', fontWeight: 300, padding: 0, userSelect: 'none' }}>/</span>
-          <button type="button" {...tabBtn('contacts')}>
-            CONTACTS
-          </button>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="type-label flex items-center gap-1.5">
+            <span className="h-1.5 w-1.5 rounded-full" style={{ background: '#ef4444' }} aria-hidden="true" />
+            Staff tools
+          </p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-[var(--t-ink)] sm:text-3xl">Admin</h1>
         </div>
-        <button
-          type="button"
-          onClick={() => void signOut()}
-          className="shrink-0 rounded border border-[var(--t-border)] px-3 py-1.5 text-xs font-semibold text-[var(--t-muted)] transition-colors hover:bg-[var(--t-surface-2)] hover:text-[#ef4444]"
-        >
-          LOGOUT
+        <button type="button" onClick={() => void signOut()} className="btn btn-outline">
+          Log out
         </button>
       </div>
 
-      <div className="mt-2">
+      <div
+        className="-mx-1 flex gap-1 overflow-x-auto px-1"
+        role="group"
+        aria-label="Admin sections"
+      >
+        <div className="segmented inline-flex w-auto">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              aria-pressed={tab === t.id}
+              onClick={() => setTab(t.id)}
+              className="segmented-btn flex-none px-4"
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div>
         {tab === 'usage' && <UsagePanel />}
         {tab === 'links' && <LinksPanel />}
         {tab === 'contacts' && <ContactsPanel />}
@@ -266,18 +271,9 @@ function UsagePanel() {
   }, [load]);
 
   return (
-    <section aria-label="Service usage">
-      <div className="mb-2 flex items-center justify-end whitespace-nowrap">
-        <button
-          type="button"
-          onClick={() => void load()}
-          disabled={state === 'loading'}
-          className="shrink-0 rounded bg-[#00cc66] px-3 py-1.5 text-xs font-semibold transition-opacity hover:opacity-90 disabled:opacity-50"
-          style={{ color: 'var(--t-ink)' }}
-        >
-          {state === 'loading' ? 'Loading...' : 'Refresh'}
-        </button>
-        <span className="ml-1 text-xs text-[var(--t-muted)]">
+    <section aria-label="Service usage" className="space-y-4">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <span className="text-xs text-[var(--t-muted)]">
           {report?.generated_at
             ? `Updated ${new Date(report.generated_at).toLocaleString('en-IN', {
                 timeZone: 'Asia/Kolkata',
@@ -290,54 +286,67 @@ function UsagePanel() {
               })}`
             : ''}
         </span>
+        <button
+          type="button"
+          onClick={() => void load()}
+          disabled={state === 'loading'}
+          className="btn btn-primary"
+        >
+          <ArrowClockwiseIcon size={15} aria-hidden="true" />
+          {state === 'loading' ? 'Loading…' : 'Refresh'}
+        </button>
       </div>
 
       {report?.missing_vars?.length ? (
         <div
-          className="mb-4 rounded border px-3 py-2 text-xs text-[var(--t-ink)]"
-          style={{ background: 'rgba(239,68,68,0.12)', borderColor: 'rgba(239,68,68,0.35)' }}
+          className="rounded-xl border px-3.5 py-2.5 text-xs text-[var(--t-ink)]"
+          style={{ background: 'rgba(239,68,68,0.1)', borderColor: 'rgba(239,68,68,0.3)' }}
         >
           <strong>Note:</strong> Some credentials are not configured as Cloudflare Pages environment
-          variables: {report.missing_vars.join(', ')}. Set them in the Cloudflare dashboard for
-          live data.
+          variables: {report.missing_vars.join(', ')}. Set them in the Cloudflare dashboard for live
+          data.
         </div>
       ) : null}
 
-      {state === 'error' ? <div className={ERROR_CHIP}>{error}</div> : null}
+      {state === 'error' ? (
+        <div className={ERROR_CHIP} style={ERROR_CHIP_STYLE}>
+          {error}
+        </div>
+      ) : null}
 
       {state === 'loading' ? (
         <div className="space-y-3" aria-busy="true">
           {[0, 1].map((i) => (
-            <div key={i} className="h-24 animate-pulse rounded-lg bg-[var(--t-surface)]" />
+            <div key={i} className="skeleton h-28 animate-pulse" />
           ))}
         </div>
       ) : report ? (
-        <div>
+        <div className="space-y-4">
           {report.services.map((service) => (
             <div key={service.name} className={PROFILE_BOX}>
               <div className={PROFILE_HEAD}>{service.name}</div>
               {service.error ? (
                 <div
-                  className="px-3 py-3 text-xs text-[var(--t-ink)]"
-                  style={{ background: 'rgba(239,68,68,0.12)' }}
+                  className="px-4 py-3 text-xs text-[var(--t-ink)]"
+                  style={{ background: 'rgba(239,68,68,0.1)' }}
                 >
                   {service.error}
                 </div>
               ) : service.items.length === 0 ? (
-                <div className="px-3 py-3 text-xs text-[var(--t-muted)]">No data available.</div>
+                <div className="px-4 py-3 text-xs text-[var(--t-muted)]">No data available.</div>
               ) : (
                 <table className="w-full text-xs">
                   <thead>
                     <tr className="border-b border-[var(--t-border)] text-left text-[var(--t-muted)]">
-                      <th className="px-3 py-1.5 font-medium">Metric</th>
-                      <th className="px-3 py-1.5 text-right font-medium">Value</th>
+                      <th className="px-4 py-2 font-semibold">Metric</th>
+                      <th className="px-4 py-2 text-right font-semibold">Value</th>
                     </tr>
                   </thead>
                   <tbody>
                     {service.items.map((item) => (
                       <tr key={item.label} className="border-b border-[var(--t-border)] last:border-b-0">
-                        <td className="px-3 py-1.5">{item.label}</td>
-                        <td className="px-3 py-1.5 text-right font-mono">{item.used}</td>
+                        <td className="px-4 py-2">{item.label}</td>
+                        <td className="px-4 py-2 text-right font-mono">{item.used}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -347,7 +356,7 @@ function UsagePanel() {
           ))}
         </div>
       ) : !error ? (
-        <div className="px-3 py-3 text-xs text-[var(--t-muted)]">No usage data yet.</div>
+        <div className="card-flat px-4 py-6 text-sm text-[var(--t-muted)]">No usage data yet.</div>
       ) : null}
     </section>
   );
@@ -389,69 +398,61 @@ function LinksPanel() {
 
   if (state === 'loading') {
     return (
-      <div className="space-y-2 rounded-lg border border-[var(--t-border)] p-4" aria-busy="true">
-        <div className="h-5 w-40 animate-pulse rounded bg-[var(--t-surface)]" />
-        <div className="h-4 w-full animate-pulse rounded bg-[var(--t-surface)]" />
-        <div className="h-4 w-5/6 animate-pulse rounded bg-[var(--t-surface)]" />
-        <div className="h-4 w-2/3 animate-pulse rounded bg-[var(--t-surface)]" />
+      <div className="card space-y-3 p-5" aria-busy="true">
+        <div className="skeleton h-5 w-40 animate-pulse" />
+        <div className="skeleton h-4 w-full animate-pulse" />
+        <div className="skeleton h-4 w-5/6 animate-pulse" />
+        <div className="skeleton h-4 w-2/3 animate-pulse" />
       </div>
     );
   }
 
-  if (state === 'unauthorized') return <div className={ERROR_CHIP}>Unauthorized</div>;
-  if (state === 'error') return <div className={ERROR_CHIP}>Server error</div>;
+  if (state === 'unauthorized')
+    return (
+      <div className={ERROR_CHIP} style={ERROR_CHIP_STYLE}>
+        Unauthorized
+      </div>
+    );
+  if (state === 'error')
+    return (
+      <div className={ERROR_CHIP} style={ERROR_CHIP_STYLE}>
+        Server error
+      </div>
+    );
 
   return (
-    <div className="overflow-hidden rounded-lg border border-[var(--t-border)]">
-      <div className="divide-y divide-[var(--t-border)]">
-        {groups.map((group) => (
-          <section key={group.name}>
-            <h3 className={PROFILE_HEAD} style={{ color: 'var(--t-ink)' }}>
-              {group.name}
-            </h3>
-            <div className="divide-y divide-[var(--t-border)]">
-              {group.items.map((item) => (
-                <div key={item.url} className="flex items-center gap-2 px-3 py-1.5">
-                  <span className="flex-1 break-all font-mono text-xs text-[var(--t-link)]">
-                    {item.url}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => void copyUrl(item.url)}
-                    className="shrink-0 rounded border border-[var(--t-border)] px-2 py-1 text-xs font-semibold text-[var(--t-muted)] transition-colors hover:bg-[var(--t-surface-2)]"
-                  >
-                    {copied === item.url ? 'Copied!' : 'Copy'}
-                  </button>
-                  <a
-                    href={item.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex shrink-0 items-center gap-1 rounded bg-[#00cc66] px-2 py-1.5 text-xs font-semibold transition-opacity hover:opacity-90"
-                    style={{ color: 'var(--t-ink)' }}
-                  >
-                    Open
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="inline h-3 w-3"
-                      aria-hidden="true"
-                    >
-                      <path d="M15 3h6v6" />
-                      <path d="M10 14 21 3" />
-                      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                    </svg>
-                  </a>
-                </div>
-              ))}
-            </div>
-          </section>
-        ))}
-      </div>
+    <div className="space-y-4">
+      {groups.map((group) => (
+        <section key={group.name} className={PROFILE_BOX}>
+          <h2 className={PROFILE_HEAD}>{group.name}</h2>
+          <div className="divide-y divide-[var(--t-border)]">
+            {group.items.map((item) => (
+              <div key={item.url} className="flex flex-wrap items-center gap-2 px-4 py-2.5">
+                <span className="min-w-0 flex-1 break-all font-mono text-xs text-[var(--t-link)]">
+                  {item.url}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void copyUrl(item.url)}
+                  className="btn btn-outline min-h-9 px-3"
+                >
+                  <CopyIcon size={14} aria-hidden="true" />
+                  {copied === item.url ? 'Copied!' : 'Copy'}
+                </button>
+                <a
+                  href={item.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-primary min-h-9 px-3 no-underline"
+                >
+                  Open
+                  <ArrowSquareOutIcon size={14} aria-hidden="true" />
+                </a>
+              </div>
+            ))}
+          </div>
+        </section>
+      ))}
     </div>
   );
 }
@@ -500,8 +501,8 @@ function ContactsPanel() {
     : [];
 
   return (
-    <section aria-label="Contact lookup">
-      <form onSubmit={run} className="mb-3 flex items-center gap-2">
+    <section aria-label="Contact lookup" className="space-y-4">
+      <form onSubmit={run} className="card flex flex-col gap-2 p-3 sm:flex-row sm:items-center">
         <label htmlFor="contact-reg" className="sr-only">
           Registration number
         </label>
@@ -513,38 +514,37 @@ function ContactsPanel() {
           disabled={state === 'loading'}
           autoComplete="off"
           spellCheck={false}
-          className="min-w-0 flex-1 rounded border border-[var(--t-border)] bg-transparent px-3 py-1.5 font-mono text-sm outline-none focus-within:border-[#00cc66]"
+          className="input min-w-0 flex-1 font-mono"
         />
-        <button
-          type="submit"
-          disabled={state === 'loading'}
-          className="shrink-0 rounded bg-[#00cc66] px-3 py-1.5 text-xs font-semibold transition-opacity hover:opacity-90 disabled:opacity-50"
-          style={{ color: 'var(--t-ink)' }}
-        >
-          {state === 'loading' ? 'Looking up...' : 'Look up'}
+        <button type="submit" disabled={state === 'loading'} className="btn btn-primary shrink-0">
+          {state === 'loading' ? 'Looking up…' : 'Look up'}
         </button>
       </form>
 
-      {state === 'error' ? <div className={ERROR_CHIP}>{error}</div> : null}
+      {state === 'error' ? (
+        <div className={ERROR_CHIP} style={ERROR_CHIP_STYLE}>
+          {error}
+        </div>
+      ) : null}
 
       {state === 'loading' ? (
-        <div className="space-y-2" aria-busy="true">
+        <div className="card space-y-2.5 p-4" aria-busy="true">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="h-4 w-[55%] animate-pulse rounded bg-[var(--t-surface)]" />
+            <div key={i} className="skeleton h-4 w-[55%] animate-pulse" />
           ))}
         </div>
       ) : lookup?.base ? (
-        <>
+        <div className="space-y-4">
           <div className={PROFILE_BOX}>
             <div className={PROFILE_HEAD}>
-              {lookup.base.registration_number} — {lookup.base.name}
+              <span className="font-mono">{lookup.base.registration_number}</span> — {lookup.base.name}
             </div>
             <table className="w-full text-xs">
               <tbody>
                 {baseRows.map(([label, value]) => (
                   <tr key={label} className="border-b border-[var(--t-border)] last:border-b-0">
-                    <td className="px-3 py-1.5 text-[var(--t-muted)]">{label}</td>
-                    <td className="px-3 py-1.5 text-right font-mono">{value || '—'}</td>
+                    <td className="px-4 py-2 text-[var(--t-muted)]">{label}</td>
+                    <td className="px-4 py-2 text-right font-mono">{value || '—'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -552,7 +552,7 @@ function ContactsPanel() {
           </div>
 
           {contactEmpty(lookup.contact) ? (
-            <div className="rounded-lg border border-[var(--t-border)] px-3 py-3 text-xs text-[var(--t-muted)]">
+            <div className="card-flat px-4 py-4 text-xs text-[var(--t-muted)]">
               No DG contact record for this registration.
             </div>
           ) : (
@@ -564,17 +564,19 @@ function ContactsPanel() {
                     .filter(([key]) => key !== 'renewal_validity')
                     .map(([key, value]) => (
                       <tr key={key} className="border-b border-[var(--t-border)] last:border-b-0">
-                        <td className="px-3 py-1.5 text-[var(--t-muted)]">{CONTACT_LABELS[key] ?? key}</td>
-                        <td className="break-all px-3 py-1.5 text-right font-mono">{value || '—'}</td>
+                        <td className="px-4 py-2 text-[var(--t-muted)]">{CONTACT_LABELS[key] ?? key}</td>
+                        <td className="break-all px-4 py-2 text-right font-mono">{value || '—'}</td>
                       </tr>
                     ))}
                 </tbody>
               </table>
             </div>
           )}
-        </>
+        </div>
       ) : state === 'ready' && lookup && !lookup.base ? (
-        <div className={ERROR_CHIP}>No such record</div>
+        <div className={ERROR_CHIP} style={ERROR_CHIP_STYLE}>
+          No such record
+        </div>
       ) : null}
     </section>
   );

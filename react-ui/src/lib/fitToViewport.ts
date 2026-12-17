@@ -8,9 +8,11 @@
  * the full viewport or slid under the footer.
  *
  * `availableHeight` is the pure arithmetic; `useFitToViewport` measures the
- * live DOM and re-measures on resize / content changes.
+ * live DOM and re-measures on resize / content changes. It uses a callback ref
+ * so lists rendered after a loading state attach their observer as soon as
+ * they appear.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 /** Gap kept between the bottom of the list and the footer, in px. */
 export const FIT_GAP = 10;
@@ -30,11 +32,11 @@ export function availableHeight(boxTop: number, footerTop: number): number {
  * max-height for it (`null` = unconstrained, the pre-measure state).
  */
 export function useFitToViewport<T extends HTMLElement>() {
-  const ref = useRef<T | null>(null);
+  const [el, setEl] = useState<T | null>(null);
   const [maxHeight, setMaxHeight] = useState<number | null>(null);
+  const ref = useCallback((node: T | null) => setEl(node), []);
 
   useEffect(() => {
-    const el = ref.current;
     if (!el) return;
     const measure = () => {
       const boxTop = el.getBoundingClientRect().top;
@@ -46,12 +48,14 @@ export function useFitToViewport<T extends HTMLElement>() {
     measure();
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
     ro?.observe(el);
+    const footer = document.querySelector('footer');
+    if (footer) ro?.observe(footer);
     window.addEventListener('resize', measure);
     return () => {
       ro?.disconnect();
       window.removeEventListener('resize', measure);
     };
-  }, []);
+  }, [el]);
 
   return { ref, maxHeight };
 }

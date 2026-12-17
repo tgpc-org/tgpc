@@ -1,9 +1,9 @@
 /**
- * Slim site header: tri-colour wordmark, compact Live/Freshness status pill,
- * theme toggle, and the Search / Notices / Dispatch List tabs. Registry
- * statistics live on the Search page where they have room to breathe.
+ * Site header: compact sticky bar with the tri-colour wordmark, primary
+ * navigation pills, a slim Live / freshness status badge and the theme toggle.
+ * Registry statistics live on the Search page.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MoonIcon, SunIcon } from '@phosphor-icons/react';
 import { Link, ROUTE_HREF, useRoute, type Route } from '../lib/router';
 import { formatIstTimestamp } from '../lib/dates';
@@ -16,14 +16,10 @@ const NAV: { label: string; route: Route; key: string }[] = [
   { label: 'Dispatch List', route: 'dispatch', key: 'dispatch' },
 ];
 
-const TAB_CLASS =
-  'inline-flex min-h-11 items-center whitespace-nowrap px-3 text-[0.75rem] font-bold uppercase tracking-wider no-underline transition-colors';
-const TAB_DIVIDER = 'select-none px-1 text-[0.75rem] font-light';
-
 const STATUS_CONFIG: Record<ConnectionStatus, { bg: string; border: string; dot: string }> = {
-  Live: { bg: 'rgba(0,204,102,0.08)', border: 'rgba(0,204,102,0.35)', dot: '#00cc66' },
-  Busy: { bg: 'rgba(239,68,68,0.06)', border: 'rgba(239,68,68,0.35)', dot: '#ef4444' },
-  Offline: { bg: 'rgba(239,68,68,0.06)', border: 'rgba(239,68,68,0.35)', dot: '#ef4444' },
+  Live: { bg: 'rgba(0,204,102,0.09)', border: 'rgba(0,204,102,0.35)', dot: '#00cc66' },
+  Busy: { bg: 'rgba(239,68,68,0.07)', border: 'rgba(239,68,68,0.32)', dot: '#ef4444' },
+  Offline: { bg: 'rgba(239,68,68,0.07)', border: 'rgba(239,68,68,0.32)', dot: '#ef4444' },
 };
 
 function initialMode(): 'light' | 'dark' {
@@ -34,12 +30,6 @@ function initialMode(): 'light' | 'dark' {
 export default function Header({ snapshot }: { snapshot: RegistrySnapshot }) {
   const route = useRoute();
   const [mode, setMode] = useState<'light' | 'dark'>(initialMode);
-  const navRef = useRef<HTMLElement | null>(null);
-  const [slider, setSlider] = useState<{ left: number; width: number; ready: boolean }>({
-    left: 0,
-    width: 0,
-    ready: false,
-  });
 
   // Theme: `.dark` on <html> is what the --t-* tokens key off.
   useEffect(() => {
@@ -61,67 +51,76 @@ export default function Header({ snapshot }: { snapshot: RegistrySnapshot }) {
   const freshnessText = lastSyncIso ? freshness.label || 'just now' : '';
   const lastSyncTitle = lastSyncIso ? `Last sync: ${formatIstTimestamp(lastSyncIso)}` : 'Waiting for registry status';
 
-  // Slider geometry is measured (not derived from a stored string) so it also
-  // follows window resizes and font loading. Pages outside the three tabs
-  // (admin) hide it instead of parking it under the last tab.
   const activeKey =
     route === 'registry' ? 'search' : route === 'notices' ? 'notice' : route === 'dispatch' ? 'dispatch' : '';
 
-  useEffect(() => {
-    const nav = navRef.current;
-    if (!nav || !activeKey) {
-      setSlider({ left: 0, width: 0, ready: false });
-      return;
-    }
-    const measure = () => {
-      const el = nav.querySelector<HTMLElement>(`[data-tab="${activeKey}"]`);
-      if (!el) {
-        setSlider({ left: 0, width: 0, ready: false });
-        return;
-      }
-      setSlider({ left: el.offsetLeft, width: el.offsetWidth, ready: true });
-    };
-    measure();
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
-  }, [activeKey]);
-
   return (
     <header
-      className="sticky top-0 z-50 border-b"
-      style={{ background: 'var(--t-bg)', borderColor: 'var(--t-border)' }}
+      className="sticky top-0 z-50 border-b backdrop-blur-xl"
+      style={{
+        background: 'color-mix(in srgb, var(--t-bg) 88%, transparent)',
+        borderColor: 'var(--t-border)',
+      }}
     >
-      <div className="w-full px-3 sm:px-5">
-        <div className="flex items-center justify-between gap-3 py-1.5">
-          <div className="flex min-w-0 items-center gap-3">
-            <Link
-              href={ROUTE_HREF.registry}
-              className="shrink-0 rounded no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--t-ink)]"
-              title="TGPC RPh Index — home"
-            >
-              <span
-                className="inline-flex items-center gap-1 text-[1.55rem] font-bold tracking-tight"
-                style={{ color: 'var(--t-ink)', whiteSpace: 'nowrap' }}
-              >
-                <span style={{ color: '#00cc66' }}>TGPC</span>
-                <span style={{ color: '#ef4444' }}>RPh</span>
-                <span className="text-[#9ca3af]">Index</span>
-              </span>
-            </Link>
+      <div className="container-page">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-0 py-2 md:h-16 md:flex-nowrap md:py-0">
+          <Link
+            href={ROUTE_HREF.registry}
+            className="flex shrink-0 items-center gap-2.5 rounded-lg no-underline"
+            title="TGPC RPh Index — home"
+          >
             <span
-              className="hidden truncate text-xs font-medium md:inline"
-              style={{ color: 'var(--t-muted)' }}
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-[0.8rem] font-black leading-none"
+              style={{ background: '#00cc66', color: '#111827' }}
+              aria-hidden="true"
             >
-              Open-Source TGPC Pharmacist Data
+              Rx
             </span>
-          </div>
+            <span className="flex flex-col leading-none">
+              <span className="text-[1.15rem] font-bold tracking-tight" style={{ whiteSpace: 'nowrap' }}>
+                <span style={{ color: '#00cc66' }}>TGPC</span>{' '}
+                <span style={{ color: '#ef4444' }}>RPh</span>{' '}
+                <span style={{ color: '#9ca3af' }}>Index</span>
+              </span>
+              <span className="mt-0.5 hidden text-[0.65rem] font-medium tracking-wide text-[var(--t-muted)] sm:block">
+                Open-source pharmacist registry
+              </span>
+            </span>
+          </Link>
 
-          <div className="flex shrink-0 items-center gap-2">
+          {/* Primary navigation */}
+          <nav
+            aria-label="Primary"
+            className="order-3 -mx-4 flex w-[calc(100%+2rem)] items-center gap-1 overflow-x-auto border-t px-4 py-1.5 md:order-none md:mx-0 md:flex-1 md:justify-center md:border-t-0 md:px-0 md:py-0"
+            style={{ borderColor: 'var(--t-border)', scrollbarWidth: 'none' }}
+          >
+            <div
+              className="flex items-center gap-1 rounded-full border p-1"
+              style={{ borderColor: 'var(--t-border)', background: 'var(--t-surface-2)' }}
+            >
+              {NAV.map((item) => {
+                const on = item.key === activeKey;
+                return (
+                  <Link
+                    key={item.key}
+                    href={ROUTE_HREF[item.route]}
+                    data-tab={item.key}
+                    aria-current={on ? 'page' : undefined}
+                    className="nav-pill"
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </div>
+          </nav>
+
+          <div className="ml-auto flex shrink-0 items-center gap-2 md:ml-0">
             <span
-              className="inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[0.7rem] font-semibold"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border px-2.5 text-[0.7rem] font-semibold"
               style={{
                 background: statusConfig.bg,
-                border: `1px solid ${statusConfig.border}`,
+                borderColor: statusConfig.border,
                 color: 'var(--t-ink)',
               }}
               title={lastSyncTitle}
@@ -149,65 +148,12 @@ export default function Header({ snapshot }: { snapshot: RegistrySnapshot }) {
               aria-pressed={mode === 'dark'}
               aria-label="Toggle day and night mode"
               title={mode === 'dark' ? 'Switch to day mode' : 'Switch to night mode'}
-              className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--t-ink)]"
-              style={{
-                borderColor: 'var(--t-border)',
-                background: 'var(--t-surface-2)',
-                color: 'var(--t-muted)',
-              }}
+              className="icon-btn"
             >
-              {mode === 'dark' ? <SunIcon size={16} /> : <MoonIcon size={16} />}
+              {mode === 'dark' ? <SunIcon size={17} /> : <MoonIcon size={17} />}
             </button>
           </div>
         </div>
-
-        {/* Primary navigation */}
-        <nav
-          ref={navRef}
-          aria-label="Primary"
-          className="relative -mx-3 flex items-center gap-1 overflow-x-auto border-t px-3 sm:-mx-5 sm:px-5"
-          style={{ borderColor: 'var(--t-border)', scrollbarWidth: 'none' }}
-        >
-          {NAV.map((item, i) => {
-            const on = item.key === activeKey;
-            return (
-              <span key={item.key} className="flex items-center gap-1">
-                {i > 0 && (
-                  <span aria-hidden="true" className={TAB_DIVIDER} style={{ color: 'var(--t-border-soft)' }}>
-                    /
-                  </span>
-                )}
-                <Link
-                  href={ROUTE_HREF[item.route]}
-                  data-tab={item.key}
-                  aria-current={on ? 'page' : undefined}
-                  className={TAB_CLASS}
-                  style={{ color: on ? 'var(--t-ink)' : 'var(--t-muted)' }}
-                >
-                  {item.label}
-                </Link>
-              </span>
-            );
-          })}
-
-          {slider.ready && (
-            <div
-              aria-hidden="true"
-              style={{
-                position: 'absolute',
-                bottom: 0,
-                left: 0,
-                height: 2,
-                borderRadius: 1,
-                background: '#00cc66',
-                transition: 'transform 0.25s ease-out, width 0.25s ease-out',
-                willChange: 'transform, width',
-                transform: `translateX(${slider.left}px)`,
-                width: slider.width,
-              }}
-            />
-          )}
-        </nav>
       </div>
     </header>
   );

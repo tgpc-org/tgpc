@@ -67,6 +67,8 @@ test.describe('registry', () => {
     await waitForResults(page);
     expect(await resultCount(page)).toBeGreaterThan(0);
     await expect(page.locator('body')).toContainText(/\d[\d,]* results/);
+    // The full snapshot panel collapses to a compact summary once results show.
+    await expect(page.getByRole('button', { name: /Show details/i })).toBeVisible();
   });
 
   test('a two-character query explains itself instead of lying', async ({ page }) => {
@@ -179,6 +181,15 @@ test.describe('admin gate', () => {
     await page.goto('/admin');
     await expect(page.getByRole('heading', { name: 'Admin' })).toBeVisible();
     await expect(page.locator('input[type="password"]')).toBeVisible();
+  });
+
+  test('password visibility toggle is keyboard accessible', async ({ page }) => {
+    await page.goto('/admin');
+    const show = page.getByRole('button', { name: 'Show password' });
+    await expect(show).not.toHaveAttribute('tabindex', '-1');
+    await show.click();
+    await expect(page.locator('#admin-password')).toHaveAttribute('type', 'text');
+    await expect(page.getByRole('button', { name: 'Hide password' })).toBeVisible();
   });
 
   test('rejects a wrong key with a human message', async ({ page }) => {

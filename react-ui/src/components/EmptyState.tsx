@@ -1,5 +1,6 @@
 /** Shared empty/zero-results block for the public lists and registry search. */
 import type { ReactNode } from 'react';
+import { MagnifyingGlassIcon } from '@phosphor-icons/react';
 
 export default function EmptyState({
   title,
@@ -13,9 +14,18 @@ export default function EmptyState({
   children?: ReactNode;
 }) {
   return (
-    <div className="space-y-3 rounded-xl border border-[var(--t-border)] bg-[var(--t-surface-3)] px-4 py-10 text-center">
-      <p className="text-[0.95rem] font-semibold text-[var(--t-ink)]">{title}</p>
-      {detail ? <p className="mx-auto max-w-md text-[0.8rem] text-[var(--t-muted)]">{detail}</p> : null}
+    <div className="card-flat flex flex-col items-center gap-3 px-4 py-12 text-center">
+      <span
+        className="grid h-11 w-11 place-items-center rounded-2xl"
+        style={{ background: 'var(--t-surface)', color: 'var(--t-muted)' }}
+        aria-hidden="true"
+      >
+        <MagnifyingGlassIcon size={20} />
+      </span>
+      <div className="space-y-1.5">
+        <p className="text-base font-semibold text-[var(--t-ink)]">{title}</p>
+        {detail ? <div className="mx-auto max-w-md text-sm text-[var(--t-muted)]">{detail}</div> : null}
+      </div>
       {children}
       {action ? <div className="flex justify-center pt-1">{action}</div> : null}
     </div>

@@ -1,6 +1,6 @@
 /**
- * Shared underline search field for the notices and dispatch pages. The
- * registry has its own submit/clear semantics, so it keeps SearchPanel.
+ * Shared search field for the Notices and Dispatch pages. The registry has its
+ * own submit/clear semantics, so it keeps SearchPanel.
  */
 import { MagnifyingGlassIcon, XIcon } from '@phosphor-icons/react';
 
@@ -20,8 +20,8 @@ export default function SearchField({
   return (
     <div className="relative w-full">
       <MagnifyingGlassIcon
-        size={16}
-        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--t-faint)]"
+        size={17}
+        className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--t-muted)]"
         aria-hidden="true"
       />
       <label htmlFor={id} className="sr-only">
@@ -35,16 +35,16 @@ export default function SearchField({
         placeholder={placeholder}
         aria-label={label}
         autoComplete="off"
-        className="w-full rounded-none border-x-0 border-t-0 border-b-2 border-[var(--t-border)] bg-transparent py-2 pl-9 pr-10 text-[0.95rem] text-[var(--t-ink)] outline-none transition-colors placeholder:text-[var(--t-faint)] focus:border-[#00cc66] max-sm:text-base"
+        className="input pl-10 pr-11"
       />
       {value ? (
         <button
           type="button"
           onClick={() => onChange('')}
           aria-label="Clear search"
-          className="absolute right-1 top-1/2 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-none text-[var(--t-muted)] transition-colors hover:bg-[var(--t-surface)]"
+          className="absolute right-1.5 top-1/2 grid h-9 w-9 -translate-y-1/2 cursor-pointer place-items-center rounded-full border-none bg-transparent text-[var(--t-muted)] transition-colors hover:bg-[var(--t-surface)] hover:text-[var(--t-ink)]"
         >
-          <XIcon size={14} aria-hidden="true" />
+          <XIcon size={15} aria-hidden="true" />
         </button>
       ) : null}
     </div>
