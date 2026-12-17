@@ -51,6 +51,52 @@
      lightens it with white (both literals already approved — no new hex). */
   --t-link: #2563eb;
   color-scheme: light;
+
+  /* Readable type scale (light) */
+  --t-font-base: 1rem;
+  --t-font-body: 1.125rem;
+  --t-font-heading: 1.5rem;
+  --t-font-small: 0.8125rem;
+
+  /* Control sizes */
+  --t-pad-sm: 4px;
+  --t-pad-md: 8px;
+  --t-padding-xs: 0.5rem;
+  --t-margin-sm: 4px;
+  --t-margin-md: 8px;
+  --t-border-radius-sm: 4px;
+  --t-border-radius-md: 6px;
+}
+
+/* Readable type scale + focus rings, applying the token values. */
+h1,
+h2,
+h3 {
+  font-size: var(--t-font-heading);
+}
+
+h4,
+h5,
+h6 {
+  font-size: var(--t-font-body);
+}
+
+p,
+span {
+  font-size: var(--t-font-body);
+}
+
+button,
+input,
+select {
+  font-size: var(--t-font-base);
+}
+
+/* Focus-visible ring for keyboard users (mouse clicks unaffected). */
+*:focus-visible {
+  outline: 2px solid var(--t-ink);
+  outline-offset: 2px;
+  border-radius: var(--t-border-radius-md);
 }
 
 .dark {
@@ -60,7 +106,7 @@
   --t-surface-3: #374151;
   --t-row: #374151;
   --t-border: #6b7280;
-  --t-border-soft: #374151;
+  --t-border-soft: #6b7280;
   --t-ink: #ffffff;
   --t-ink-soft: #f9fafb;
   --t-muted: #d1d5db;

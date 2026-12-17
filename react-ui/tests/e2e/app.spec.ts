@@ -146,6 +146,11 @@ test.describe('notices', () => {
     await expect(page.locator('#notice-search')).toBeVisible();
   });
 
+  test('has a visible page heading', async ({ page }) => {
+    await page.goto('/notice');
+    await expect(page.getByRole('heading', { name: 'Notices & circulars' })).toBeVisible();
+  });
+
   test('year filter is shareable via URL', async ({ page }) => {
     await page.goto('/notice?year=2025&q=circular');
     await expect(page).toHaveURL(/year=2025/);
@@ -161,6 +166,11 @@ test.describe('dispatch', () => {
     await expect(card).toHaveAttribute('href', /DL\d{2}\d{2}\d{4}/);
     await expect(card).toContainText('Dispatch List');
     await expect(page.locator('#dispatch-search')).toBeVisible();
+  });
+
+  test('has a visible page heading', async ({ page }) => {
+    await page.goto('/dispatch');
+    await expect(page.getByRole('heading', { name: 'Dispatch list' })).toBeVisible();
   });
 });
 

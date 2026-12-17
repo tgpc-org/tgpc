@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useState } from 'react';
 import Header from './components/Header';
 import Registry from './pages/Registry';
 import { useRoute } from './lib/router';
+import { useStats } from './lib/useStats';
 
 // Route-level code splitting: the registry is the landing page and stays in
 // the initial bundle; notices, dispatch and the (heaviest) admin load on
@@ -31,6 +32,7 @@ function RouteFallback() {
 
 export default function App() {
   const route = useRoute();
+  const snapshot = useStats();
   // Held here (not in Registry) so the profile survives a route change.
   const [openReg, setOpenReg] = useState<string | null>(null);
 
@@ -49,11 +51,11 @@ export default function App() {
         Skip to main content
       </a>
 
-      <Header />
+      <Header snapshot={snapshot} />
 
       <main id="main-content" className="w-full flex-1 px-3 pb-4 pt-2 sm:px-5 sm:pb-20 lg:pb-24">
         {route === 'registry' ? (
-          <Registry onOpen={setOpenReg} />
+          <Registry onOpen={setOpenReg} snapshot={snapshot} />
         ) : (
           <Suspense fallback={<RouteFallback />}>
             {route === 'notices' ? (

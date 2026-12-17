@@ -1,7 +1,6 @@
 /**
- * Year chips for Notices and Dispatch — the live pages' pill row: brand
- * green fill for the selected year, surface fill otherwise, count in
- * parentheses. No label and no "All" tab: visitors browse by year.
+ * Year chips for Notices and Dispatch. Brand green fill for the selected
+ * year, surface fill otherwise, with the item count in parentheses.
  */
 export interface YearCount {
   year: string;
@@ -18,9 +17,12 @@ export default function YearTabs({
   onChange: (year: string) => void;
   label?: string;
 }) {
+  if (years.length === 0) return null;
   return (
     <div
-      className="-mx-1 flex flex-nowrap gap-1.5 overflow-x-auto px-1 text-[0.75rem] sm:flex-wrap"
+      role="group"
+      aria-label="Filter by year"
+      className="-mx-1 flex flex-nowrap gap-1.5 overflow-x-auto px-1 py-0.5 text-xs sm:flex-wrap"
       style={{
         scrollbarWidth: 'thin',
         scrollbarColor: 'var(--t-border) transparent',
@@ -35,7 +37,7 @@ export default function YearTabs({
             type="button"
             aria-pressed={on}
             onClick={() => onChange(y.year)}
-            className="cursor-pointer whitespace-nowrap rounded border-none px-2.5 py-1.5 text-[0.75rem] font-semibold transition-colors"
+            className="min-h-9 cursor-pointer whitespace-nowrap rounded-lg border-none px-3 py-1.5 text-xs font-semibold transition-colors sm:min-h-8"
             style={
               on
                 ? { background: '#00cc66', color: 'var(--t-ink)' }
