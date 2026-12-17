@@ -1,9 +1,9 @@
 /**
- * Profile drawer — a port of the earlier live profile panel: side sheet on
- * desktop, bottom sheet on phones, one bordered profile module (photo,
- * RPC/category/status pills, serial/valid-till, father/gender row, education
- * cards, work experience, compact contact details, Print). Radix Dialog
- * keeps focus trapping / Escape / scroll-lock behaviour.
+ * Profile drawer: side sheet on desktop, bottom sheet on phones, one bordered
+ * profile module (photo, RPC/category/status pills, serial/valid-till,
+ * father/gender row, education cards, work experience, compact contact
+ * details, Print). Radix Dialog keeps focus trapping / Escape / scroll-lock
+ * behaviour.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';

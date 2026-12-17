@@ -131,7 +131,7 @@ jobs:
           pip-audit -r /tmp/requirements-audit.txt --progress-spinner off
 
   react-ui:
-    # The React rebuild (react-ui/). Hermetic gates only: lint, brand
+    # The React client + Worker (react-ui/). Hermetic gates only: lint, brand
     # colours, unit tests, typecheck+build, bundle budget. The Playwright
     # e2e/a11y suites hit the live API, so they stay on-demand
     # (`npm run test:e2e`) rather than gating merges on a shared resource.

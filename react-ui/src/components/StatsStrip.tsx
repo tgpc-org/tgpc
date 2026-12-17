@@ -1,11 +1,10 @@
 /**
- * Registry statistics strip, rendered inside the header exactly as the
- * earlier live shell did: Total RPh first,
+ * Registry statistics strip, rendered inside the header: Total RPh first,
  * then one tile per category sorted descending by count, then Last sync /
  * Active / Inactive pinned at the right. One scrollable row at every width.
  *
- * Every value comes from `/api/stats`. Before the first payload lands the
- * tiles show `0`, matching the old shell's pre-hydration state.
+ * Every value comes from `/api/stats`; before the first payload lands the
+ * tiles show `0`.
  */
 import { CATEGORY_COLORS } from '../lib/colors';
 import { CATEGORIES, type Stats } from '../lib/types';

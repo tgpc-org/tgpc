@@ -1,6 +1,6 @@
 /**
- * Public data contract, mirrored from the API worker
- * (`ui/src/lib/types.ts`) so both implementations speak the same shapes.
+ * Public data contract shared with the API worker
+ * (`worker/lib/shared/types.ts`), so both speak the same shapes.
  *
  * Any change here must match the backend, not the other way around: the server
  * clamps and validates independently, and this file must never assume more.

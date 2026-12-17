@@ -1,8 +1,7 @@
 /**
- * Dispatch list — a port of the earlier live page: underline
- * search, year chips with counts (no "All"), bordered PDF cards using
- * `/pdf.svg`, chunked rendering (40/page), loading blocks and the
- * "No files" empty state.
+ * Dispatch list: underline search, year chips with counts (no "All"), bordered
+ * PDF cards using `/pdf.svg`, chunked rendering (40/page), loading blocks,
+ * load-error retry and the "No files" empty state.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { MagnifyingGlassIcon, XIcon } from '@phosphor-icons/react';

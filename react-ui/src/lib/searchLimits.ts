@@ -1,6 +1,5 @@
 /**
- * Search ceilings, copied from ../ui/src/lib/searchLimits.ts so the prototype
- * states the same numbers the live portal does.
+ * Search ceilings — kept in step with the API worker's clamps.
  *
  * MAX_SEARCH_RESULTS caps how much the backend returns for one query; at the
  * cap the UI says so rather than implying the list is complete.

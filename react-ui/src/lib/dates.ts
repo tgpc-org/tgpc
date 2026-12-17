@@ -1,6 +1,6 @@
 /**
- * Shared date formatting helpers
- * (`ui/src/lib/dates.ts`) so both builds format dates identically.
+ * Shared date formatting helpers (the Worker keeps a copy under
+ * `worker/lib/shared/dates.ts` so both sides format dates identically).
  *
  * The registry stores validity dates verbatim from the source in
  * "DD-Mon-YYYY" form ("07-Mar-2028"), while every picker/export path uses ISO

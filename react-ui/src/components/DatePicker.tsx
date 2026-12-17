@@ -1,7 +1,6 @@
 /**
- * Valid-till date field — a port of the earlier live picker: a readonly
- * combobox showing DD/MM/YYYY over an ISO value, opening a month grid on
- * focus. Arrow keys move by day/week, Home/End jump to the month edges, and
+ * Valid-till date field: a readonly combobox showing DD/MM/YYYY over an ISO
+ * value, opening a month grid on focus. Arrow keys move by day/week, Home/End jump to the month edges, and
  * Escape closes without leaving the field.
  */
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';

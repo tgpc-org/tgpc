@@ -49,7 +49,7 @@ export function readCookie(request: Request, name: string): string | undefined {
  *
  * `Secure` follows the request scheme rather than a build flag: production is
  * HTTPS, while local `wrangler pages dev` is plain HTTP and would silently drop
- * a Secure cookie (the old backend had the same split behind its dev flag).
+ * a Secure cookie.
  */
 export function sessionCookie(token: string, secure: boolean, maxAgeSeconds: number): string {
   const parts = [

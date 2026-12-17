@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build && node scripts/build-worker.mjs",
     "preview": "vite preview",
     "test:unit": "vitest run && node --test 'worker/**/*.test.ts'",
-    "test:a11y": "playwright test tests/a11y.spec.ts --project=chromium",
+    "test:a11y": "playwright test tests/e2e/a11y.spec.ts --project=desktop",
     "test:e2e": "playwright test",
     "check:colors": "node scripts/check-colors.mjs",
     "check:budget": "node scripts/check-budget.mjs",

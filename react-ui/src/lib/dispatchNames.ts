@@ -1,7 +1,7 @@
 /**
- * Dispatch PDF naming, mirrored from the live app
- * (`ui/src/lib/dispatchNames.ts` + the page's parser) so the React build and
- * the API worker agree on what a valid dispatch file is.
+ * Dispatch PDF naming, kept in step with the API worker
+ * (`worker/lib/shared/dispatchNames.ts`) so the client and the Worker agree on
+ * what a valid dispatch file is.
  *
  * Real names look like `DL01052023.pdf` or `DL03062020C.pdf` — "DL", day,
  * month, year, then an optional letter for same-day duplicates.

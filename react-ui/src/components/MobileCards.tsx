@@ -1,7 +1,7 @@
 /**
- * Mobile result cards — a port of the earlier live cards: larger
- * photo block, RPC button stretched over the whole card, status badge at
- * top-right, category badge, gender and "Valid till" meta.
+ * Mobile result cards: larger photo block, RPC button stretched over the whole
+ * card, status badge at top-right, category badge, gender and "Valid till"
+ * meta.
  */
 import { CATEGORY_COLORS } from '../lib/colors';
 import type { PharmacistRecord } from '../lib/types';

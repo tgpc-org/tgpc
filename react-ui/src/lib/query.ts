@@ -55,9 +55,8 @@ function text(sp: URLSearchParams, key: string): string {
 export function parseRegistryState(sp: URLSearchParams): RegistryState {
   const rawSort = sp.get('sort') ?? '';
   const sort = (SORT_KEYS as string[]).includes(rawSort) ? (rawSort as SortKey) : 'rank';
-  // Valid-till is stored as ISO (yyyy-mm-dd) and written as `valid=` — the
-  // canonical key the earlier live site used, so its deep links restore here.
-  // The prototype-era `till=DD/MM/YYYY` is still accepted for old links.
+  // Valid-till is stored as ISO (yyyy-mm-dd) and written as `valid=`. The
+  // older `till=DD/MM/YYYY` deep links are still accepted and canonicalised.
   const validRaw = (sp.get('valid') ?? '').trim();
   const tillRaw = (sp.get('till') ?? '').trim();
   const till = isIsoDate(validRaw)

@@ -2,8 +2,8 @@
 
 /* The mount node must not create a stacking context. `isolation: isolate`
    here would trap the sticky header's z-50 inside #root, so the Radix drawer
-   portal (a body-level sibling) paints its overlay over the header — the
-   earlier live shell's header sits above that overlay. Pinned as a rule, not
+   portal (a body-level sibling) paints its overlay over the header, so the
+   header's z-50 must win. Pinned as a rule, not
    left to a markup class, so removing the class cannot silently reintroduce
    the bug. */
 #root {
@@ -22,17 +22,16 @@
   --color-tgpc-blue: #2563eb;
   --color-tgpc-ink: #111827;
   --color-tgpc-muted: #6b7280;
-  /* Brand alpha tints for status surfaces — same rule as ui/src/app.css: brand
-     hues fill a banner or a chip, the text inside stays ink/muted. */
+  /* Brand alpha tints for status surfaces: brand hues fill a banner or a chip,
+     the text inside stays ink/muted. */
   --color-tgpc-red-tint: rgba(239, 68, 68, 0.08);
   --color-tgpc-blue-tint: rgba(37, 99, 235, 0.07);
   --color-tgpc-green-tint: rgba(0, 204, 102, 0.14);
   --color-tgpc-grey-tint: rgba(156, 163, 175, 0.16);
 }
 
-/* Semantic theme tokens — identical to the earlier live shell
-   (ui/src/app.css) so both builds render pixel-for-pixel alike. Light values
-   are the approved TGPC neutrals; the night page background (#2a2a2a,
+/* Semantic theme tokens. Light values are the approved TGPC neutrals; the
+   night page background (#2a2a2a,
    registered 2026-10-06) is the one deliberate addition, covered by
    check:colors. Brand accents (#00cc66/#ef4444/#2563eb/#00b359) are
    identical in both modes. */

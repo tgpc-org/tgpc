@@ -1,10 +1,9 @@
 /**
- * Registry home — a port of the earlier live flow: URL-mirrored search
- * state, debounced typeahead, and server search (category chips and refiners
- * go to `/api/refine`, so the 200-row cap applies after filtering). The
- * client keeps a local narrowing pass for instant feedback; old column sort
- * comparator, 50-row chunked rendering, and the desktop table / mobile cards
- * rendered one at a time by viewport.
+ * Registry home: URL-mirrored search state, debounced typeahead, and server
+ * search (category chips and refiners go to `/api/refine`, so the 200-row cap
+ * applies after filtering). The client keeps a local narrowing pass for instant
+ * feedback; 50-row chunked rendering, and desktop table / mobile cards rendered
+ * one at a time by viewport.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import SearchPanel from '../components/SearchPanel';

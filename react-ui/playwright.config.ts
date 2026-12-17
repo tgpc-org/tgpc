@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
 /**
- * E2E suite for the React rebuild. Runs against the Vite dev server, which
+ * E2E suite for the client. Runs against the Vite dev server, which
  * proxies /api/* read-only to the deployed portal — so these tests exercise
  * real registry data without deploying anything.
  *
