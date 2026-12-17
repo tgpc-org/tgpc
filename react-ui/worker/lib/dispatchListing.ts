@@ -1,9 +1,8 @@
 /**
  * The public dispatch listing, read from the dispatch bucket.
  *
- * Shared by the dispatch page (`routes/dispatch/+page.server.ts`, SSR) and
- * the JSON endpoint (`routes/api/dispatch/+server.ts`) so the two can never
- * disagree about which files exist. The listing is already public — the
+ * Read by the `/api/dispatch` Worker route (`worker/routes/dispatch.ts`) and
+ * rendered by the React dispatch page. The listing is already public — the
  * PDFs themselves download without auth — so serving it as JSON adds no new
  * exposure; it exists so the React frontend does not have to scrape HTML for
  * file names.

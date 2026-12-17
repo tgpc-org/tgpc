@@ -8,7 +8,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { MagnifyingGlassIcon, XIcon } from '@phosphor-icons/react';
 import YearTabs from '../components/YearTabs';
-import { fetchNotices } from '../lib/api';
+import LoadError from '../components/LoadError';
+import { fetchNotices, type ApiFailure } from '../lib/api';
 import { MONTHS } from '../lib/dates';
 import { useFitToViewport } from '../lib/fitToViewport';
 import { parseYearQuery, yearQueryParams } from '../lib/query';
@@ -52,19 +53,24 @@ export default function Notices() {
   const initial = parseYearQuery(sp);
 
   const [notices, setNotices] = useState<Notice[] | null>(null);
+  const [error, setError] = useState<ApiFailure | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [year, setYear] = useState(initial.year);
   const [query, setQuery] = useState(initial.q);
   const { ref: boxRef, maxHeight } = useFitToViewport<HTMLDivElement>();
 
   useEffect(() => {
     let cancelled = false;
-    fetchNotices().then((rows) => {
-      if (!cancelled) setNotices(rows);
+    setError(null);
+    fetchNotices().then((outcome) => {
+      if (cancelled) return;
+      if (outcome.kind === 'ok') setNotices(outcome.notices);
+      else setError(outcome);
     });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
   // Keep the URL canonical so a year/search view is shareable.
   useEffect(() => {
@@ -96,7 +102,7 @@ export default function Notices() {
     });
   }, [notices, activeYear, query]);
 
-  const loading = notices === null;
+  const loading = notices === null && error === null;
 
   return (
     <div className="space-y-4">
@@ -144,6 +150,12 @@ export default function Notices() {
             <div key={i} className="h-4 animate-pulse rounded bg-[var(--t-surface)]" style={{ width: `${w}%` }} />
           ))}
         </div>
+      ) : error ? (
+        <LoadError
+          failure={error}
+          subject="Notices"
+          onRetry={() => setAttempt((n) => n + 1)}
+        />
       ) : filtered.length === 0 ? (
         <p className="py-8 text-center text-[0.85rem]" style={{ color: 'var(--t-muted)' }}>
           No notices

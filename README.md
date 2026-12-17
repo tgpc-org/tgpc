@@ -33,7 +33,7 @@ profile URLs.
 | Files | Cloudflare R2 (photos, dispatch PDFs) |
 | Hosting | Cloudflare Pages (push to `main` deploys) |
 | Pipeline | Python 3.12 (CI), requests + BeautifulSoup + supabase-py |
-| Tests | `pytest` (306), `node:test` (89 worker) + Vitest (37 client), Playwright e2e |
+| Tests | `pytest` (306), `node:test` (94 worker) + Vitest (43 client), Playwright e2e |
 
 ## Repository layout
 

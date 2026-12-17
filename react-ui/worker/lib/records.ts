@@ -2,7 +2,7 @@
  * Server-side single-record reader (service key, PostgREST).
  *
  * `/api/record` delegates to this so the row query and outcome mapping live in
- * one place (`$lib/recordQuery`). It reads with the service key in-process
+ * one place (`shared/recordQuery.ts`). It reads with the service key in-process
  * rather than rounding through its own HTTP API: a relative URL in a Worker's
  * global `fetch` throws, and a second request would consume the same per-IP
  * budget twice.

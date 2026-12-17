@@ -343,6 +343,7 @@ retry block instead of a false negative.
 |---|---|---|
 | `/api/stats` | 120s | Polled every 60s; one pair of Postgres reads per PoP per window |
 | `/api/photo/*` | 24h | Immutable-ish photos; misses throttled per IP |
+| `/api/dispatch` | 300s | Dispatch listing; a last-known snapshot (7d) is the fallback on listing failure |
 
 There is no profile or sitemap cache any more: both routes were removed, and
 `/rph/*` plus `/sitemap*` are excluded from Functions in `vite.config.ts`.
@@ -423,8 +424,12 @@ Design rules, and why each exists:
 | Never rewrite an existing object without `--force` | The bucket copy is at least as trustworthy as a fresh download |
 
 Commands: `python3 -m tgpc dispatch` (incremental), `--dry-run`, `--force`,
-`--limit N`. The listing is rendered server-side from the R2 binding, so there
-is no generated fallback list to refresh.
+`--limit N`. The listing is read from the R2 binding by the `/api/dispatch`
+Worker route and rendered by the React page, so there is no generated fallback
+list to refresh. The route also keeps a last-known snapshot of the last
+successful listing (7 days): a later bucket failure serves it with `stale: true`
+on every entry and the page says it is showing the last known listing; with no
+snapshot to fall back to it answers 502/503 rather than an empty list.
 
 The sync is deliberately *only* fetch-and-store. It does not mirror to Drive, it
 does not run a parity audit, and it does not maintain a local cache: R2 is the
@@ -448,7 +453,7 @@ worked around.
 | Council deletes an archived PDF | Bucket object still present | Portal keeps serving it | None |
 | Supabase slow/down | `/api/health` latency + 503 | Public proxies answer 502; UI shows retry | Check status page |
 | Stale data | `/api/health` `last_sync` age | `degraded` with hours | Run `make scrape` |
-| R2 listing failure | `/api/dispatch` catch | Last-known list, every entry `stale: true` | Check binding/credentials |
+| R2 listing failure | `/api/dispatch` catch | Last-known snapshot, every entry `stale: true`; 502 (503 without the binding) when none exists | Check binding/credentials |
 | CI fails on a Dependabot PR | `gate` | PR auto-closed, retried next cycle | None |
 
 Recurring principle: **every automatic path preserves the last known good

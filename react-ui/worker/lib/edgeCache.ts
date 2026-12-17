@@ -114,3 +114,42 @@ export async function edgeCachedJson<T>(
 
 	return value;
 }
+
+/**
+ * Store a plain JSON value at the edge, best effort.
+ *
+ * The no-envelope counterpart of `edgeCachedJson`: used for a last-known-good
+ * snapshot that deliberately outlives a shorter fresh window. The runtime's
+ * Cache API TTL (`s-maxage`) governs how long the entry survives; a failed
+ * put is ignored and a missing Cache API is a no-op.
+ */
+export async function edgePutJson<T>(key: string, maxAgeSeconds: number, value: T): Promise<void> {
+	const cache = edgeCache();
+	if (!cache) return;
+	try {
+		await cache.put(
+			key,
+			new Response(JSON.stringify(value), {
+				headers: {
+					'Content-Type': 'application/json',
+					'Cache-Control': `public, max-age=0, s-maxage=${maxAgeSeconds}`
+				}
+			})
+		);
+	} catch {
+		// Best-effort only.
+	}
+}
+
+/** Read a value stored by `edgePutJson`, or null when absent or unreadable. */
+export async function edgeReadJson<T>(key: string): Promise<T | null> {
+	const cache = edgeCache();
+	if (!cache) return null;
+	try {
+		const hit = await cache.match(key);
+		if (!hit) return null;
+		return (await hit.json()) as T;
+	} catch {
+		return null;
+	}
+}

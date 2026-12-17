@@ -212,35 +212,42 @@ export async function getHealth(): Promise<HealthPayload | null> {
   }
 }
 
-export async function fetchNotices(): Promise<Notice[]> {
+/** Fetch outcome for the notices page: a failed request is not "no notices". */
+export type NoticesOutcome = { kind: 'ok'; notices: Notice[] } | ApiFailure;
+
+export async function fetchNotices(): Promise<NoticesOutcome> {
   try {
     const resp = await fetch('/api/notice');
-    if (!resp.ok) throw new Error('Failed to load notices');
+    if (!resp.ok) return failureFrom(resp);
     const data = (await resp.json()) as Notice[];
-    return [...data].sort((a, b) => b.date.localeCompare(a.date));
+    return { kind: 'ok', notices: [...data].sort((a, b) => b.date.localeCompare(a.date)) };
   } catch {
-    return [];
+    return { kind: 'unavailable' };
   }
 }
 
-export async function fetchDispatchFiles(): Promise<DispatchFile[]> {
+/** Fetch outcome for the dispatch page: a failed request is not "no files". */
+export type DispatchOutcome = { kind: 'ok'; files: DispatchFile[] } | ApiFailure;
+
+export async function fetchDispatchFiles(): Promise<DispatchOutcome> {
   try {
     const resp = await fetch('/api/dispatch');
-    if (!resp.ok) throw new Error('API unavailable');
+    if (!resp.ok) return failureFrom(resp);
     const rows = (await resp.json()) as { name: string; size?: number; stale?: boolean }[];
     // The listing sends names (and sizes where R2 reported them); the date is
     // derived from the documented DL-DD-MM-YYYY name, exactly as the live page
     // does, so an unexpected name renders as a file without a date instead of
     // a broken card.
-    return rows
+    const files = rows
       .map((row) => ({ ...row, parsed: parseDispatchName(row.name) }))
       .sort((a, b) => {
         const da = a.parsed?.date.getTime() ?? 0;
         const db = b.parsed?.date.getTime() ?? 0;
         return db - da;
       });
+    return { kind: 'ok', files };
   } catch {
-    return [];
+    return { kind: 'unavailable' };
   }
 }
 
