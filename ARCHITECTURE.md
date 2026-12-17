@@ -389,7 +389,11 @@ source-unavailable classification), and the photo pipeline
   seven lost uploads. Every other failure exits 1.
 - The listing is read from the R2 binding by the `/api/dispatch` Worker route
   (`react-ui/worker/routes/dispatch.ts`) and rendered by the React page; there
-  is no generated fallback block to maintain.
+  is no generated fallback block to maintain. The route edge-caches the fresh
+  listing for 300s and keeps a 7-day last-known snapshot: when a later bucket
+  walk fails it answers that snapshot with `stale: true` on every row (never
+  cached as fresh), and with no snapshot it answers 502 — or 503 when the
+  binding is missing — instead of an empty list.
 - **The module does nothing else.** It does not mirror to Drive, does not keep a
   local archive, and does not run a parity audit: R2 is the serving copy and
   object storage is durable, so a second copy was extra moving parts without a
@@ -683,7 +687,7 @@ state is in the URL, so a reload or a shared link restores the same result set.
 | `/api/admin/contacts` | GET `?reg=` — session-gated DG contact lookup; PII never public |
 | `/api/admin/links` | GET — session-gated internal link groups (credential-bearing URLs come from the Worker env, server-side only) |
 | `/api/usage` | Service quota report; fails closed without `ADMIN_SECRET`/`QUOTA_SECRET`; accepts session cookie or `x-quota-secret` header |
-| `/api/dispatch` | Dispatch PDF listing from the R2 binding (name, size, year); edge-cached 60s |
+| `/api/dispatch` | Dispatch PDF listing from the R2 binding (name, size, year); edge-cached 300s; a listing failure serves the last-known snapshot (`stale: true`), else 502/503 |
 | `/api/dispatch/[name]` | Streams a dispatch PDF from R2 (strict `DL…pdf` name validation) under the same per-IP budget as the listing. Bytes are served **untouched** — rewriting `/Title` in place changes the file length without rebuilding the PDF xref table and corrupts downloads for strict readers; `Content-Disposition: inline; filename=…` gives the tab a sane title instead |
 | `/api/search` | Public ranked search proxy → `search_pharmacists` RPC; `lim` clamped to 1..200 server-side; rate-limited per IP (40/min, shared counter) |
 | `/api/refine` | Public refined-search proxy; allowlisted enums + sanitized text, one capped PostgREST query; rate-limited per IP (40/min, shared counter) |
@@ -725,7 +729,10 @@ fixed literal, so no caller — browser or direct — can exceed it.
 Browser calls also distinguish a **transport failure** from an **empty
 answer**: `getRecord()` returns a tagged `RecordLookup`
 (`ok | invalid | not-found | rate-limited | unavailable`) and both search
-calls return `{ kind: 'ok', records } | ApiFailure`. The UI can therefore say
+calls return `{ kind: 'ok', records } | ApiFailure`. The notices and dispatch
+fetches use the same tagged shape (`{ kind: 'ok', notices | files } |
+ApiFailure`), so a 429/5xx shows an unavailable block with a retry instead of
+"No notices" / "No files". The UI can therefore say
 "No record found" only when the server actually answered 404, and shows a
 retry block instead of "No results" when the request itself failed —
 `tests/api.test.ts` pins every status mapping (404/400/429 + `Retry-After`/
@@ -864,8 +871,8 @@ All tests use mocking (no real HTTP or Supabase calls). The `supabase` module is
 
 **Unit tests:** `react-ui` runs two suites under one command (`npm run test:unit`).
 
-- **Client (Vitest)** — 37 tests across 6 files: `tests/query.test.ts` (URL ↔ search-state roundtrip), `tests/api.test.ts` (every status mapping: 404/400/429 + `Retry-After`/5xx/throw), `tests/exporters.test.ts` (CSV formula-injection guard), `tests/dates.test.ts` (IST formatting), `tests/dispatchNames.test.ts` (file-name validation) and `tests/registrySearch.test.ts` (category-aware server filter routing).
-- **Worker (`node:test`)** — 89 tests across 14 files under `worker/`: signed-cookie session creation/verification and the `isAuthed` fail-closed path (`lib/auth.test.ts`), the two-tier limiter (`lib/rateLimit.test.ts`), the edge cache, the record contract (`lib/db/records.test.ts`, `lib/publicRow.test.ts`), dispatch-name and listing rules, DG contact mapping, IST timestamps, photo-token signing/verification (`lib/photoToken.test.ts`), search-query validation (`routes/search.test.ts`), the API router (404/405/HEAD, dynamic segments, security headers — `router.test.ts`), and the session-gated admin links endpoint (`routes/adminLinks.test.ts`).
+- **Client (Vitest)** — 43 tests across 6 files: `tests/query.test.ts` (URL ↔ search-state roundtrip), `tests/api.test.ts` (every status mapping: 404/400/429 + `Retry-After`/5xx/throw, plus the notices/dispatch fetch outcomes), `tests/exporters.test.ts` (CSV formula-injection guard), `tests/dates.test.ts` (IST formatting), `tests/dispatchNames.test.ts` (file-name validation) and `tests/registrySearch.test.ts` (category-aware server filter routing).
+- **Worker (`node:test`)** — 94 tests across 15 files under `worker/`: signed-cookie session creation/verification and the `isAuthed` fail-closed path (`lib/auth.test.ts`), the two-tier limiter (`lib/rateLimit.test.ts`), the edge cache, the record contract (`lib/db/records.test.ts`, `lib/publicRow.test.ts`), dispatch-name and listing rules, DG contact mapping, IST timestamps, photo-token signing/verification (`lib/photoToken.test.ts`), search-query validation (`routes/search.test.ts`), the dispatch listing's stale fallback (`routes/dispatch.test.ts`), the API router (404/405/HEAD, dynamic segments, security headers — `router.test.ts`), and the session-gated admin links endpoint (`routes/adminLinks.test.ts`).
 
 The worker tests import the same `.ts` sources the bundle is built from (no
 build step, no framework: Node's built-in runner strips the types), so a route

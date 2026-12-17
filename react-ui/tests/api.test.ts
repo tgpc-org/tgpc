@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  fetchDispatchFiles,
+  fetchNotices,
   validateQuery,
   sortByRegistration,
   rankRecords,
@@ -14,6 +16,10 @@ const rec = (reg: string, name: string): PharmacistRecord => ({
   category: 'BPharm',
   serial_number: 1,
   status: 'Active',
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 describe('validateQuery', () => {
@@ -85,5 +91,91 @@ describe('sanitizeLinkGroups', () => {
   it('coerces missing heading/desc to empty strings', () => {
     const out = sanitizeLinkGroups([{ name: 'G', items: [{ url: 'http://example.test' }] }]);
     expect(out[0].items[0]).toEqual({ heading: '', url: 'http://example.test', desc: '' });
+  });
+});
+
+describe('fetchNotices', () => {
+  it('returns a tagged ok outcome sorted newest first', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify([
+            { date: '2025-01-02', title: 'Old' },
+            { date: '2026-03-04', title: 'New' },
+          ]),
+          { status: 200 },
+        ),
+      ),
+    );
+
+    expect(await fetchNotices()).toEqual({
+      kind: 'ok',
+      notices: [
+        { date: '2026-03-04', title: 'New' },
+        { date: '2025-01-02', title: 'Old' },
+      ],
+    });
+  });
+
+  it('returns rate-limited with Retry-After, never an empty list', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('slow down', { status: 429, headers: { 'retry-after': '60' } })),
+    );
+    expect(await fetchNotices()).toEqual({ kind: 'rate-limited', retryAfterSeconds: 60 });
+  });
+
+  it('returns unavailable on a 502 or a thrown request', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('bad', { status: 502 })));
+    expect(await fetchNotices()).toEqual({ kind: 'unavailable' });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new Error('offline');
+      }),
+    );
+    expect(await fetchNotices()).toEqual({ kind: 'unavailable' });
+  });
+});
+
+describe('fetchDispatchFiles', () => {
+  it('maps a listing to parsed files, newest first, keeping the stale flag', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify([
+            { name: 'DL01012025.pdf', size: 100 },
+            { name: 'DL02062026.pdf', size: 200, stale: true },
+          ]),
+          { status: 200 },
+        ),
+      ),
+    );
+
+    const out = await fetchDispatchFiles();
+    expect(out.kind).toBe('ok');
+    if (out.kind !== 'ok') return;
+    expect(out.files.map((f) => f.name)).toEqual(['DL02062026.pdf', 'DL01012025.pdf']);
+    expect(out.files[0].stale).toBe(true);
+    expect(out.files[0].parsed?.y).toBe('2026');
+  });
+
+  it('returns an empty ok outcome for a real empty listing', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('[]', { status: 200 })));
+    expect(await fetchDispatchFiles()).toEqual({ kind: 'ok', files: [] });
+  });
+
+  it('does not turn an error response or network failure into an empty list', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('bad', { status: 502 })));
+    expect(await fetchDispatchFiles()).toEqual({ kind: 'unavailable' });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('slow down', { status: 429, headers: { 'retry-after': '30' } })),
+    );
+    expect(await fetchDispatchFiles()).toEqual({ kind: 'rate-limited', retryAfterSeconds: 30 });
   });
 });

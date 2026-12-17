@@ -7,7 +7,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { MagnifyingGlassIcon, XIcon } from '@phosphor-icons/react';
 import YearTabs from '../components/YearTabs';
-import { fetchDispatchFiles } from '../lib/api';
+import LoadError from '../components/LoadError';
+import { fetchDispatchFiles, type ApiFailure } from '../lib/api';
 import { MONTHS } from '../lib/dates';
 import { dispatchFileUrl } from '../lib/dispatchNames';
 import type { DispatchFile } from '../lib/types';
@@ -24,19 +25,24 @@ const kb = (bytes?: number) => (bytes ? `${Math.round(bytes / 1024)} KB` : '');
 
 export default function Dispatch() {
   const [files, setFiles] = useState<DispatchFile[] | null>(null);
+  const [error, setError] = useState<ApiFailure | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [year, setYear] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [visible, setVisible] = useState(PAGE_SIZE);
 
   useEffect(() => {
     let cancelled = false;
-    fetchDispatchFiles().then((rows) => {
-      if (!cancelled) setFiles(rows);
+    setError(null);
+    fetchDispatchFiles().then((outcome) => {
+      if (cancelled) return;
+      if (outcome.kind === 'ok') setFiles(outcome.files);
+      else setError(outcome);
     });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
   const dated = useMemo(
     () => (files ?? []).filter((f) => f.parsed),
@@ -66,7 +72,8 @@ export default function Dispatch() {
 
   const shown = filtered.slice(0, visible);
   const remaining = filtered.length - shown.length;
-  const loading = files === null;
+  const loading = files === null && error === null;
+  const anyStale = dated.some((f) => f.stale);
 
   return (
     <div className="space-y-4">
@@ -114,12 +121,27 @@ export default function Dispatch() {
             <div key={i} className="h-16 animate-pulse rounded bg-[var(--t-surface)]" />
           ))}
         </div>
+      ) : error ? (
+        <LoadError
+          failure={error}
+          subject="Dispatch list"
+          onRetry={() => setAttempt((n) => n + 1)}
+        />
       ) : filtered.length === 0 ? (
         <p className="py-8 text-center text-[0.85rem]" style={{ color: 'var(--t-muted)' }}>
           No files
         </p>
       ) : (
         <>
+          {anyStale ? (
+            <p
+              role="status"
+              className="rounded-lg px-3 py-2 text-[0.75rem]"
+              style={{ background: 'rgba(239,68,68,0.08)', color: 'var(--t-ink)' }}
+            >
+              Showing the last known dispatch listing — the archive is not answering right now.
+            </p>
+          ) : null}
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
             {shown.map((f) => (
               <a
