@@ -1,11 +1,11 @@
 /**
- * Admin — a port of the live `admin/+page.svelte`: centered password login
+ * Admin — a port of the earlier live page: centered password login
  * (show/hide + Unlock), ADMIN / USAGE / INTERNAL LINKS / CONTACTS text tabs
  * with LOGOUT at right, usage service tables with Refresh + "Updated …" in
  * IST, server-only link groups with Copy/Open, and contact lookup tables
  * (renewal_validity excluded, labels via CONTACT_LABELS).
  *
- * The one deliberate difference from the Svelte page: this build is a static
+ * The one deliberate difference from the earlier server-rendered page: this build is a static
  * SPA, so links come from the session-gated `GET /api/admin/links` endpoint
  * instead of SSR payload — same server-only guarantee, same session gate.
  */

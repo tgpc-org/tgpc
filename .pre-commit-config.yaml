@@ -9,21 +9,21 @@ repos:
   # Frontend quality gate (CODE_REVIEW.md T2). Requires node/npm on PATH.
   - repo: local
     hooks:
-      - id: ui-eslint
-        name: ui eslint
-        entry: bash -c 'cd ui && npx eslint src'
+      - id: react-eslint
+        name: react eslint
+        entry: bash -c 'cd react-ui && npx eslint src tests worker scripts'
         language: system
         pass_filenames: false
-        files: ^ui/src/.*\.(svelte|ts|js)$
-      - id: ui-svelte-check
-        name: ui svelte-check
-        entry: bash -c 'cd ui && npx svelte-check --threshold error'
+        files: ^react-ui/(src|tests|worker|scripts)/.*\.(ts|tsx|mjs|js)$
+      - id: react-typecheck
+        name: react typecheck
+        entry: bash -c 'cd react-ui && npx tsc -b'
         language: system
         pass_filenames: false
-        files: ^ui/src/.*\.(svelte|ts|js)$
-      - id: ui-check-colors
-        name: ui brand-color gate
-        entry: bash -c 'cd ui && node scripts/check-colors.mjs'
+        files: ^react-ui/.*\.(ts|tsx)$
+      - id: react-check-colors
+        name: react brand-color gate
+        entry: bash -c 'cd react-ui && node scripts/check-colors.mjs'
         language: system
         pass_filenames: false
-        files: ^ui/src/.*\.(svelte|ts|js|css|html)$
+        files: ^react-ui/src/.*\.(ts|tsx|css|html)$

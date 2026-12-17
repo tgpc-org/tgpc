@@ -1,5 +1,5 @@
 /**
- * Registry search field — a port of the live `SearchForm.svelte`: an
+ * Registry search field — a port of the earlier live search form: an
  * underline field (no box), a SEARCH button that appears once there is text
  * (disabled below 3 characters, with a hint saying why), and a Clear button
  * once a search has run. Typing is instant; the parent debounces the fetch

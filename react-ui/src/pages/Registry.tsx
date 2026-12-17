@@ -1,9 +1,10 @@
 /**
- * Registry home — a port of the live `+page.svelte` flow: URL-mirrored search
- * state, debounced typeahead, server search (refiners go to `/api/refine`),
- * client-side category chips + refiner narrowing over the fetched slice,
- * old column sort comparator, 50-row chunked rendering, and the desktop
- * table / mobile cards rendered one at a time by viewport.
+ * Registry home — a port of the earlier live flow: URL-mirrored search
+ * state, debounced typeahead, and server search (category chips and refiners
+ * go to `/api/refine`, so the 200-row cap applies after filtering). The
+ * client keeps a local narrowing pass for instant feedback; old column sort
+ * comparator, 50-row chunked rendering, and the desktop table / mobile cards
+ * rendered one at a time by viewport.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import SearchPanel from '../components/SearchPanel';
@@ -11,7 +12,7 @@ import ResultsTable from '../components/ResultsTable';
 import MobileCards from '../components/MobileCards';
 import Refiners, { EMPTY_FILTERS, activeFilterCount, type AdvancedFilters } from '../components/Refiners';
 import ExportButtons from '../components/ExportButtons';
-import { searchRecords, searchWithRefiners, type ApiFailure } from '../lib/api';
+import { hasActiveFilters, searchRecords, searchWithRefiners, type ApiFailure } from '../lib/api';
 import { formatDDMonYYYY, parseDDMonYYYY } from '../lib/dates';
 import { MAX_SEARCH_RESULTS, RESULT_PAGE_SIZE, isTruncated } from '../lib/searchLimits';
 import { CATEGORIES, type Category, type CategoryFilter, type PharmacistRecord } from '../lib/types';
@@ -39,6 +40,21 @@ function refinersOf(state: RegistryState): AdvancedFilters {
     status: (state.status === 'Active' || state.status === 'Inactive' ? state.status : '') as AdvancedFilters['status'],
     valid_till: state.till,
   };
+}
+
+/** Server filters for a registry state — category chips included. */
+export function searchFiltersOf(state: RegistryState) {
+  return {
+    ...refinersOf(state),
+    category: state.categories.length > 0 ? state.categories : undefined,
+  };
+}
+
+function countCategories(rows: PharmacistRecord[]): Record<string, number> {
+  const counts: Record<string, number> = { all: rows.length };
+  for (const c of CATEGORIES) counts[c] = 0;
+  for (const r of rows) counts[r.category] = (counts[r.category] || 0) + 1;
+  return counts;
 }
 
 const COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
@@ -131,11 +147,20 @@ export default function Registry({ onOpen }: { onOpen: (reg: string) => void }) 
   const [error, setError] = useState<ApiFailure | null>(null);
   const [searched, setSearched] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [scopeCounts, setScopeCounts] = useState<{
+    key: string;
+    counts: Record<string, number>;
+  } | null>(null);
 
-  const appliedRefiners = refinersOf(applied);
-  const appliedRefinersActive = activeFilterCount(appliedRefiners) > 0;
-  const canSearch = applied.q.trim().length >= 3 || appliedRefinersActive;
-  const requestKey = JSON.stringify([
+  const appliedFilters = searchFiltersOf(applied);
+  const appliedFiltersActive = hasActiveFilters(appliedFilters);
+  const appliedCategoryActive = applied.categories.length > 0;
+  const canSearch = applied.q.trim().length >= 3 || appliedFiltersActive;
+  // Chip counts describe the query + refiners scope WITHOUT the category
+  // filter. A category-filtered fetch only returns that one category, so the
+  // counts are remembered from the last category-less fetch for the same
+  // scope and dropped when the scope moves.
+  const scopeKey = JSON.stringify([
     applied.q,
     applied.rpc,
     applied.name,
@@ -143,12 +168,12 @@ export default function Registry({ onOpen }: { onOpen: (reg: string) => void }) 
     applied.gender,
     applied.status,
     applied.till,
-    attempt,
   ]);
+  const requestKey = JSON.stringify([scopeKey, applied.categories.join(','), attempt]);
 
   useEffect(() => {
     if (!canSearch) {
-      if (applied.q.trim() === '' && searched && !appliedRefinersActive) {
+      if (applied.q.trim() === '' && searched && !appliedFiltersActive) {
         setSearched(false);
         setRows([]);
         setError(null);
@@ -160,16 +185,8 @@ export default function Registry({ onOpen }: { onOpen: (reg: string) => void }) 
     setLoading(true);
     setSearched(true);
     setError(null);
-    const filters = {
-      name: applied.name,
-      father_name: applied.father,
-      registration_number: applied.rpc,
-      gender: applied.gender,
-      status: applied.status,
-      valid_till: applied.till,
-    };
-    const promise = appliedRefinersActive
-      ? searchWithRefiners(applied.q, filters)
+    const promise = appliedFiltersActive
+      ? searchWithRefiners(applied.q, appliedFilters)
       : searchRecords(applied.q);
     promise.then((outcome) => {
       if (cancelled) return;
@@ -177,6 +194,9 @@ export default function Registry({ onOpen }: { onOpen: (reg: string) => void }) 
       if (outcome.kind === 'ok') {
         setRows(outcome.records);
         setError(null);
+        if (!appliedCategoryActive) {
+          setScopeCounts({ key: scopeKey, counts: countCategories(outcome.records) });
+        }
       } else {
         setRows([]);
         setError(outcome);
@@ -210,6 +230,7 @@ export default function Registry({ onOpen }: { onOpen: (reg: string) => void }) 
     setError(null);
     setSearched(false);
     setLoading(false);
+    setScopeCounts(null);
     lastWritten.current = '';
     navigate('/', { replace: true });
   }, []);
@@ -246,12 +267,7 @@ export default function Registry({ onOpen }: { onOpen: (reg: string) => void }) 
   const sorted = useMemo(() => sortRows(filtered, state.sort, state.dir), [filtered, state.sort, state.dir]);
   const capped = isTruncated(rows.length);
 
-  const categoryCounts = useMemo(() => {
-    const m: Record<string, number> = { all: rows.length };
-    for (const c of CATEGORIES) m[c] = 0;
-    for (const r of rows) m[r.category] = (m[r.category] || 0) + 1;
-    return m;
-  }, [rows]);
+  const categoryCounts = scopeCounts?.key === scopeKey ? scopeCounts.counts : null;
 
   const [visibleCount, setVisibleCount] = useState(RESULT_PAGE_SIZE);
   useEffect(() => {
@@ -406,7 +422,8 @@ export default function Registry({ onOpen }: { onOpen: (reg: string) => void }) 
                       : { background: 'var(--t-surface)', color: 'var(--t-ink-soft)' }
                   }
                 >
-                  {cat === 'all' ? 'All' : cat} ({(categoryCounts[cat] || 0).toLocaleString('en-IN')})
+                  {cat === 'all' ? 'All' : cat}
+                  {categoryCounts ? ` (${(categoryCounts[cat] || 0).toLocaleString('en-IN')})` : ''}
                 </button>
               );
             })}

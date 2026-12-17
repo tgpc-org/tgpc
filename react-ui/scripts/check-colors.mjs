@@ -1,9 +1,9 @@
 /**
  * Brand-colour gate for the React build.
  *
- * The single source of truth is `../ui/src/lib/BrandColors.md`. This script
- * extracts every hex literal used in `src/` and fails on anything that is not
- * on the sanctioned palette (the same list the SvelteKit gate enforces).
+ * The single source of truth is `../BrandColors.md`. This script extracts
+ * every hex literal used in `src/` and fails on anything that is not on the
+ * sanctioned palette.
  *
  * Run: `npm run check:colors`
  */
@@ -16,7 +16,7 @@ const SRC = join(ROOT, 'src');
 
 /**
  * Sanctioned hex values (lowercase, `#rrggbb` or `#rgb`).
- * Mirrors ui/src/lib/BrandColors.md + the --t-* token block in app.css
+ * Mirrors BrandColors.md + the --t-* token block in app.css
  * (including the registered night background #2a2a2a).
  */
 const ALLOWED = new Set([

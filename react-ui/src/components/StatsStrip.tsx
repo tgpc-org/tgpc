@@ -1,6 +1,6 @@
 /**
  * Registry statistics strip, rendered inside the header exactly as the
- * earlier live shell did (`ui/src/routes/+layout.svelte`): Total RPh first,
+ * earlier live shell did: Total RPh first,
  * then one tile per category sorted descending by count, then Last sync /
  * Active / Inactive pinned at the right. One scrollable row at every width.
  *

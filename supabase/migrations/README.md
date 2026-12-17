@@ -19,24 +19,26 @@ drifted from `ARCHITECTURE.md` in two ways:
 | `20260101000002_rpc.sql` | `get_rph_stats()`, `search_pharmacists()` — **adds the missing `lim` clamp** and a blank-query guard. | **Yes** (function bodies) |
 | `20260101000003_security_hardening.sql` | Revokes INSERT/UPDATE/DELETE/TRUNCATE/REFERENCES/TRIGGER from `anon`/`authenticated` on `rph`; revokes all on `rph_dg_contacts`. | **Yes** (grants) |
 
-## Not applied yet
+## Applied state
 
-Nothing here has been run against the database. Apply with the Supabase MCP
-`apply_migration` tool or:
+Applied to the `tgpc` project and verified on 2026-10-21 (see
+`ARCHITECTURE.md` → "Verified state" and `docs/security/audit-findings.json`).
+For a fresh environment, apply in order with the Supabase MCP `apply_migration`
+tool or:
 
 ```bash
 supabase link --project-ref vhgpyvzgmvhijqgsapnk
 supabase db push
 ```
 
-Apply `0002` and `0003` in that order, and verify with the query at the bottom
-of `0003`.
+Apply `0002` → `0004` in that order, and verify with the queries at the bottom
+of `0003` and `0004`.
 
 ## Why `0003` is safe
 
 The deployed app never uses the anon/publishable key — every read goes through
 `/api/search`, `/api/refine`, `/api/record`, `/api/stats`, `/api/health`, all of
-which use `SUPABASE_SECRET_KEY` server-side. `grep -r anonKey ui/src` returns
+which use `SUPABASE_SECRET_KEY` server-side. `grep -rn anonKey react-ui/` returns
 nothing. `service_role` bypasses RLS and keeps full access, so revoking from
 `anon`/`authenticated` changes no application behaviour.
 

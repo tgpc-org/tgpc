@@ -1,7 +1,7 @@
 /**
  * Dispatch PDF naming, mirrored from the live app
  * (`ui/src/lib/dispatchNames.ts` + the page's parser) so the React build and
- * the SvelteKit build agree on what a valid dispatch file is.
+ * the API worker agree on what a valid dispatch file is.
  *
  * Real names look like `DL01052023.pdf` or `DL03062020C.pdf` — "DL", day,
  * month, year, then an optional letter for same-day duplicates.

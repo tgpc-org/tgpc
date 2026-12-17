@@ -1,5 +1,5 @@
 /**
- * Dispatch list — a port of the live `dispatch/+page.svelte`: underline
+ * Dispatch list — a port of the earlier live page: underline
  * search, year chips with counts (no "All"), bordered PDF cards using
  * `/pdf.svg`, chunked rendering (40/page), loading blocks and the
  * "No files" empty state.

@@ -1,6 +1,6 @@
 /**
  * Contact details section for the profile drawer — a port of the live
- * `ContactDetails.svelte` (compact mode). Client-fetched from the
+ * contact panel (compact mode). Client-fetched from the
  * session-gated `/api/admin/contacts` endpoint, so contact PII only reaches
  * an authenticated browser that asks for it. Renders nothing without a DG
  * contact row (including when unauthenticated, which the endpoint 403s).

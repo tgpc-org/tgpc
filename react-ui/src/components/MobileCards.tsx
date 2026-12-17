@@ -1,5 +1,5 @@
 /**
- * Mobile result cards — a port of the live `MobileCards.svelte`: larger
+ * Mobile result cards — a port of the earlier live cards: larger
  * photo block, RPC button stretched over the whole card, status badge at
  * top-right, category badge, gender and "Valid till" meta.
  */

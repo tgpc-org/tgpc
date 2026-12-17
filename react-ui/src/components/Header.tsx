@@ -1,6 +1,6 @@
 /**
  * Site header — a faithful port of the earlier live shell
- * (`ui/src/routes/+layout.svelte`): tri-colour wordmark, Live/Busy/Offline
+ * from the earlier live shell: tri-colour wordmark, Live/Busy/Offline
  * status pill with a ticking clock, the registry stats strip, and the
  * Search / Notices / Dispatch List tabs with the green slider underline.
  *

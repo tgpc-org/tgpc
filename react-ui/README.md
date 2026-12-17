@@ -1,59 +1,86 @@
-# TGPC RPh Index — React application
+# TGPC RPh Index — application
 
-A full React rebuild of the public pharmacist registry portal — registry
-search, notices, dispatch lists and the staff admin — built to feature parity
-with the live SvelteKit app in `../ui`, against the same public API.
+The whole portal: the React 19 client **and** the `/api/*` backend (a plain
+TypeScript Worker). Deployed to Cloudflare Pages as one project —
+`react-ui` is the build root, `dist/` the output — at
+[tgpc.pages.dev](https://tgpc.pages.dev).
 
-**Not deployed.** `tgpc.pages.dev` continues to serve `../ui`. This app is
-developed and verified against the live read-only API through the Vite dev
-proxy; nothing here touches production. See `CUTOVER.md` for what a cutover
-would involve (two server seams remain), and `DECISION.md` for how this came
-to be and what it cost to measure.
+Registry search, notices, dispatch lists and the staff admin. The client holds
+no secrets and reads no build-time env: every call is same-origin `/api/...`,
+and the Worker resolves Supabase/R2 credentials from the Pages project per
+request.
 
 ## Run
 
 ```bash
 npm install
 npm run dev      # http://127.0.0.1:5199 — proxies /api/* to tgpc.pages.dev
-npm run build    # typecheck + production build → dist/
+npm run build    # tsc -b + vite build + dist/_worker.js
 ```
 
 Set `TGPC_UPSTREAM` to point the dev proxy at a preview deployment instead of
-production. The proxy is read-only in practice (the app only issues GETs,
-plus the admin login/logout POST/DELETE).
+production. The proxy is read-only in practice (the app only issues GETs, plus
+the admin login/logout POST/DELETE).
+
+To run the API locally instead of proxying it, put `SUPABASE_URL`,
+`SUPABASE_SECRET_KEY`, `SUPABASE_PAT`, `ADMIN_SECRET` (and the Cloudflare
+tokens for the quota report) in `.dev.vars` — gitignored — then:
+
+```bash
+npm run build && npx wrangler pages dev dist
+```
+
+## Layout
+
+```
+src/         React client: pages, components, URL state, exports
+worker/      The API: index.ts (entry), router.ts (routes), routes/, lib/
+public/      Static assets, _headers (static-asset CSP), _redirects (SPA fallback)
+tests/       Vitest client tests, tests/gate (deployed contract), tests/e2e
+scripts/     build-worker.mjs, check-colors.mjs, check-budget.mjs
+```
+
+`worker/` is server-side by construction: nothing in `src/` imports it, so a
+credential path cannot leak into the client bundle.
 
 ## Gates
 
 | Command | What it checks |
 |---|---|
-| `npm run lint` | ESLint (TypeScript + React hooks) |
-| `npm run check:colors` | every hex in `src/` is on the sanctioned palette (`../ui/src/lib/BrandColors.md`) |
-| `npm run test:unit` | 27 unit tests over the pure modules (query codec, ranking, CSV hardening, dispatch names, dates/freshness) |
-| `npm run build` + `npm run check:budget` | typecheck, build, gzip budget (`budget.json`) |
+| `npm run lint` | ESLint over client, worker, tests and scripts |
+| `npm run check:colors` | every hex in `src/` is on the sanctioned palette (`BrandColors.md`) |
+| `npm run test:unit` | Vitest client suite (37) + `node:test` worker suite (89) |
+| `npm run build` + `npm run check:budget` | typecheck, build, worker bundle, gzip ceilings (`budget.json`) |
 | `npx tsc -b` | typecheck (also part of build) |
 
-All of the above also run in CI (`.github/workflows/ci.yml`, `react-ui` job)
-and in `make check` at the repo root.
+All of the above run in CI (`.github/workflows/ci.yml`, `react-ui` job) and in
+`make check` at the repo root.
 
-On-demand (hits the live API — do not gate merges on it):
+On demand:
 
 ```bash
-npm run test:e2e   # Playwright: 47 tests, desktop + mobile, incl. axe a11y
+npm run test:e2e    # Playwright: desktop + mobile, incl. axe a11y (live API via the proxy)
+npx playwright test --config=playwright.gate.config.ts   # deployed gate contract
 ```
 
-## How it maps to the live app
+The e2e suite hits the live read API, so it is never part of the push gate.
+The gate contract runs against `PROD_URL ?? https://tgpc.pages.dev` and asserts
+the public/administrative split on the real deployment.
 
-| Live (`../ui`) | Here |
-|---|---|
-| `routes/+page.svelte` + `lib/api.ts`, `searchUrl.ts`, `exporters.ts` | `src/pages/Registry.tsx`, `src/lib/api.ts`, `query.ts`, `exporters.ts` |
-| `routes/notice/` | `src/pages/Notices.tsx` |
-| `routes/dispatch/+page.server.ts` (R2 listing) | `src/pages/Dispatch.tsx`, backed by `GET /api/dispatch` in `../ui` (see CUTOVER.md seam 1) |
-| `routes/admin/` + `/api/admin`, `/api/usage`, `/api/admin/contacts` | `src/pages/Admin.tsx` (link list = CUTOVER.md seam 2) |
-| `lib/components/ProfileSidebar.svelte` | `src/components/RecordDrawer.tsx` |
-| Hash-free canonical URLs `/?q=&cat=&sort=` | same, via `history` router |
+## Routing and state
 
-Failure vocabulary is identical to the live client on purpose: a 429 or a 502
-is reported as "unavailable", never as "no such pharmacist".
+Real paths (`/`, `/notice`, `/dispatch`, `/admin`) via the History API, with
+the search state in the query string (`?q=&cat=&sort=&…`) so a link, a reload
+and back/forward restore the same result set. Unknown paths fall back to the
+registry. `_redirects` (`/* /index.html 200`) serves the shell for deep links;
+`_routes.json` — generated by the worker build — includes only `/api/*`, so
+asset requests never invoke the Worker.
+
+## Failure vocabulary
+
+Identical to the API contract on purpose: a 429 or a 502 is reported as
+"unavailable", never as "no such pharmacist". `tests/api.test.ts` pins every
+status mapping.
 
 ## Layout behaviour
 
@@ -71,41 +98,37 @@ labels and table heads, 10px/0.12em inside the refiner row.
 | Piece | Version |
 |---|---|
 | React | 19.3 |
-| @cloudflare/kumo | 2.20 |
 | @radix-ui/react-dialog | 1.3 (drawer primitives) |
 | Tailwind CSS | 4.3 |
 | Vite | 8.4 |
+| Rolldown | 1.4 (worker bundle) |
 
-Routes (Notices/Dispatch/Admin) and the profile drawer are lazy-loaded, so
-the initial bundle is the registry shell only. Production security headers
-(strict same-origin CSP, HSTS, `nosniff`) ship in `public/_headers`.
+Routes (Notices/Dispatch/Admin) and the profile drawer are lazy-loaded, so the
+initial bundle is the registry shell only. Security headers (strict
+same-origin CSP, HSTS, `nosniff`, COOP/CORP) ship in `public/_headers` for the
+shell and assets, and in `worker/http.ts` for every API response — Pages does
+not apply `_headers` to Worker responses.
 
-Kumo ships Cloudflare orange as its brand colour. `src/app.css` remaps the
-semantic brand tokens to TGPC green so every Kumo component renders on-palette.
+## Measured cost (production build, gzip, 2026-12-16)
 
-## Measured cost (production build, gzip, 2026-12-15)
+| Asset | Now | Budget (`budget.json`) |
+|---|---|---|
+| JS total | ~354 KB, including lazy jsPDF chunks (initial main chunk ~88 KB) | 390 KB |
+| Largest chunk | ~124 KB (lazy jsPDF) | 145 KB |
+| CSS | 6.6 KB | 10 KB |
 
-| Asset | This app | Budget (`budget.json`) | Live Svelte app budget |
-|---|---|---|---|
-| JS total | 419.9 KB (initial main chunk ~146 KB; rest lazy incl. jsPDF) | 440 KB | 360 KB |
-| Largest chunk | 146 KB (main) | 162 KB | 140 KB |
-| CSS | 25.3 KB | 28 KB | 12 KB |
-
-jsPDF + autotable (~190 KB gz across lazy chunks) load on first PDF export
-only; the initial bundle pays nothing for them. The CSS ceiling remains the
-known cost of Kumo's token + component stylesheet — see `DECISION.md` for the
-5.5 KB gz hand-built alternative measurement. That trade-off is a cutover
-decision, not a build blocker.
+jsPDF + autotable load on first PDF export only; the initial bundle pays
+nothing for them. The API worker is a separate server-side bundle
+(`dist/_worker.js`, ~56 KB uncompressed) and is not part of this budget.
 
 ## Notes
 
-- **Admin session on localhost:** the login cookie is `Secure`, which some
-  browsers refuse over plain http on `localhost`. The Admin page probes the
-  session after login and says so if it did not stick. On the HTTPS origin
-  this does not arise (CUTOVER.md seam 4).
+- **Admin session:** the login cookie is `HttpOnly`, `SameSite=Strict`, 8h, and
+  `Secure` on HTTPS origins. Admin pages render a login form; every payload
+  comes from a session-gated endpoint, never from a bundled constant.
 - **Drawer print:** prints the profile card only (detached clone portal +
-  print CSS), matching the live app.
-- **Wordmark contrast:** the header logotype is below the large-text floor
-  and is a documented WCAG 1.4.3 exemption (`../ui/src/lib/BrandColors.md`
-  rule 6); the axe suite disables only `color-contrast` for that reason and
-  the brand gate still polices the palette.
+  print CSS).
+- **Wordmark contrast:** the header logotype is below the large-text floor and
+  is a documented WCAG 1.4.3 exemption (`BrandColors.md` rule 6); the axe suite
+  disables only `color-contrast` for that reason and the brand gate still
+  polices the palette.

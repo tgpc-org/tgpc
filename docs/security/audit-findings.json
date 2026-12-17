@@ -19,15 +19,15 @@
       },
       {
         "date": "2026-10-21",
-        "summary": "F3/F7 closed with a Postgres shared counter after the edge and KV routes were both ruled out against the live account. While verifying, discovered F13: event.platform is undefined under adapter-cloudflare v8, so the R2 DISPATCH binding is unreachable and every dispatch PDF currently 404s while the listing presents a stale hardcoded fallback. Corrected the earlier claim in this log's predecessor that bindings reach production - they do not."
+        "summary": "F3/F7 closed with a Postgres shared counter after the edge and KV routes were both ruled out against the live account. While verifying, discovered F13: event.platform was undefined under the Cloudflare adapter then in use, so the R2 DISPATCH binding was unreachable and every dispatch PDF currently 404s while the listing presents a stale hardcoded fallback. Corrected the earlier claim in this log's predecessor that bindings reach production - they do not."
       },
       {
         "date": "2026-10-22",
-        "summary": "F13 fixed and verified in production. Bindings are reachable again - not through event.platform, which adapter-cloudflare v8 still does not pass, but by declaring the R2 DISPATCH binding as a private, non-static $app/env variable (non-static is essential: devalue cannot serialise a binding, so a static declaration would break). /api/dispatch now returns 221 entries with real sizes and every PDF downloads (200 application/pdf), where all of them 404'd before. The listing is also now R2-sourced, cursor-paginated and filtered by the same name rule as the download route, so a stale hardcoded list can no longer masquerade as a working page. The 14-byte dispatch/DL01052023.pdf placeholder turned out to be this audit's own test upload (object timestamps: 220 files from 2026-08-31, that one from 2026-10-21 08:42) and was deleted, leaving 220 real PDFs; FALLBACK_FILES was regenerated from the bucket to match. The remaining residual - the `dev` preview build failing on a missing PUBLIC_R2_PHOTO_BASE - was then fixed the same day; see the next entry."
+        "summary": "F13 fixed and verified in production. Bindings became reachable again - not through event.platform, which the adapter did not pass, but by declaring the R2 DISPATCH binding as a private, non-static framework env variable (non-static was essential: the framework serialised static values, so a static declaration could not carry the binding). That layer was removed with the framework on 2026-12-16; the binding now arrives as a live object on the Worker's `env`. /api/dispatch now returns 221 entries with real sizes and every PDF downloads (200 application/pdf), where all of them 404'd before. The listing is also now R2-sourced, cursor-paginated and filtered by the same name rule as the download route, so a stale hardcoded list can no longer masquerade as a working page. The 14-byte dispatch/DL01052023.pdf placeholder turned out to be this audit's own test upload (object timestamps: 220 files from 2026-08-31, that one from 2026-10-21 08:42) and was deleted, leaving 220 real PDFs; FALLBACK_FILES was regenerated from the bucket to match. The remaining residual - the `dev` preview build failing on a missing PUBLIC_R2_PHOTO_BASE - was then fixed the same day; see the next entry."
       },
       {
         "date": "2026-10-22",
-        "summary": "Preview deployments fixed, and two platform behaviours documented the hard way. (1) PUBLIC_R2_PHOTO_BASE was the only `static: true` env var, and static vars are validated at build time, so every `dev` preview build since the Kit 3 migration (2026-10-01) died with `env_invalid` while production kept deploying - production simply had the value injected. It is now non-static like PUBLIC_SUPABASE_URL, so a missing CDN base degrades photo URLs (r2.ts already guards) instead of refusing to deploy. (2) The build fix exposed a second gap: the preview worker rendered PUBLIC_SUPABASE_URL as \"\" even though the dashboard listed it for preview. Plain-text dashboard variables are not injected into this wrangler-configured project at all; production is unaffected only because its variables are secrets. Preview now reads its public values from [env.preview.vars] in ui/wrangler.toml, and - because creating that block silently dropped the inherited R2 binding, sending preview back to the stale dispatch list - DISPATCH is redeclared under [env.preview].r2_buckets. VERIFIED: preview 956b6019 builds and runs (/, /dispatch 200; /api/dispatch 220 entries with sizes, 0 stale; PDF 200; runtime env carries both public values), production c8c17311 unchanged (220 entries, PDF 200, photo URLs absolute). No preview secrets added on purpose: preview must never hold production service keys."
+        "summary": "Preview deployments fixed, and two platform behaviours documented the hard way. (1) PUBLIC_R2_PHOTO_BASE was the only `static: true` env var, and static vars are validated at build time, so every `dev` preview build since the 2026-10-01 framework migration died with `env_invalid` while production kept deploying - production simply had the value injected. It is now non-static like PUBLIC_SUPABASE_URL, so a missing CDN base degrades photo URLs (r2.ts already guards) instead of refusing to deploy. (2) The build fix exposed a second gap: the preview worker rendered PUBLIC_SUPABASE_URL as \"\" even though the dashboard listed it for preview. Plain-text dashboard variables are not injected into this wrangler-configured project at all; production is unaffected only because its variables are secrets. Preview now reads its public values from [env.preview.vars] in react-ui/wrangler.toml, and - because creating that block silently dropped the inherited R2 binding, sending preview back to the stale dispatch list - DISPATCH is redeclared under [env.preview].r2_buckets. VERIFIED: preview 956b6019 builds and runs (/, /dispatch 200; /api/dispatch 220 entries with sizes, 0 stale; PDF 200; runtime env carries both public values), production c8c17311 unchanged (220 entries, PDF 200, photo URLs absolute). No preview secrets added on purpose: preview must never hold production service keys."
       }
     ]
   },
@@ -52,7 +52,7 @@
       "remediation": "Use `subprocess.run` with list arguments (already done) but add explicit sanitization: `r2_key = re.sub(r'[^a-zA-Z0-9._-]', '', f\"photos/{reg_no}.webp\")` or use boto3 SDK instead of subprocess.",
       "references": [
         "CWE-78: OS Command Injection",
-        "OWASP A03:2021 – Injection"
+        "OWASP A03:2021 \u2013 Injection"
       ],
       "resolution": "Already remediated before 2026-10-21: the photo upload uses the boto3 SDK (R2Client.put_object), not a subprocess. No shell, so no command injection path."
     },
@@ -76,9 +76,9 @@
       "remediation": "Validate `photo_url` against allowlist: must start with `self.config.base_url` and not contain internal IPs/localhost. Reject `file://`, `ftp://`, and non-HTTPS schemes.",
       "references": [
         "CWE-918: SSRF",
-        "OWASP A10:2021 – SSRF"
+        "OWASP A10:2021 \u2013 SSRF"
       ],
-      "resolution": "Already remediated: the photo URL is validated before the fetch — scheme must be http(s), the host must be a TGPC host (_is_tgpc_host), and no path may contain '..'. Redirects are followed manually with the same checks re-applied at every hop."
+      "resolution": "Already remediated: the photo URL is validated before the fetch \u2014 scheme must be http(s), the host must be a TGPC host (_is_tgpc_host), and no path may contain '..'. Redirects are followed manually with the same checks re-applied at every hop."
     },
     {
       "id": "F3",
@@ -89,7 +89,7 @@
       "impact": "Brute-force protection was nominal: `MAX_ATTEMPTS x live_isolates`, and isolates are plentiful enough that a single-IP attacker never tripped it. The 250 ms fixed delay and constant-time compare still bound the rate per connection, but the attempt counter did not.",
       "source_trace": [
         {
-          "file": "ui/src/lib/server/rateLimit.ts",
+          "file": "react-ui/worker/lib/rateLimit.ts",
           "function": "rateLimited",
           "line": 10,
           "snippet": "const attempts = new Map<string, number[]>(); ... const recent = (attempts.get(key) ?? []).filter((t) => now - t < WINDOW_MS); if (recent.length >= MAX_ATTEMPTS) return true;"
@@ -100,7 +100,7 @@
       "remediation": "Shipped a shared fixed-window counter in Postgres (supabase/migrations/20260101000004_shared_rate_limit.sql: table rate_limit + bump_rate_limit RPC, atomic upsert, SHA-256 buckets, 1h row expiry, RLS on, no anon/authenticated grants). The credential limiter now consults it on every attempt; read paths consult it only after a local budget is spent so normal traffic does no SQL. Errors fall back to the local verdict.",
       "references": [
         "CWE-307: Improper Restriction of Excessive Authentication Attempts",
-        "OWASP A07:2021 – Identification and Authentication Failures",
+        "OWASP A07:2021 \u2013 Identification and Authentication Failures",
         "OWASP A07:2021 - Identification and Authentication Failures"
       ],
       "resolution": "Fixed in code and applied to production 2026-10-21. Verified: bump_rate_limit returns true,true,true,false,false for p_max=3; table grants are postgres/service_role only; RLS enabled. Residual: the limit is 5/min per address at the database, which is exactly the intended ceiling - a future edge rule (needs a custom domain) would still be cheaper because it rejects before the function runs."
@@ -149,7 +149,7 @@
       "remediation": "Option A: Request TGPC to fix certificate (correct CN/SAN). Option B: Pin expected certificate fingerprint/SPKI hash in code. Option C: Use custom CA bundle with only TGPC's CA.",
       "references": [
         "CWE-295: Improper Certificate Validation",
-        "OWASP A02:2021 – Cryptographic Failures"
+        "OWASP A02:2021 \u2013 Cryptographic Failures"
       ],
       "resolution": "RESOLVED 2026-10-21: the source certificate now carries a correct CN/SAN for the apex host 'pharmacycouncil.telangana.gov.in', so Config.base_url was switched to the apex and the hostname exception was removed. The scraper now verifies chain AND hostname. TGPC_TLS_CERT_SHA256 remains as an additional fingerprint pin."
     },
@@ -185,7 +185,7 @@
       "impact": "Rate limit bypass via deploy timing",
       "source_trace": [
         {
-          "file": "ui/src/lib/server/rateLimit.ts",
+          "file": "react-ui/worker/lib/rateLimit.ts",
           "line": 8,
           "snippet": "const attempts = new Map<string, number[]>();"
         }
@@ -277,9 +277,9 @@
       "severity": "MEDIUM",
       "impact": "Latent, not exploitable through PostgREST today: RLS denies INSERT/UPDATE/DELETE and TRUNCATE is not exposed over the API. It becomes real the moment a write policy is added for any reason. Least privilege says a browser-reachable role should not carry write privileges on the registry.",
       "evidence": "role_table_grants: anon/authenticated have DELETE/INSERT/REFERENCES/TRIGGER/TRUNCATE/UPDATE on rph and metadata; SELECT was absent on both. supabase_migrations.schema_migrations 20261007125739 = `REVOKE SELECT ON public.rph FROM anon, authenticated; REVOKE SELECT ON public.metadata FROM anon, authenticated;`.",
-      "remediation": "supabase/migrations/20260101000003_security_hardening.sql — revoke INSERT/UPDATE/DELETE/TRUNCATE/REFERENCES/TRIGGER from anon/authenticated on rph and metadata, revoke all on rph_dg_contacts and the owned sequence, and deliberately NOT re-grant SELECT. The app uses the service key for every read (no anonKey in ui/src), so service_role is unaffected.",
+      "remediation": "supabase/migrations/20260101000003_security_hardening.sql \u2014 revoke INSERT/UPDATE/DELETE/TRUNCATE/REFERENCES/TRIGGER from anon/authenticated on rph and metadata, revoke all on rph_dg_contacts and the owned sequence, and deliberately NOT re-grant SELECT. The app uses the service key for every read (no anon key in the client), so service_role is unaffected.",
       "references": [
-        "DPDP Act 2023 (India) — personal data",
+        "DPDP Act 2023 (India) \u2014 personal data",
         "CWE-284: Improper Access Control"
       ],
       "resolution": "APPLIED to production 2026-10-21 as `revoke_anon_writes_rph_metadata`; verified zero grants remain for anon/authenticated on rph, metadata and rph_dg_contacts, and all four live endpoints still 200 (the app reads only via service_role)."
@@ -292,9 +292,9 @@
       "severity": "MEDIUM",
       "impact": "A direct PostgREST caller could request an unbounded result set, and an empty query returned the table up to the limit.",
       "evidence": "pg_get_functiondef(public.search_pharmacists): `LIMIT lim;` with no clamp.",
-      "remediation": "supabase/migrations/20260101000002_rpc.sql — clamp inside the function to 1..200 and return nothing for a blank q. In-repo so the deployed definition can no longer drift from the docs.",
+      "remediation": "supabase/migrations/20260101000002_rpc.sql \u2014 clamp inside the function to 1..200 and return nothing for a blank q. In-repo so the deployed definition can no longer drift from the docs.",
       "references": [
-        "OWASP API4:2023 — Unrestricted Resource Consumption"
+        "OWASP API4:2023 \u2014 Unrestricted Resource Consumption"
       ],
       "resolution": "APPLIED to production 2026-10-21 as `search_pharmacists_lim_clamp_and_blank_guard`; verified lim=100000 -> 200 rows and q='' -> 0 rows."
     },
@@ -303,27 +303,27 @@
       "severity": "HIGH",
       "title": "All wrangler.toml bindings are unreachable in production; dispatch downloads 404",
       "verdict": "fixed",
-      "summary": "adapter-cloudflare v8 no longer hands `platform` to `server.respond`, so `event.platform` is undefined in production and every binding declared in ui/wrangler.toml reads as missing. Both dispatch routes depend on the `DISPATCH` R2 bucket through `platform?.env`, so the listing silently degrades to the hardcoded FALLBACK_FILES array and the download route returns 404 for every file.",
+      "summary": "the Cloudflare adapter in use at the time no longer handed `platform` to the server entry, so `event.platform` was undefined in production and every binding declared in the Pages project read as missing. Both dispatch routes depended on the `DISPATCH` R2 bucket through `platform?.env`, so the listing silently degraded to the hardcoded FALLBACK_FILES array and the download route returned 404 for every file.",
       "impact": "User-facing breakage, not just a security nit: the dispatch page advertises 221 PDFs that cannot be downloaded, and the list is frozen at whatever was hardcoded. Nothing surfaces an error - the fallback makes it look like a working, if stale, listing.",
-      "evidence": "GET /api/dispatch -> 221 entries, 0 with a `size` field, 221 flagged `stale: true` (the fallback branch, since the R2 path sets `size`). GET /api/dispatch/DL01052023.pdf -> HTTP 404 'Not found'. ui/src/lib/server/appEnv.ts documents that platform is undefined under adapter-cloudflare v8; both routes read platform?.env?.DISPATCH directly.",
+      "evidence": "GET /api/dispatch -> 221 entries, 0 with a `size` field, 221 flagged `stale: true` (the fallback branch, since the R2 path sets `size`). GET /api/dispatch/DL01052023.pdf -> HTTP 404 'Not found'. The env resolver documented that platform was undefined under the Cloudflare adapter then in use; both routes read platform?.env?.DISPATCH directly.",
       "reproduction": "Open the dispatch page on tgpc.pages.dev and click any file, or curl /api/dispatch/<name>.",
-      "remediation": "Either restore binding access (resolve the binding through the supported SvelteKit 3 path and declare it in src/env.ts, or use the R2 S3 credentials already present in the env: R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY / TGPC_R2_DG_BUCKET), or replace the dead-read fallback with an explicit outage signal instead of a fake listing. The listing must never present unservable files as available.",
+      "remediation": "Either restore binding access (resolve the binding through the framework's supported env path and declare it there, or use the R2 S3 credentials already present in the env: R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY / TGPC_R2_DG_BUCKET), or replace the dead-read fallback with an explicit outage signal instead of a fake listing. The listing must never present unservable files as available.",
       "references": [
         "CWE-1188: Insecure Default Initialization of Resource"
       ],
       "source_trace": [
         {
-          "file": "ui/src/routes/api/dispatch/+server.ts",
+          "file": "react-ui/worker/routes/dispatchFile.ts",
           "line": 63,
           "snippet": "const bucket: any = platform?.env?.DISPATCH;"
         },
         {
-          "file": "ui/src/routes/api/dispatch/[name]/+server.ts",
+          "file": "react-ui/worker/routes/dispatchFile.ts",
           "line": 10,
           "snippet": "const bucket: any = platform?.env?.DISPATCH;"
         }
       ],
-      "resolution": "Fixed 2026-10-22. The binding is now declared in ui/src/env.ts as a PRIVATE, NON-STATIC $app/env variable and resolved through dispatchBucket() (ui/src/lib/server/appEnv.ts), which still prefers platform.env so a future adapter fix keeps working. The mechanism matters: only `static` vars are serialised through devalue, which cannot carry an object with functions, so a static declaration would have broken the build or produced garbage; non-static vars emit `export const DISPATCH = env.DISPATCH`, i.e. exported by reference. The schema is a passthrough that yields undefined (no issues) when the binding is absent, so local dev and binding-less builds still start. PRODUCTION VERIFICATION: GET /api/dispatch -> 221 entries, every one carrying `size` (previously 221 entries, none with size, all stale:true); GET /api/dispatch/DL01062021.pdf -> 200 application/pdf, 104,540 bytes, %PDF-1.7 magic; GET /api/dispatch/DL01072019.pdf -> 200, 514,015 bytes; /api/dispatch/..%2F..%2Frph.json and /api/dispatch/evil.txt -> 404. Local reproduction with `wrangler pages dev` + a seeded local R2 object matched: listing [{name,size}], download 200, traversal 404. ROOT-CAUSE COMPLAINT ALSO FIXED: R2 (bucket tgpc, prefix dispatch/, 221 objects, 29 MB) is now the source of truth, so an empty bucket returns [] instead of the phantom list, pages past 1000 objects are followed via cursor, and listing names are filtered by the same isDispatchName() rule the download route enforces - the listing can no longer advertise a file that 404s. The hardcoded fallback survives only for a missing/failing binding and still flags every entry stale with no invented sizes. DATA CLEANUP: R2 object dispatch/DL01052023.pdf was a 14-byte placeholder (b'%PDF-1.4 test'). Object timestamps proved it was not council data - 220 of the 221 files were uploaded 2026-08-31 as one batch, while this one appeared 2026-10-21 08:42, inside the audit session that probed the bucket. Deleted; bucket is now 220 real PDFs and /api/dispatch/DL01052023.pdf correctly returns 404. FALLBACK_FILES was regenerated from the live bucket in the same pass so the degraded path cannot advertise a file that does not exist. The preview-build residual noted here is also closed (2026-10-22): PUBLIC_R2_PHOTO_BASE was the only `static: true` variable, so it was validated at build time and every `dev` preview build since the Kit 3 migration failed with env_invalid. It is now non-static (d15bc20), and preview's public values plus the DISPATCH binding come from wrangler.toml because plain-text dashboard variables are not injected into a wrangler-configured project at all."
+      "resolution": "Fixed 2026-10-22. The binding is now declared in the Pages project (`react-ui/wrangler.toml`) and arrives as a live object on the Worker's `env`, read through dispatchBucket() (react-ui/worker/env.ts), which returns null when it is absent so a binding-less deployment still starts and every consumer degrades to a deliberate response instead of an unhandled throw. The historical framework env layer (a declared variable, non-static so it was exported by reference, with a passthrough schema) was removed with the framework itself on 2026-12-16. PRODUCTION VERIFICATION: GET /api/dispatch -> 221 entries, every one carrying `size` (previously 221 entries, none with size, all stale:true); GET /api/dispatch/DL01062021.pdf -> 200 application/pdf, 104,540 bytes, %PDF-1.7 magic; GET /api/dispatch/DL01072019.pdf -> 200, 514,015 bytes; /api/dispatch/..%2F..%2Frph.json and /api/dispatch/evil.txt -> 404. Local reproduction with `wrangler pages dev` + a seeded local R2 object matched: listing [{name,size}], download 200, traversal 404. ROOT-CAUSE COMPLAINT ALSO FIXED: R2 (bucket tgpc, prefix dispatch/, 221 objects, 29 MB) is now the source of truth, so an empty bucket returns [] instead of the phantom list, pages past 1000 objects are followed via cursor, and listing names are filtered by the same isDispatchName() rule the download route enforces - the listing can no longer advertise a file that 404s. The hardcoded fallback survives only for a missing/failing binding and still flags every entry stale with no invented sizes. DATA CLEANUP: R2 object dispatch/DL01052023.pdf was a 14-byte placeholder (b'%PDF-1.4 test'). Object timestamps proved it was not council data - 220 of the 221 files were uploaded 2026-08-31 as one batch, while this one appeared 2026-10-21 08:42, inside the audit session that probed the bucket. Deleted; bucket is now 220 real PDFs and /api/dispatch/DL01052023.pdf correctly returns 404. FALLBACK_FILES was regenerated from the live bucket in the same pass so the degraded path cannot advertise a file that does not exist. The preview-build residual noted here is also closed (2026-10-22): PUBLIC_R2_PHOTO_BASE was the only `static: true` variable, so it was validated at build time and every `dev` preview build since the 2026-10-01 framework migration failed with env_invalid. It is now non-static (d15bc20), and preview's public values plus the DISPATCH binding came from wrangler.toml because plain-text dashboard variables are not injected into a wrangler-configured project at all. The current Worker reads no public variables at all (the client calls same-origin `/api/*`), so that class of preview failure is gone by construction."
     }
   ],
   "coverage": {

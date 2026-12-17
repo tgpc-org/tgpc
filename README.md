@@ -27,21 +27,22 @@ profile URLs.
 
 | Piece | Technology |
 |---|---|
-| Frontend | SvelteKit 3, Tailwind CSS v4, TypeScript |
+| Frontend | React 19, Tailwind CSS v4, TypeScript (Vite) |
+| API | TypeScript Worker on Cloudflare Pages (`react-ui/worker/`) |
 | Data | Supabase (Postgres + RPC + Storage) |
 | Files | Cloudflare R2 (photos, dispatch PDFs) |
 | Hosting | Cloudflare Pages (push to `main` deploys) |
 | Pipeline | Python 3.12 (CI), requests + BeautifulSoup + supabase-py |
-| Tests | `pytest` (298), `node:test` (107), Playwright e2e |
+| Tests | `pytest` (306), `node:test` (89 worker) + Vitest (37 client), Playwright e2e |
 
 ## Repository layout
 
 ```
 tgpc/
-├── ui/                  # SvelteKit app (search, profiles, notices, dispatch, admin)
-│   └── src/
-│       ├── routes/      # pages + /api/* proxies
-│       └── lib/         # shared client code, server-only helpers, tests
+├── react-ui/            # Deployed app: React client + the /api/* Worker
+│   ├── src/             # pages, components, URL state, exports
+│   ├── worker/          # API routes, auth, rate limits, record contract
+│   └── public/          # static assets (notice.json, fonts/icons, headers)
 ├── tgpc/                # Python pipeline: scrape → enrich → sync
 ├── scripts/             # DG contact fetch tooling, VM/VPS helpers
 ├── tests/               # Python test suite
@@ -55,17 +56,19 @@ tgpc/
 ### Frontend
 
 ```bash
-cd ui
+cd react-ui
 npm ci
-npm run dev            # http://localhost:5173
+npm run dev            # http://127.0.0.1:5199
 ```
 
-Node is pinned to the version in `ui/.node-version` (24.x) — the same file
-Cloudflare Pages reads, so CI and production cannot drift.
+Node is pinned to the version in `react-ui/.node-version` (24.x) — the same
+file Cloudflare Pages reads, so CI and production cannot drift.
 
-Public variables are resolved at runtime (`ui/src/env.ts`), so the dev server
-needs no secrets; the `/api/*` proxies read `SUPABASE_URL` and
-`SUPABASE_SECRET_KEY` from the environment.
+The dev server proxies `/api/*` to the deployed portal, so the client needs no
+secrets. To run the API locally, put `SUPABASE_URL`, `SUPABASE_SECRET_KEY`,
+`SUPABASE_PAT`, `ADMIN_SECRET` and the Cloudflare tokens in
+`react-ui/.dev.vars` (gitignored), then `npm run build && npx wrangler pages
+dev dist`.
 
 ### Pipeline
 
@@ -92,15 +95,16 @@ gitignored — the repository holds code only.
 ## Checks
 
 ```bash
-make check             # all eight gates below, UI + Python, in one command
+make check             # every gate below, client + worker + Python, in one command
 
-# Frontend (from ui/)
-npm run check          # svelte-check, must stay at 0 errors
-npm run lint           # eslint
+# Frontend (from react-ui/)
+npm run lint           # eslint over client, worker and scripts
 npm run check:colors   # brand-color gate, must stay at 0 offenders
-npm run test:unit      # node:test
-npm run check:e2e      # type-check the Playwright specs
-npm run test:e2e       # Playwright against production (PROD_URL to override)
+npm run test:unit      # Vitest (client) + node:test (worker)
+npm run build          # tsc + vite + the _worker.js bundle
+npm run check:budget   # gzip ceilings for the built client
+npm run test:e2e       # Playwright against the dev server (proxied API)
+npx playwright test --config=playwright.gate.config.ts   # gate contract vs production
 
 # Python (from the repo root)
 ruff check . && ruff format --check .
@@ -122,7 +126,7 @@ minor/patch updates.
 | [`CLAUDE.md`](./CLAUDE.md) | Entry point for Claude Code — points at the two documents above |
 | [`DG_PIPELINE.md`](./DG_PIPELINE.md) | DG contact-capture pipeline (captcha flow, dashboard, CLI) |
 | [`CODE_REVIEW.md`](./CODE_REVIEW.md) | Historical review findings and their resolutions |
-| [`ui/src/lib/BrandColors.md`](./ui/src/lib/BrandColors.md) | Brand palette and contrast-safe usage |
+| [`react-ui/BrandColors.md`](./react-ui/BrandColors.md) | Brand palette and contrast-safe usage |
 
 ## Disclaimer
 

@@ -1,5 +1,5 @@
 /**
- * Valid-till date field — a port of the live `DatePicker.svelte`: a readonly
+ * Valid-till date field — a port of the earlier live picker: a readonly
  * combobox showing DD/MM/YYYY over an ISO value, opening a month grid on
  * focus. Arrow keys move by day/week, Home/End jump to the month edges, and
  * Escape closes without leaving the field.
