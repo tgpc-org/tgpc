@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.10"
 resolution-markers = [
     "python_full_version >= '3.11.5'",
@@ -46,30 +46,30 @@ wheels = [
 
 [[package]]
 name = "boto3"
-version = "1.43.116"
+version = "1.45.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "botocore" },
     { name = "jmespath" },
     { name = "s3transfer" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/cc/20/de5848b0166d8cb6b6e597b299ca10a64ebba3cf9aaab228de1e817ae85e/boto3-1.43.116.tar.gz", hash = "sha256:89fa15e7d1788fb17cbd694b034beba57f43f30f58f4506913a5b62220f8ba01", size = 112703, upload-time = "2026-10-20T19:34:57.874Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/b3/59/4fd6660e916a53fa75371ec34cb45f5f7b5f527cbbc8ca345f21aa04a7c9/boto3-1.45.2.tar.gz", hash = "sha256:a9d1eca32d65f654be98d89f4713c402ae663dd0687b229e4ac98b0de9ce1106", size = 113998, upload-time = "2026-12-16T20:28:07.14Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/78/de/cf71466f55516e61d8048374776b390a036a1b48c9a7a4cd8e21f8b27980/boto3-1.43.116-py3-none-any.whl", hash = "sha256:9dca4dbd464b189041b27b5a02280bd5e02c3051bebf6bd03cd0e47aaf558030", size = 140042, upload-time = "2026-10-20T19:34:55.932Z" },
+    { url = "https://files.pythonhosted.org/packages/6c/8c/7038b8b7f940d4bdf9789a3059667f6681a011390546909814c72ec21468/boto3-1.45.2-py3-none-any.whl", hash = "sha256:d657bb4ad994863fe4887b0be689d1c68f269d8c5794a5c18dca8994eca1b350", size = 140978, upload-time = "2026-12-16T20:28:05.577Z" },
 ]
 
 [[package]]
 name = "botocore"
-version = "1.43.116"
+version = "1.45.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "jmespath" },
     { name = "python-dateutil" },
     { name = "urllib3" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/93/98/aff05e8a35f5bb9f6648c6056ecff02a2bd4540ad70a89215db8a0cae758/botocore-1.43.116.tar.gz", hash = "sha256:00b1fbfc1c024b56633538385628a1bbc7ab15aca0b5b53e5fe188841d96c8ce", size = 16411854, upload-time = "2026-10-20T19:34:52.578Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/31/b7/895fb34e4efd634f11552c0c1d51e0440f69f04b55cc863f7aa9b98e9dc1/botocore-1.45.2.tar.gz", hash = "sha256:5e4592401f31ea60f9bca621af15c6d1bf51e15c014ddef5f906e93298b4a8c6", size = 18002192, upload-time = "2026-12-16T20:28:02.391Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/3e/2e/449851ffdd5c6cd521d309bba501077025929ba0ef005a3052f43fca509e/botocore-1.43.116-py3-none-any.whl", hash = "sha256:92f1efe8434183f08f91a61478925f5f8d23082024556f269f916477040e26f4", size = 16111072, upload-time = "2026-10-20T19:34:49.566Z" },
+    { url = "https://files.pythonhosted.org/packages/e6/0f/fd936a78098431494c176d4d42845ff0cd9ec12ddd79da1894e0b82834ce/botocore-1.45.2-py3-none-any.whl", hash = "sha256:6c9f7b49c613e695b5f1be5616b58f109978acbe3b6d9deba7ca073c02846e76", size = 17695482, upload-time = "2026-12-16T20:27:59.214Z" },
 ]
 
 [[package]]
@@ -924,16 +924,38 @@ wheels = [
 name = "postgrest"
 version = "2.33.0"
 source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "python_full_version < '3.11'",
+]
 dependencies = [
     { name = "deprecation" },
     { name = "httpx", extra = ["http2"] },
     { name = "pydantic" },
-    { name = "strenum", marker = "python_full_version < '3.11'" },
+    { name = "strenum" },
     { name = "yarl" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/8c/63/bbd2229c0081685aad8eb713b5bbca91c83dd6afebd545fb63282cb6ed9f/postgrest-2.33.0.tar.gz", hash = "sha256:8813be05d129e8fedc1a9649487ffe524242c33ed380e187edcd16c414915217", size = 15165, upload-time = "2026-10-15T19:14:17.763Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/bb/65/41a44b64da5b4d9c8bb1e6bbc6a0a71ff9315236438cc5c63bf504ececf9/postgrest-2.33.0-py3-none-any.whl", hash = "sha256:802bb30028b897f929e8b0b64db20d949b0c1c58e5804bcc7da02faebf2c03ae", size = 23870, upload-time = "2026-10-15T19:14:16.659Z" },
+]
+
+[[package]]
+name = "postgrest"
+version = "2.34.2"
+source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "python_full_version >= '3.11.5'",
+    "python_full_version >= '3.11' and python_full_version < '3.11.5'",
+]
+dependencies = [
+    { name = "deprecation" },
+    { name = "httpx", extra = ["http2"] },
+    { name = "pydantic" },
+    { name = "yarl" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/f8/34/f03b956be973f757d220209411767a37b156568586c59651e105c88c56bd/postgrest-2.34.2.tar.gz", hash = "sha256:33e94d1cf3ccecf484c9727bc71cd7ce3972c09781256fcfbaef0793141f5c9b", size = 16835, upload-time = "2026-12-15T09:05:37.45Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/4d/27/1ce4e15312bb063bf261f7bc6515a0bfd0335242cfc14e541bb747f96e31/postgrest-2.34.2-py3-none-any.whl", hash = "sha256:a20c007beca64342a130e69b24b8137153d6cba0da9a983b4c0d4b50795ed381", size = 25886, upload-time = "2026-12-15T09:05:31.982Z" },
 ]
 
 [[package]]
@@ -1354,6 +1376,9 @@ wheels = [
 name = "realtime"
 version = "2.33.0"
 source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "python_full_version < '3.11'",
+]
 dependencies = [
     { name = "pydantic" },
     { name = "typing-extensions" },
@@ -1362,6 +1387,25 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/89/2b/9169d867f4dc0413bb2e493b2e262acd2fd91056aa7614c23a408f79d62a/realtime-2.33.0.tar.gz", hash = "sha256:e4b10077d59876a75070b7e72074945ea78b4a99369771f8b968f4092847c65d", size = 21172, upload-time = "2026-10-15T19:14:19.493Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/5a/d6/4a5c8b6b12104816d9205732c1cb649f47e75367e36c06eba6bdd54e9b77/realtime-2.33.0-py3-none-any.whl", hash = "sha256:da94bb2e6e33859d1aece87656444498a1f7a5ca1c3484a84aa4a23f8940deec", size = 24158, upload-time = "2026-10-15T19:14:18.493Z" },
+]
+
+[[package]]
+name = "realtime"
+version = "2.34.2"
+source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "python_full_version >= '3.11.5'",
+    "python_full_version >= '3.11' and python_full_version < '3.11.5'",
+]
+dependencies = [
+    { name = "httpx", extra = ["http2"] },
+    { name = "pydantic" },
+    { name = "typing-extensions" },
+    { name = "websockets" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/9d/e4/c99cf1e095510970785d03c3bbee3abad5ca89d7f8734f2e032c497a7fff/realtime-2.34.2.tar.gz", hash = "sha256:b409f14b1bbcf52e4d6096cc432ead861d90d5ef53155ac9da67875ef1f35281", size = 24730, upload-time = "2026-12-15T09:05:38.07Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ea/88/f7ba17f1b0da45099ed66488f2a10d3da5c5fe1201955bb3bf239993e510/realtime-2.34.2-py3-none-any.whl", hash = "sha256:f38e14f674086a57c8f51cfad1d0eeea16c094cb107c096309f9084b08b61e4a", size = 27378, upload-time = "2026-12-15T09:05:32.937Z" },
 ]
 
 [[package]]
@@ -1429,6 +1473,9 @@ wheels = [
 name = "storage3"
 version = "2.33.0"
 source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "python_full_version < '3.11'",
+]
 dependencies = [
     { name = "deprecation" },
     { name = "httpx", extra = ["http2"] },
@@ -1438,6 +1485,25 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/21/09/8ffcd57f51542f7d1eb917488de2255c879227d363bea764ae0501d775ad/storage3-2.33.0.tar.gz", hash = "sha256:7b5a27ca1e64e324420ca9514c38317f243a0ae7a56aeef336976034c1c565d4", size = 20166, upload-time = "2026-10-15T19:14:21.516Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/5c/78/98ff52ddd24177ca72e0bbc7527fc8391df187304f32de2421d20b55f1b2/storage3-2.33.0-py3-none-any.whl", hash = "sha256:6e357ea7328961bcecc02a35fac8fae555b0c4b6b02ff553a956824693fd4cec", size = 28469, upload-time = "2026-10-15T19:14:20.459Z" },
+]
+
+[[package]]
+name = "storage3"
+version = "2.34.2"
+source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "python_full_version >= '3.11.5'",
+    "python_full_version >= '3.11' and python_full_version < '3.11.5'",
+]
+dependencies = [
+    { name = "deprecation" },
+    { name = "httpx", extra = ["http2"] },
+    { name = "pydantic" },
+    { name = "yarl" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/ea/0b/9bcedf75b6820a7329f3f9297b9024547b7cba92ccdae829beb0c2860fd3/storage3-2.34.2.tar.gz", hash = "sha256:a09ade06f594366943c3b1a32f4b09e6c3c2a5d7474c9bbc5b1748f4bd32f690", size = 20484, upload-time = "2026-12-15T09:05:38.758Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/58/32/980cb1cc8d471f619f2b400619dafb7c96a6966c8349a717a89a4b47477d/storage3-2.34.2-py3-none-any.whl", hash = "sha256:01caeab48d1b0413a2e7e842480b82e3edef774a8d17709e1d28dd29f45e688d", size = 28641, upload-time = "2026-12-15T09:05:33.835Z" },
 ]
 
 [[package]]
@@ -1453,13 +1519,16 @@ wheels = [
 name = "supabase"
 version = "2.33.0"
 source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "python_full_version < '3.11'",
+]
 dependencies = [
     { name = "httpx" },
-    { name = "postgrest" },
-    { name = "realtime" },
-    { name = "storage3" },
-    { name = "supabase-auth" },
-    { name = "supabase-functions" },
+    { name = "postgrest", version = "2.33.0", source = { registry = "https://pypi.org/simple" } },
+    { name = "realtime", version = "2.33.0", source = { registry = "https://pypi.org/simple" } },
+    { name = "storage3", version = "2.33.0", source = { registry = "https://pypi.org/simple" } },
+    { name = "supabase-auth", version = "2.33.0", source = { registry = "https://pypi.org/simple" } },
+    { name = "supabase-functions", version = "2.33.0", source = { registry = "https://pypi.org/simple" } },
     { name = "yarl" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/5e/ef/67310d1a638c36cbe09fe73afc5b9f09e9cd5b9b55e9744d90e35e6be4a1/supabase-2.33.0.tar.gz", hash = "sha256:7834e2b6373773c8105449cec3089a0dc1bc4069505be057a13404cfcbc42f8c", size = 9820, upload-time = "2026-10-15T19:14:23.505Z" }
@@ -1468,9 +1537,34 @@ wheels = [
 ]
 
 [[package]]
+name = "supabase"
+version = "2.34.2"
+source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "python_full_version >= '3.11.5'",
+    "python_full_version >= '3.11' and python_full_version < '3.11.5'",
+]
+dependencies = [
+    { name = "httpx" },
+    { name = "postgrest", version = "2.34.2", source = { registry = "https://pypi.org/simple" } },
+    { name = "realtime", version = "2.34.2", source = { registry = "https://pypi.org/simple" } },
+    { name = "storage3", version = "2.34.2", source = { registry = "https://pypi.org/simple" } },
+    { name = "supabase-auth", version = "2.34.2", source = { registry = "https://pypi.org/simple" } },
+    { name = "supabase-functions", version = "2.34.2", source = { registry = "https://pypi.org/simple" } },
+    { name = "yarl" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/04/85/1b81e626a16c17ff170839e9ecc5dc115507920120e3b56ee0dfe95b6833/supabase-2.34.2.tar.gz", hash = "sha256:bb7083407c46168871057949c709f4cb80668e7ceb44c5d5cdd74732effc504f", size = 10080, upload-time = "2026-12-15T09:05:39.56Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/f2/68/8f0277f0e05313ac64486b0d6224bdd71b06d21a6b98aa9ea2b4e3ce3026/supabase-2.34.2-py3-none-any.whl", hash = "sha256:db4b5642e62719efe823691377a891578cd20ff3c61eedab6ca0ac158a6265c4", size = 17095, upload-time = "2026-12-15T09:05:34.72Z" },
+]
+
+[[package]]
 name = "supabase-auth"
 version = "2.33.0"
 source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "python_full_version < '3.11'",
+]
 dependencies = [
     { name = "httpx", extra = ["http2"] },
     { name = "pydantic" },
@@ -1482,9 +1576,30 @@ wheels = [
 ]
 
 [[package]]
+name = "supabase-auth"
+version = "2.34.2"
+source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "python_full_version >= '3.11.5'",
+    "python_full_version >= '3.11' and python_full_version < '3.11.5'",
+]
+dependencies = [
+    { name = "httpx", extra = ["http2"] },
+    { name = "pydantic" },
+    { name = "pyjwt", extra = ["crypto"] },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/ae/a5/64c32159a0aecfd6ebc4ea852e8a8e4577ee09d6ba569fe4e06513304ae4/supabase_auth-2.34.2.tar.gz", hash = "sha256:b2404554ccf25fb18e3acb008d40a3c9b3526068cb9b44fe32e23cc003e06000", size = 41286, upload-time = "2026-12-15T09:05:40.238Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/84/e9/e7c06ed003536f5477c468d01d22a08a0199eb6207f5c6138b15a91abb16/supabase_auth-2.34.2-py3-none-any.whl", hash = "sha256:045894322bdc68015f730d9ca6d05fbb90caa489366b80347616c7336a6efc83", size = 50455, upload-time = "2026-12-15T09:05:35.63Z" },
+]
+
+[[package]]
 name = "supabase-functions"
 version = "2.33.0"
 source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "python_full_version < '3.11'",
+]
 dependencies = [
     { name = "httpx", extra = ["http2"] },
     { name = "strenum" },
@@ -1493,6 +1608,23 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/5a/42/de737739a908cbcdc86389f4d5ee2ca12abaa780e1560c50d290a1113739/supabase_functions-2.33.0.tar.gz", hash = "sha256:1563788b6d15c29c1aee77c7e6fbdb1a8f3e29e4a8b3231e82e01f825ed00acd", size = 4996, upload-time = "2026-10-15T19:14:27.352Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/55/4e/30a13a3b58a97828faaf9df2af0947f9ff4a2585289dcd17b2c95f6d2c72/supabase_functions-2.33.0-py3-none-any.whl", hash = "sha256:3a8531f5ac7519535fb0032fa4490220d49d338e83608d38d1b178e9c7999414", size = 9269, upload-time = "2026-10-15T19:14:26.253Z" },
+]
+
+[[package]]
+name = "supabase-functions"
+version = "2.34.2"
+source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "python_full_version >= '3.11.5'",
+    "python_full_version >= '3.11' and python_full_version < '3.11.5'",
+]
+dependencies = [
+    { name = "httpx", extra = ["http2"] },
+    { name = "yarl" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/3c/6b/5118cafaffd77e0d07d617df68e0e13f372bba26a433325dc3101f37426d/supabase_functions-2.34.2.tar.gz", hash = "sha256:7a87ce6cb7eccc996cd5da8028cf0e55bfdec91b83c4116431eac5b6a9947715", size = 5548, upload-time = "2026-12-15T09:05:41.117Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/29/d7/e9dc2fb2481bc7f5fadeb255b61020fad3ffdcf13ebbb87ff9e9867968c3/supabase_functions-2.34.2-py3-none-any.whl", hash = "sha256:ac8ae5860fe90af65550e75b659c383163a1dfd6b893c549e3a22acf2e2062b4", size = 10261, upload-time = "2026-12-15T09:05:36.575Z" },
 ]
 
 [[package]]
@@ -1516,7 +1648,8 @@ dependencies = [
     { name = "pytesseract" },
     { name = "pyzipper" },
     { name = "requests" },
-    { name = "supabase" },
+    { name = "supabase", version = "2.33.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
+    { name = "supabase", version = "2.34.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "tenacity" },
 ]
 
