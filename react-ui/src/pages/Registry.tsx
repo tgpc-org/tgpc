@@ -1,11 +1,11 @@
 /**
  * Registry home: URL-mirrored search state, debounced search (or explicit
- * Enter), server-side refinement, a statistics snapshot that collapses once
- * results are shown, and a calm results toolbar.
+ * Enter), server-side refinement, a registry snapshot that collapses once
+ * results are shown, and a data-focused results workspace.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ExportIcon,
+  CheckIcon,
   IdentificationCardIcon,
   MagnifyingGlassIcon,
   SlidersHorizontalIcon,
@@ -19,6 +19,7 @@ import ExportButtons from '../components/ExportButtons';
 import StatsStrip from '../components/StatsStrip';
 import EmptyState from '../components/EmptyState';
 import { hasActiveFilters, searchRecords, searchWithRefiners, type ApiFailure } from '../lib/api';
+import { CATEGORY_COLORS } from '../lib/colors';
 import { formatDdMmYyyy, formatDDMonYYYY, formatIstTimestamp, parseDDMonYYYY } from '../lib/dates';
 import { MAX_SEARCH_RESULTS, RESULT_PAGE_SIZE, isTruncated } from '../lib/searchLimits';
 import { CATEGORIES, type Category, type CategoryFilter, type PharmacistRecord } from '../lib/types';
@@ -45,27 +46,31 @@ const MOBILE_SORT_OPTIONS: Array<{ value: SortKey; label: string }> = [
   { value: 'status', label: 'Status' },
   { value: 'validity_date', label: 'Valid till' },
 ];
-const TIPS = [
+const STEPS = [
   {
-    icon: <MagnifyingGlassIcon size={18} aria-hidden="true" />,
-    title: 'Search by name',
-    body: 'Enter at least 3 characters of a pharmacist’s name. Results update automatically as you type.',
+    n: '01',
+    icon: <MagnifyingGlassIcon size={16} aria-hidden="true" />,
+    title: 'Search by name or RPC number',
+    body: 'Type at least 3 characters of a name, or the RPC number exactly as printed on the certificate (starts with TG). Press Enter to search immediately.',
   },
   {
-    icon: <IdentificationCardIcon size={18} aria-hidden="true" />,
-    title: 'Find by RPC number',
-    body: 'RPC numbers start with TG, for example TG083814. Press Enter to run the search immediately.',
+    n: '02',
+    icon: <SlidersHorizontalIcon size={16} aria-hidden="true" />,
+    title: 'Refine and narrow results',
+    body: 'Use category tabs, status or gender filters and the valid-till date picker to narrow the result set. Filters stay in the URL, so results are shareable.',
   },
   {
-    icon: <SlidersHorizontalIcon size={18} aria-hidden="true" />,
-    title: 'Refine and export',
-    body: 'Narrow results by category, status, gender or valid-till date, then export the set as CSV or PDF.',
+    n: '03',
+    icon: <IdentificationCardIcon size={16} aria-hidden="true" />,
+    title: 'Open a profile or export',
+    body: 'Select any row to open the full profile with education, work experience and contact details, or export the current set as CSV or PDF.',
   },
-  {
-    icon: <ExportIcon size={18} aria-hidden="true" />,
-    title: 'Open a profile',
-    body: 'Select any row or card to see education, work experience, contact details and a print view.',
-  },
+];
+const PROFILE_ITEMS = [
+  'Registration number, category and current status',
+  'Validity date and council serial number',
+  'Education history and work experience',
+  'Father name, gender and print-ready summary',
 ];
 
 function refinersOf(state: RegistryState): AdvancedFilters {
@@ -419,30 +424,62 @@ export default function Registry({ onOpen, snapshot }: { onOpen: (reg: string) =
     patch({ rpc: '', name: '', father: '', gender: '', status: '', till: '' });
 
   const showSkeleton = loading && (rows.length === 0 || filtered.length === 0);
-  const statusDot = snapshot.freshness.state === 'stale' || snapshot.status !== 'Live' ? '#ef4444' : '#00cc66';
+  const statusDot = snapshot.freshness.state === 'stale' || snapshot.status !== 'Live' ? '#d92d20' : '#067647';
 
   return (
-    <div className="space-y-5">
-      <div className="space-y-2">
-        <p className="type-label flex items-center gap-1.5">
-          <span className="h-1.5 w-1.5 rounded-full" style={{ background: '#00cc66' }} aria-hidden="true" />
-          Registry search
-        </p>
-        <h1 className="max-w-4xl text-2xl font-bold leading-tight tracking-tight text-[var(--t-ink)] sm:text-[2rem]">
-          Search Telangana State Pharmacy Council pharmacist records
-        </h1>
-        <p className="max-w-2xl text-sm leading-relaxed text-[var(--t-muted)]">
-          Search by name or by the RPC number exactly as printed on the registration certificate.
-        </p>
-      </div>
+    <div className="space-y-6 sm:space-y-8">
+      {/* Hero / search header */}
+      <section className="relative">
+        {!searched ? (
+          <div className="bg-grid pointer-events-none absolute inset-x-[-1rem] -top-8 h-[340px] sm:inset-x-[-2rem]" aria-hidden="true" />
+        ) : null}
+        <div
+          className={`relative ${
+            searched ? 'space-y-4' : 'mx-auto max-w-4xl space-y-5 text-center'
+          }`}
+        >
+          {!searched ? (
+            <>
+              <div className="flex justify-center">
+                <span className="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[0.72rem] font-semibold text-[var(--t-ink-soft)] shadow-[var(--t-shadow-xs)]"
+                  style={{ background: 'var(--t-card)', borderColor: 'var(--t-border)' }}
+                >
+                  <span className="h-1.5 w-1.5 rounded-full" style={{ background: '#00cc66' }} aria-hidden="true" />
+                  Telangana State Pharmacy Council · Public registry index
+                </span>
+              </div>
+              <h1 className="mx-auto max-w-4xl text-balance font-display text-[2rem] font-bold leading-[1.08] tracking-tight text-[var(--t-ink)] sm:text-[2.75rem] lg:text-[3.1rem]">
+                Search the Telangana State Pharmacy Council{' '}
+                <span className="text-[var(--t-primary)]">pharmacist registry</span>
+              </h1>
+              <p className="mx-auto max-w-2xl text-[0.95rem] leading-relaxed text-[var(--t-muted)] sm:text-base">
+                Look up any pharmacist by name or RPC number, verify registration status and validity, and open a
+                complete profile with education and work history.
+              </p>
+            </>
+          ) : (
+            <div className="space-y-1.5">
+              <p className="type-label flex items-center gap-1.5">
+                <span className="h-1.5 w-1.5 rounded-full" style={{ background: 'var(--t-primary)' }} aria-hidden="true" />
+                Registry search
+              </p>
+              <h1 className="font-display text-xl font-bold tracking-tight text-[var(--t-ink)] sm:text-2xl">
+                Search the Telangana State Pharmacy Council pharmacist registry
+              </h1>
+            </div>
+          )}
 
-      <SearchPanel
-        query={state.q}
-        onQuery={(q) => patch({ q })}
-        searched={searched}
-        onSearch={doSearch}
-        onReset={reset}
-      />
+          <div className={searched ? 'max-w-4xl' : 'mx-auto max-w-2xl pt-1'}>
+            <SearchPanel
+              query={state.q}
+              onQuery={(q) => patch({ q })}
+              searched={searched}
+              onSearch={doSearch}
+              onReset={reset}
+            />
+          </div>
+        </div>
+      </section>
 
       <StatsStrip
         stats={snapshot.stats}
@@ -452,36 +489,75 @@ export default function Registry({ onOpen, snapshot }: { onOpen: (reg: string) =
         statusDot={statusDot}
         expanded={statsExpanded}
         onToggle={() => setStatsExpanded((v) => !v)}
+        onSelectCategory={(cat) => patch({ categories: [cat] })}
       />
 
       {!searched ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {TIPS.map((tip) => (
-            <div key={tip.title} className="card-flat p-4">
-              <span
-                className="grid h-9 w-9 place-items-center rounded-xl"
-                style={{ background: 'var(--t-surface)', color: 'var(--t-ink)' }}
-              >
-                {tip.icon}
-              </span>
-              <h3 className="mt-3 text-sm font-semibold text-[var(--t-ink)]">{tip.title}</h3>
-              <p className="mt-1 text-[0.8rem] leading-relaxed text-[var(--t-muted)]">{tip.body}</p>
+        <div className="card overflow-hidden">
+          <div className="grid md:grid-cols-2">
+            <div className="p-5 sm:p-6">
+              <p className="type-label">How it works</p>
+              <div className="mt-4 space-y-4">
+                {STEPS.map((step) => (
+                  <div key={step.n} className="flex gap-3.5">
+                    <span
+                      className="grid h-9 w-9 shrink-0 place-items-center rounded-xl font-mono text-[0.7rem] font-semibold"
+                      style={{ background: 'var(--t-surface)', color: 'var(--t-ink-soft)' }}
+                      aria-hidden="true"
+                    >
+                      {step.n}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 text-sm font-semibold text-[var(--t-ink)]">
+                        {step.title}
+                      </div>
+                      <p className="mt-1 text-[0.8rem] leading-relaxed text-[var(--t-muted)]">{step.body}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
-          ))}
+            <div
+              className="border-t p-5 sm:p-6 md:border-l md:border-t-0"
+              style={{ borderColor: 'var(--t-border)', background: 'var(--t-surface-2)' }}
+            >
+              <p className="type-label">What each profile includes</p>
+              <ul className="mt-4 space-y-3">
+                {PROFILE_ITEMS.map((item) => (
+                  <li key={item} className="flex items-start gap-2.5 text-[0.82rem] leading-snug text-[var(--t-ink-soft)]">
+                    <span
+                      className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full"
+                      style={{ background: 'var(--t-primary-soft)', color: 'var(--t-primary)' }}
+                      aria-hidden="true"
+                    >
+                      <CheckIcon size={11} weight="bold" />
+                    </span>
+                    {item}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-5 border-t pt-4 text-[0.72rem] leading-relaxed text-[var(--t-muted)]" style={{ borderColor: 'var(--t-border)' }}>
+                Records are refreshed daily from the council’s public website. This is an unofficial index — always
+                verify with official sources.
+              </p>
+            </div>
+          </div>
         </div>
       ) : null}
 
       {searched && !errorText ? (
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full border px-3 py-1.5 text-xs font-semibold tabular-nums text-[var(--t-ink)]"
-              style={{ borderColor: 'var(--t-border)', background: 'var(--t-card)' }}
-            >
-              {sorted.length.toLocaleString('en-IN')} results
-            </span>
+        <section className="card space-y-3 p-3 sm:p-4" aria-label="Search results controls">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="font-display text-xl font-bold tabular-nums text-[var(--t-ink)]">
+              {sorted.length.toLocaleString('en-IN')}{' '}
+              <span className="font-sans text-sm font-medium text-[var(--t-muted)]">results</span>
+            </div>
             {capped ? (
-              <span className="text-xs tabular-nums text-[var(--t-muted)]">
-                First {MAX_SEARCH_RESULTS} matches shown — narrow your search
+              <span
+                className="rounded-full px-2.5 py-1 text-[0.7rem] font-medium text-[var(--t-ink-soft)]"
+                style={{ background: 'var(--t-surface)' }}
+              >
+                First {MAX_SEARCH_RESULTS} shown — narrow your search
               </span>
             ) : null}
             {rows.length > 0 ? (
@@ -526,7 +602,7 @@ export default function Registry({ onOpen, snapshot }: { onOpen: (reg: string) =
                       type="button"
                       onClick={() => patch({ dir: state.dir === 'asc' ? 'desc' : 'asc' })}
                       aria-label={state.dir === 'asc' ? 'Sort descending' : 'Sort ascending'}
-                      className="icon-btn h-11 w-11 rounded-xl"
+                      className="btn btn-outline h-11 w-11 px-0"
                     >
                       {state.dir === 'asc' ? '↑' : '↓'}
                     </button>
@@ -552,15 +628,20 @@ export default function Registry({ onOpen, snapshot }: { onOpen: (reg: string) =
                   className="inline-flex min-h-9 cursor-pointer items-center whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors"
                   style={
                     on
-                      ? { background: '#00cc66', borderColor: '#00cc66', color: '#111827' }
-                      : { background: 'var(--t-card)', borderColor: 'var(--t-border)', color: 'var(--t-ink-soft)' }
+                      ? { background: 'var(--t-ink)', borderColor: 'var(--t-ink)', color: 'var(--t-card)' }
+                      : { background: 'var(--t-surface-2)', borderColor: 'var(--t-border)', color: 'var(--t-ink-soft)' }
                   }
                 >
+                  {cat !== 'all' ? (
+                    <span
+                      className="mr-1.5 h-2 w-2 shrink-0 rounded-full"
+                      style={{ background: CATEGORY_COLORS[cat] }}
+                      aria-hidden="true"
+                    />
+                  ) : null}
                   {cat === 'all' ? 'All' : cat}
                   {categoryCounts ? (
-                    <span className="ml-1 tabular-nums opacity-70">
-                      ({(categoryCounts[cat] || 0).toLocaleString('en-IN')})
-                    </span>
+                    <span className="tabular-nums opacity-65">{` (${(categoryCounts[cat] || 0).toLocaleString('en-IN')})`}</span>
                   ) : null}
                 </button>
               );
@@ -568,7 +649,7 @@ export default function Registry({ onOpen, snapshot }: { onOpen: (reg: string) =
           </div>
 
           {filterChips.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5 border-t pt-3" style={{ borderColor: 'var(--t-border)' }}>
               <span className="type-label mr-1">Active filters</span>
               {filterChips.map((chip) => (
                 <button
@@ -576,10 +657,10 @@ export default function Registry({ onOpen, snapshot }: { onOpen: (reg: string) =
                   type="button"
                   onClick={chip.remove}
                   aria-label={`Remove ${chip.label} filter: ${chip.value}`}
-                  className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors hover:bg-[rgba(239,68,68,0.12)]"
+                  className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors hover:bg-[var(--t-danger-soft)]"
                   style={{
-                    borderColor: 'rgba(0,204,102,0.4)',
-                    background: 'rgba(0,204,102,0.08)',
+                    borderColor: 'var(--t-primary-border)',
+                    background: 'var(--t-primary-soft)',
                     color: 'var(--t-ink)',
                   }}
                 >
@@ -588,16 +669,12 @@ export default function Registry({ onOpen, snapshot }: { onOpen: (reg: string) =
                   <XIcon size={12} aria-hidden="true" />
                 </button>
               ))}
-              <button
-                type="button"
-                onClick={clearRefiners}
-                className="btn btn-ghost min-h-8 px-2 text-xs"
-              >
+              <button type="button" onClick={clearRefiners} className="btn btn-ghost min-h-8 px-2 text-xs">
                 Clear filters
               </button>
             </div>
           ) : null}
-        </div>
+        </section>
       ) : null}
 
       <p id="search-status" aria-live="polite" className="sr-only">
@@ -610,11 +687,11 @@ export default function Registry({ onOpen, snapshot }: { onOpen: (reg: string) =
             <div
               role="alert"
               className="flex flex-col items-center gap-3 rounded-2xl border px-4 py-12 text-center"
-              style={{ borderColor: 'rgba(239,68,68,0.3)', background: 'rgba(239,68,68,0.06)' }}
+              style={{ borderColor: 'var(--t-danger-border)', background: 'var(--t-danger-soft)' }}
             >
-              <p className="text-base font-semibold text-[var(--t-ink)]">{errorText.title}</p>
+              <p className="font-display text-lg font-semibold text-[var(--t-ink)]">{errorText.title}</p>
               <p className="max-w-md text-sm text-[var(--t-muted)]">{errorText.detail}</p>
-              <button type="button" onClick={doSearch} className="btn btn-outline">
+              <button type="button" onClick={doSearch} className="btn btn-primary">
                 Try again
               </button>
             </div>
@@ -624,14 +701,14 @@ export default function Registry({ onOpen, snapshot }: { onOpen: (reg: string) =
                 {[0, 1, 2].map((card) => (
                   <div key={card} className="card space-y-2.5 p-4">
                     {MOBILE_SKELETON_WIDTHS.map((w, i) => (
-                      <div key={i} className="skeleton h-3 animate-pulse" style={{ width: `${w}%` }} />
+                      <div key={i} className="skeleton h-3" style={{ width: `${w}%` }} />
                     ))}
                   </div>
                 ))}
               </div>
-              <div className="card hidden space-y-3.5 p-5 md:block" aria-hidden="true">
+              <div className="card hidden space-y-4 p-5 md:block" aria-hidden="true">
                 {SKELETON_WIDTHS.map((w, i) => (
-                  <div key={i} className="skeleton h-4 animate-pulse" style={{ width: `${w}%` }} />
+                  <div key={i} className="skeleton h-4" style={{ width: `${w}%` }} />
                 ))}
               </div>
             </>
@@ -642,7 +719,7 @@ export default function Registry({ onOpen, snapshot }: { onOpen: (reg: string) =
                 <ul className="space-y-1">
                   <li>Check the spelling, or try fewer letters</li>
                   <li>
-                    Searching by RPC number starts with <span className="tabular-nums">TG…</span>
+                    Searching by RPC number starts with <span className="font-mono tabular-nums">TG…</span>
                   </li>
                   {refinersActive || category !== 'all' ? (
                     <li>Filters are active — they narrow every search</li>
@@ -670,14 +747,17 @@ export default function Registry({ onOpen, snapshot }: { onOpen: (reg: string) =
               )}
 
               {remaining > 0 ? (
-                <div className="flex justify-center py-4">
+                <div className="flex flex-col items-center gap-2 py-5">
                   <button
                     type="button"
                     onClick={() => setVisibleCount((v) => v + RESULT_PAGE_SIZE)}
-                    className="btn btn-soft px-5"
+                    className="btn btn-outline px-5"
                   >
-                    Load more · {remaining.toLocaleString('en-IN')} remaining
+                    Load more
                   </button>
+                  <span className="text-xs tabular-nums text-[var(--t-muted)]">
+                    {remaining.toLocaleString('en-IN')} more results available
+                  </span>
                 </div>
               ) : null}
             </div>

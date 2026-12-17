@@ -20,13 +20,21 @@ const SRC = join(ROOT, 'src');
  * (including the registered night background #2a2a2a).
  */
 const ALLOWED = new Set([
-  // TGPC brand
+  // TGPC brand accents
   '#00cc66', '#00b359', '#ef4444', '#9ca3af', '#2563eb',
-  // supporting neutrals
+  // legacy neutral tokens (kept for data/export compatibility)
   '#111827', '#6b7280', '#e5e7eb', '#f4f4f5', '#ffffff', '#f3f4f6', '#f8f9fa',
-  '#f9fafb', '#374151', '#d1d5db',
-  // night page background (dark mode), registered 2026-10-06
-  '#2a2a2a',
+  '#f9fafb', '#374151', '#d1d5db', '#2a2a2a',
+  // Slate neutral scale (light + dark surfaces and text)
+  '#f8fafc', '#f1f5f9', '#e2e8f0', '#cbd5e1', '#94a3b8', '#64748b',
+  '#475569', '#334155', '#1e293b', '#0f172a', '#020617', '#0b1220',
+  // Emerald primary scale
+  '#ecfdf3', '#d1fadf', '#6ee7b7', '#34d399', '#10b981', '#059669',
+  '#067647', '#05603a',
+  // Supporting accents (danger, info, data visualisation)
+  '#fef3f2', '#fecdca', '#d92d20', '#b42318',
+  '#eff8ff', '#b2ddff', '#84adff', '#60a5fa', '#1570ef', '#175cd3',
+  '#6941c6', '#c11574', '#dc6803', '#f79009', '#0e9384',
 ]);
 
 // Short forms expand to their long equivalents.

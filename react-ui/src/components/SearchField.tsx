@@ -35,14 +35,14 @@ export default function SearchField({
         placeholder={placeholder}
         aria-label={label}
         autoComplete="off"
-        className="input pl-10 pr-11"
+        className="input h-11 pl-10 pr-11"
       />
       {value ? (
         <button
           type="button"
           onClick={() => onChange('')}
           aria-label="Clear search"
-          className="absolute right-1.5 top-1/2 grid h-9 w-9 -translate-y-1/2 cursor-pointer place-items-center rounded-full border-none bg-transparent text-[var(--t-muted)] transition-colors hover:bg-[var(--t-surface)] hover:text-[var(--t-ink)]"
+          className="absolute right-1.5 top-1/2 grid h-9 w-9 -translate-y-1/2 cursor-pointer place-items-center rounded-lg border-none bg-transparent text-[var(--t-muted)] transition-colors hover:bg-[var(--t-surface)] hover:text-[var(--t-ink)]"
         >
           <XIcon size={15} aria-hidden="true" />
         </button>

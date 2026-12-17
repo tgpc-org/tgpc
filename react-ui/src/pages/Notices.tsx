@@ -1,7 +1,7 @@
 /**
- * Notices page: visible page header, search, year pills with counts, a desktop
- * date/title list, mobile cards, and a list fitted to the space above the
- * footer. Year/search mirror to the URL (`?year=&q=`).
+ * Notices page: visible page header, search, year tabs with counts, a desktop
+ * date/title list, and mobile cards. Year/search mirror to the URL
+ * (`?year=&q=`).
  */
 import { useEffect, useMemo, useState } from 'react';
 import PageHeader from '../components/PageHeader';
@@ -11,7 +11,6 @@ import LoadError from '../components/LoadError';
 import EmptyState from '../components/EmptyState';
 import { fetchNotices, type ApiFailure } from '../lib/api';
 import { MONTHS } from '../lib/dates';
-import { useFitToViewport } from '../lib/fitToViewport';
 import { parseYearQuery, yearQueryParams } from '../lib/query';
 import { navigate, useSearchParams } from '../lib/router';
 import type { Notice, NoticeLink } from '../lib/types';
@@ -62,7 +61,6 @@ export default function Notices() {
   const [attempt, setAttempt] = useState(0);
   const [year, setYear] = useState(initial.year);
   const [query, setQuery] = useState(initial.q);
-  const { ref: boxRef, maxHeight } = useFitToViewport<HTMLDivElement>();
 
   useEffect(() => {
     let cancelled = false;
@@ -115,14 +113,15 @@ export default function Notices() {
   const countLabel = loading ? 'Loading…' : `${filtered.length.toLocaleString('en-IN')} notice${filtered.length === 1 ? '' : 's'}`;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6 sm:space-y-8">
       <PageHeader
+        eyebrow="Council publications"
         title="Notices & circulars"
         description="Council notices, circulars and linked documents, grouped by year."
         meta={countLabel}
       />
 
-      <div className="card space-y-3 p-3 sm:p-4">
+      <div className="card space-y-3.5 p-3.5 sm:p-4">
         <SearchField
           id="notice-search"
           value={query}
@@ -134,9 +133,9 @@ export default function Notices() {
       </div>
 
       {loading ? (
-        <div className="card space-y-3.5 p-5" aria-busy="true">
+        <div className="card space-y-4 p-5" aria-busy="true">
           {SKELETON_WIDTHS.map((w, i) => (
-            <div key={i} className="skeleton h-4 animate-pulse" style={{ width: `${w}%` }} />
+            <div key={i} className="skeleton h-4" style={{ width: `${w}%` }} />
           ))}
         </div>
       ) : error ? (
@@ -151,75 +150,70 @@ export default function Notices() {
           }
           action={
             query.trim() ? (
-              <button type="button" onClick={() => setQuery('')} className="btn btn-success-soft">
+              <button type="button" onClick={() => setQuery('')} className="btn btn-primary">
                 Clear search
               </button>
             ) : undefined
           }
         />
       ) : (
-        <div className="card overflow-hidden">
-          <div
-            ref={boxRef}
-            className="overflow-x-hidden overflow-y-auto"
-            style={maxHeight ? { maxHeight } : undefined}
-          >
-            <div className="hidden md:block">
+        <div className="table-shell animate-fade-up">
+          <div className="hidden md:block">
+            <div
+              className="items-center border-b px-5 py-2.5 text-[0.6875rem] font-semibold uppercase tracking-[0.07em] text-[var(--t-muted)]"
+              style={{
+                display: 'grid',
+                gridTemplateColumns: '132px 1fr',
+                gap: 16,
+                borderColor: 'var(--t-border)',
+                background: 'var(--t-surface-2)',
+              }}
+            >
+              <span>Date</span>
+              <span>Title / description &amp; links</span>
+            </div>
+            {filtered.map((n, i) => (
               <div
-                className="items-center border-b px-4 py-2.5 text-[0.6875rem] font-bold uppercase tracking-wider text-[var(--t-muted)]"
+                key={i}
+                className="transition-colors hover:bg-[var(--t-surface-2)]"
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: '120px 1fr',
-                  gap: 16,
-                  borderColor: 'var(--t-border)',
+                  gridTemplateColumns: '132px 1fr',
+                  columnGap: 16,
+                  rowGap: 8,
+                  alignItems: 'start',
+                  padding: '16px 20px',
+                  borderBottom: i < filtered.length - 1 ? '1px solid var(--t-border)' : 'none',
                 }}
               >
-                <span>Date</span>
-                <span>Title / description &amp; links</span>
+                <span className="font-mono text-[0.72rem] tabular-nums text-[var(--t-muted)]">{fmtDate(n.date)}</span>
+                <span className="text-[0.9rem] font-medium leading-snug text-[var(--t-ink)]" style={{ minWidth: 0 }}>
+                  {n.title}
+                </span>
+                <span aria-hidden="true" />
+                <span className="flex flex-wrap items-center gap-1.5" style={{ minWidth: 0 }}>
+                  <LinkChips links={n.links} />
+                </span>
               </div>
-              {filtered.map((n, i) => (
-                <div
-                  key={i}
-                  className="transition-colors hover:bg-[var(--t-hover)]"
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: '120px 1fr',
-                    columnGap: 16,
-                    rowGap: 6,
-                    alignItems: 'start',
-                    padding: '14px 16px',
-                    borderBottom: '1px solid var(--t-border)',
-                  }}
-                >
-                  <span className="text-[0.8125rem] tabular-nums text-[var(--t-muted)]">{fmtDate(n.date)}</span>
-                  <span className="text-[0.9rem] font-medium leading-snug text-[var(--t-ink)]" style={{ minWidth: 0 }}>
-                    {n.title}
-                  </span>
-                  <span aria-hidden="true" />
-                  <span className="flex flex-wrap items-center gap-1.5" style={{ minWidth: 0 }}>
-                    <LinkChips links={n.links} />
-                  </span>
-                </div>
-              ))}
-            </div>
+            ))}
+          </div>
 
-            <div className="space-y-2.5 p-3 md:hidden">
-              {filtered.map((n, i) => (
-                <div
-                  key={i}
-                  className="card-flat p-3.5"
-                  style={{ background: 'var(--t-surface-3)' }}
-                >
-                  <div className="text-xs tabular-nums text-[var(--t-muted)]">{fmtDate(n.date)}</div>
-                  <div className="mt-1 text-[0.9rem] font-semibold leading-snug text-[var(--t-ink)]">{n.title}</div>
-                  {n.links?.length ? (
-                    <div className="mt-2.5 flex flex-wrap gap-1.5">
-                      <LinkChips links={n.links} />
-                    </div>
-                  ) : null}
-                </div>
-              ))}
-            </div>
+          <div className="space-y-2.5 p-3 md:hidden">
+            {filtered.map((n, i) => (
+              <div
+                key={i}
+                className="rounded-xl border p-3.5"
+                style={{ background: 'var(--t-surface-2)', borderColor: 'var(--t-border)' }}
+              >
+                <div className="font-mono text-[0.7rem] tabular-nums text-[var(--t-muted)]">{fmtDate(n.date)}</div>
+                <div className="mt-1.5 text-[0.9rem] font-medium leading-snug text-[var(--t-ink)]">{n.title}</div>
+                {n.links?.length ? (
+                  <div className="mt-2.5 flex flex-wrap gap-1.5">
+                    <LinkChips links={n.links} />
+                  </div>
+                ) : null}
+              </div>
+            ))}
           </div>
         </div>
       )}

@@ -1,0 +1,5 @@
+Inter Variable — Copyright (c) Rasmus Andersson — SIL Open Font License 1.1
+Inter Tight Variable — Copyright (c) Rasmus Andersson — SIL Open Font License 1.1
+Geist Mono Variable — Copyright (c) Vercel — SIL Open Font License 1.1
+
+Bundled as latin variable WOFF2 subsets for the TGPC RPh Index UI.

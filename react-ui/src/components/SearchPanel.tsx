@@ -1,7 +1,8 @@
 /**
- * Registry search field: a large card-style input that searches automatically
- * after 3 characters (debounced by Registry); Enter runs it immediately. A
- * short hint explains the minimum length, and Clear resets the whole search.
+ * Registry search field: an elevated command-bar style input. Searches run
+ * automatically after 3 characters (debounced by Registry); Enter runs the
+ * query immediately. A short hint explains the minimum length, and Reset clears
+ * the whole search.
  */
 import type { KeyboardEvent } from 'react';
 import { MagnifyingGlassIcon, XIcon } from '@phosphor-icons/react';
@@ -26,13 +27,15 @@ export default function SearchPanel({ query, onQuery, searched, onSearch, onRese
   };
 
   return (
-    <div className="card p-2 transition-colors focus-within:border-[#00cc66]">
-      <div className="flex items-center gap-2 rounded-xl px-2 focus-within:bg-[var(--t-surface)] sm:gap-3 sm:px-3">
-        <MagnifyingGlassIcon
-          size={20}
-          className="pointer-events-none shrink-0 text-[var(--t-muted)]"
+    <div className="card-elevated search-shell p-2">
+      <div className="flex items-center gap-2.5 px-1.5 sm:gap-3 sm:px-2">
+        <span
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-xl"
+          style={{ background: 'var(--t-primary-soft)', color: 'var(--t-primary)' }}
           aria-hidden="true"
-        />
+        >
+          <MagnifyingGlassIcon size={19} />
+        </span>
         <label htmlFor="tgpc-search" className="sr-only">
           Search by name or Registered Pharmacist Certificate (RPC) number
         </label>
@@ -42,21 +45,21 @@ export default function SearchPanel({ query, onQuery, searched, onSearch, onRese
           value={query}
           onChange={(e) => onQuery(e.target.value)}
           onKeyDown={onKeyDown}
-          placeholder="Search by name or RPC number…"
+          placeholder="Search name or RPC number…"
           aria-label="Search"
           aria-describedby="tgpc-search-hint"
           autoComplete="off"
           spellCheck={false}
-          className="h-12 min-w-0 flex-1 bg-transparent text-base text-[var(--t-ink)] outline-none placeholder:text-[var(--t-faint)]"
+          className="h-12 min-w-0 flex-1 bg-transparent text-base font-medium text-[var(--t-ink)] outline-none placeholder:font-normal placeholder:text-[var(--t-faint)] sm:text-[1.05rem]"
         />
         {query ? (
           <button
             type="button"
             onClick={() => onQuery('')}
             aria-label="Clear search text"
-            className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full border-none bg-transparent text-[var(--t-muted)] transition-colors hover:bg-[var(--t-surface)] hover:text-[var(--t-ink)]"
+            className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-lg border-none bg-transparent text-[var(--t-muted)] transition-colors hover:bg-[var(--t-surface)] hover:text-[var(--t-ink)]"
           >
-            <XIcon size={16} aria-hidden="true" />
+            <XIcon size={17} aria-hidden="true" />
           </button>
         ) : (
           <span className="kbd mr-1 hidden sm:inline-flex" aria-hidden="true">
@@ -66,8 +69,8 @@ export default function SearchPanel({ query, onQuery, searched, onSearch, onRese
       </div>
 
       <div
-        className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t px-2 pt-2 sm:px-3"
-        style={{ borderColor: 'var(--t-border-soft)' }}
+        className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t px-2.5 pt-2 sm:px-3"
+        style={{ borderColor: 'var(--t-border)' }}
       >
         <p
           id="tgpc-search-hint"
@@ -81,11 +84,7 @@ export default function SearchPanel({ query, onQuery, searched, onSearch, onRese
             : 'Searches run automatically as you type — press Enter to search now.'}
         </p>
         {searched ? (
-          <button
-            type="button"
-            onClick={onReset}
-            className="btn btn-ghost min-h-8 px-2 text-xs"
-          >
+          <button type="button" onClick={onReset} className="btn btn-ghost ml-auto min-h-8 px-2 text-xs">
             Reset search
           </button>
         ) : null}

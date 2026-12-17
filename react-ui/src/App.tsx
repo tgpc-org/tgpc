@@ -22,9 +22,9 @@ const TITLES: Record<ReturnType<typeof useRoute>, string> = {
 
 function RouteFallback() {
   return (
-    <div className="space-y-3 py-6" aria-busy="true">
+    <div className="space-y-3 py-8" aria-busy="true">
       {[70, 88, 55].map((w, i) => (
-        <div key={i} className="skeleton h-4 animate-pulse" style={{ width: `${w}%` }} />
+        <div key={i} className="skeleton h-4" style={{ width: `${w}%` }} />
       ))}
     </div>
   );
@@ -46,17 +46,14 @@ export default function App() {
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:px-3 focus:py-2 focus:font-bold focus:no-underline"
-        style={{ background: 'var(--t-surface-2)', color: 'var(--t-ink)' }}
+        style={{ background: 'var(--t-card)', color: 'var(--t-ink)' }}
       >
         Skip to main content
       </a>
 
       <Header snapshot={snapshot} />
 
-      <main
-        id="main-content"
-        className="container-page flex-1 pb-6 pt-5 sm:pb-24 sm:pt-7 lg:pb-28"
-      >
+      <main id="main-content" className="container-page flex-1 pb-12 pt-6 sm:pt-8">
         {route === 'registry' ? (
           <Registry onOpen={setOpenReg} snapshot={snapshot} />
         ) : (
@@ -73,29 +70,32 @@ export default function App() {
       </main>
 
       <footer
-        className="relative z-40 mt-6 w-full border-t text-[0.68rem] leading-snug sm:fixed sm:bottom-0 sm:left-0 sm:mt-0"
-        style={{
-          background: 'color-mix(in srgb, var(--t-bg) 92%, transparent)',
-          backdropFilter: 'blur(10px)',
-          borderColor: 'var(--t-border)',
-          color: 'var(--t-muted)',
-          paddingBottom: 'calc(0.35rem + env(safe-area-inset-bottom, 0px))',
-        }}
+        className="mt-auto w-full border-t"
+        style={{ background: 'var(--t-card)', borderColor: 'var(--t-border)' }}
       >
-        <div className="container-page flex flex-col justify-between gap-1.5 py-2 sm:flex-row sm:items-center sm:gap-6">
-          <span className="flex-1" style={{ textWrap: 'pretty' }}>
-            <span
-              className="mr-1.5 inline-flex items-center gap-1.5 align-baseline text-[0.68rem] font-bold uppercase tracking-wide"
-              style={{ color: 'var(--t-ink)' }}
-            >
-              <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: '#ef4444' }} />
-              Disclaimer
-            </span>
-            {' — This is an unofficial, third-party tool not affiliated with TGPC or any government body. Data is for reference only — verify all information from official sources before use. Users assume all risk. No warranty as to accuracy, completeness, or timeliness. No liability for errors, omissions, or actions taken based on this content. Operated under fair dealing (Indian Copyright Act, 1957, Section 52).'}
-          </span>
-          <span className="shrink-0 whitespace-nowrap font-semibold" style={{ color: 'var(--t-ink)' }}>
-            TGPC RPh Index © {new Date().getFullYear()}
-          </span>
+        <div className="container-page py-6 sm:py-8">
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+            <div className="flex max-w-3xl gap-3">
+              <span
+                className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full"
+                style={{ background: 'var(--t-danger)' }}
+                aria-hidden="true"
+              />
+              <p className="text-xs leading-relaxed text-[var(--t-muted)]" style={{ textWrap: 'pretty' }}>
+                <span className="font-semibold text-[var(--t-ink)]">Disclaimer — </span>
+                This is an unofficial, third-party tool not affiliated with TGPC or any government body. Data is for
+                reference only — verify all information from official sources before use. Users assume all risk. No
+                warranty as to accuracy, completeness, or timeliness. No liability for errors, omissions, or actions
+                taken based on this content. Operated under fair dealing (Indian Copyright Act, 1957, Section 52).
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-col gap-1 text-xs text-[var(--t-muted)] lg:text-right">
+              <span className="font-semibold text-[var(--t-ink)]">
+                TGPC RPh Index © {new Date().getFullYear()}
+              </span>
+              <span>Unofficial public index · Open source</span>
+            </div>
+          </div>
         </div>
       </footer>
 

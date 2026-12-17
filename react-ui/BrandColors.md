@@ -1,100 +1,112 @@
-# TGPC Brand Colors — Mandatory Guideline
+# TGPC RPh Index — Colour & Design Tokens
 
-Every screen, component, export, and new code must use ONLY these in-house colors.
+Single source of truth for colour, typography and theme tokens. The palette was
+expanded in the 2026 redesign to a modern slate + emerald system while keeping
+the TGPC identity green as the brand accent.
 
-## The Four Brand Colors
+## Core palette
 
-| Name       | Hex      | Usage                                        |
-|------------|----------|----------------------------------------------|
-| tgpc green | `#00cc66`| Primary actions, active states, sync, "TGPC" |
-| tgpc red   | `#ef4444`| Destructive, inactive, "RPh", disclaimer     |
-| tgpc grey  | `#9ca3af`| Secondary text, "Index", meta, placeholders |
-| tgpc blue  | `#2563eb`| Links, RPC numbers, monospace values         |
+### Brand accents
 
-## Supporting Neutrals (allowed)
+| Token | Hex | Usage |
+|---|---|---|
+| tgpc green | `#00cc66` | Logo mark gradient, accent dot, small highlights |
+| tgpc green dark | `#00b359` | Gradient fallback / legacy accent |
+| tgpc red | `#ef4444` | Legacy destructive / data accents |
+| tgpc grey | `#9ca3af` | Legacy secondary accent |
+| tgpc blue | `#2563eb` | Legacy info accent / BPharm data hue |
 
-| Token      | Hex       | Usage                          |
-|------------|-----------|--------------------------------|
-| text       | `#111827` | Primary text                   |
-| muted      | `#6b7280` | Labels, secondary text         |
-| border     | `#e5e7eb` | Borders, dividers              |
-| row        | `#f4f4f5` | Table/row background           |
-| bg         | `#ffffff` | Page background                |
-| greenDark  | `#00b359` | Hover/dark variant of green    |
-| surface    | `#f3f4f6` | Chips, hover fills             |
-| surfaceAlt | `#f8f9fa` | Panel headers, hover fills     |
-| inkSoft    | `#374151` | Body text on white             |
-| borderSoft | `#d1d5db` | Subtle dividers                |
-| surfaceHi  | `#f9fafb` | Hover backgrounds              |
-| night      | `#2a2a2a` | Page background (dark mode)    |
+### Emerald primary (UI actions & success)
 
-Soft tints of brand red/green are allowed as alpha variants:
-`rgba(239,68,68,α)` and `rgba(0,204,102,α)` (e.g. tinted button/badge
-backgrounds and soft borders).
+| Token | Hex | Usage |
+|---|---|---|
+| emerald 50 | `#ecfdf3` | Primary soft fill (light) |
+| emerald 100 | `#d1fadf` | Primary soft border (light) |
+| emerald 300 | `#6ee7b7` | Primary hover (dark) |
+| emerald 400 | `#34d399` | Primary fill (dark) |
+| emerald 500 | `#10b981` | Accent support |
+| emerald 600 | `#059669` | Accent support |
+| emerald 700 | `#067647` | Primary fill (light) — white text passes AA |
+| emerald 800 | `#05603a` | Primary hover (light) |
+
+### Slate neutrals (surfaces, text, borders)
+
+| Slate step | Hex | Light usage | Dark usage |
+|---|---|---|---|
+| 50 | `#f8fafc` | Page background / subtle surface | Text primary |
+| 100 | `#f1f5f9` | Surface / hover | — |
+| 200 | `#e2e8f0` | Border / skeleton | Text soft |
+| 300 | `#cbd5e1` | Soft border | Text soft |
+| 400 | `#94a3b8` | Faint text | Muted text |
+| 500 | `#64748b` | Muted text | Faint text |
+| 600 | `#475569` | — | — |
+| 700 | `#334155` | — | Soft border |
+| 800 | `#1e293b` | — | Surface |
+| 900 | `#0f172a` | Ink text / banner | Card surface |
+| 950 | `#020617` | — | — |
+| night | `#0b1220` | — | Page background |
+
+### Supporting accents
+
+| Name | Hex | Usage |
+|---|---|---|
+| danger tint / border | `#fef3f2` / `#fecdca` | Inactive / error soft fills (light) |
+| danger | `#d92d20` / `#b42318` | Error/destructive text/dots |
+| info tint / border | `#eff8ff` / `#b2ddff` | RPC badge soft fill (light) |
+| info link | `#175cd3` | Links (light) |
+| info link dark | `#84adff` / `#60a5fa` | Links (dark) |
+| info accent | `#1570ef` | Accent support |
+
+### Data visualisation (`CATEGORY_COLORS` in `src/lib/colors.ts`)
+
+| Category | Hex |
+|---|---|
+| BPharm | `#2563eb` |
+| DPharm | `#067647` |
+| MPharm | `#6941c6` |
+| PharmD | `#c11574` |
+| QC | `#dc6803` |
+| QP | `#64748b` |
+
+Counts and labels always sit in ink/muted text next to a coloured dot — the data
+hues are never used as small text.
+
+## Semantic CSS tokens (`src/app.css`)
+
+Components consume semantic variables rather than raw hex:
+
+- Light: `--t-bg #f8fafc`, `--t-card #ffffff`, `--t-surface #f1f5f9`,
+  `--t-border #e2e8f0`, `--t-ink #0f172a`, `--t-muted #64748b`,
+  `--t-primary #067647`, `--t-primary-fg #ffffff`, `--t-link #175cd3`.
+- Dark: `--t-bg #0b1220`, `--t-card #0f172a`, `--t-surface #1e293b`,
+  `--t-border #1e293b`, `--t-border-soft #334155`, `--t-ink #f8fafc`,
+  `--t-muted #94a3b8`, `--t-primary #34d399`, `--t-primary-fg #0b1220`,
+  `--t-link #84adff`.
+- Brand tints / soft fills use alpha of the approved accent colours.
+
+## Typography
+
+Self-hosted latin variable subsets in `public/fonts/`:
+
+- Body / UI: **Inter Variable** (`font-sans`)
+- Display / headings: **Inter Tight Variable** (`font-display`)
+- Monospace values (RPC numbers, dates, codes): **Geist Mono Variable** (`font-mono`)
+
+All three are SIL Open Font License 1.1 (see `public/fonts/LICENSES.txt`).
 
 ## Rules (MANDATORY)
 
-1. Never invent new hex values. All colors come from the tables above.
-2. Prefer the `TGPC` export in `src/lib/colors.ts`: `import { TGPC } from './colors'`.
-   - `TGPC.green`, `TGPC.red`, `TGPC.grey`, `TGPC.blue`
-3. Do NOT use off-brand reds like `#dc2626`, off-brand greens like `#16a34a`,
-   ad-hoc greys, or third-party palettes (Bootstrap amber, Tailwind green/purple
-   accents). If you find one, replace it with the brand value.
-4. Category colors (`CATEGORY_COLORS`) use brand-derived values (blue, green,
-   text, red, greenDark, grey) for data visualization — still on-palette.
-5. New files: reference these constants; no hardcoded hex in markup.
-6. The palette is machine-enforced: `npm run check:colors`
-   (`scripts/check-colors.mjs`) fails CI/pre-commit on any off-palette
-   literal. Add new approved values to both that script and this file.
-
-## Contrast-Safe Usage (MANDATORY)
-
-The four brand hues are bright, so most of them fail WCAG AA as *small text*
-on a light background:
-
-| Foreground | On `#ffffff` | AA (4.5:1) |
-|---|---|---|
-| `#00cc66` green | 2.14 | ✗ |
-| `#ef4444` red | 3.76 | ✗ |
-| `#9ca3af` grey | 2.54 | ✗ |
-| `#00b359` greenDark | 2.77 | ✗ |
-| `#2563eb` blue | 5.17 | ✓ |
-
-White text **on** brand green/red fails too (2.14 / 3.76) — never pair a brand
-fill with white text.
-
-Therefore:
-
-1. Brand colors carry **fills, tints, dots, borders, focus rings, the nav
-   slider and the logotype** — not small text.
-2. Small text uses the semantic tokens: `var(--t-ink)` (primary),
-   `var(--t-ink-soft)` (body/labels on surfaces) or `var(--t-muted)`
-   (secondary). Brand-coloured *fills* take `var(--t-ink)` as their label.
-3. `--t-muted` is 4.39:1 on `--t-surface` — put muted text on `--t-bg` or
-   `--t-surface-3`, or use `--t-ink-soft` on a surface.
-4. `--t-muted` inside a brand-tinted pill is also borderline (4.52/4.48) —
-   use `--t-ink-soft` there.
-5. Blue links (`#2563eb`, `--t-link`) pass on white/`--t-surface-3` and stay
-   the link colour; PDF-vs-page type is carried by the chip tint and a dot.
-6. **Exception:** the header logotype (`TGPC` / `RPh` / `Index`) keeps the brand
-   colours — WCAG 1.4.3 exempts logotypes. Those nodes are the only tracked
-   contrast entries in `tests/e2e/a11y.spec.ts` (the axe suite is the gate);
-   everything else in the shell must stay AA, so only *resolved* entries ever
-   appear.
-
-## Day/Night Mode
-
-The site ships a theme toggle (header, `src/components/Header.tsx` + the pre-paint script in `public/mode-init.js`). Implementation notes:
-
-- Semantic tokens live in `src/app.css` (`:root` light, `.dark` night).
-  The night page background is the registered `night` neutral (`#2a2a2a`,
-  2026-10-06) — the only value added for night mode — so the color gate
-  covers both modes unchanged.
-- Night mapping: page `#2a2a2a`, surfaces/rows `#374151`, borders
-  `#6b7280`/`#374151`, text `#ffffff`/`#f9fafb`/`#d1d5db`, faint `#9ca3af`.
-  Brand accents are identical day and night.
-- Components reference tokens as `var(--t-bg)` (inline styles) or
-  `bg-[var(--t-bg)]` (Tailwind arbitrary values) — never raw neutrals.
-- Preference persists in `localStorage` (`tgpc-theme`), defaulting to the OS
-  scheme; `/mode-init.js` (loaded in `index.html`) applies it pre-paint (no flash).
-- Exports (CSV/PDF/email) intentionally stay light — they are print artifacts.
+1. Use only the hex values listed here (and in `scripts/check-colors.mjs`).
+   Never add an unlisted hex literal.
+2. Prefer semantic `--t-*` tokens in components (`var(--t-ink)`, `var(--t-primary)`)
+   over raw hex; inline hex is only for one-off data-viz or brand accents.
+3. Contrast:
+   - White text on `#067647` passes AA; white on `#00cc66` fails — never use
+     white labels on bright TGPC green.
+   - Dark text on `#34d399` is used for dark-mode primary buttons.
+   - Small text uses `--t-ink` / `--t-muted`; brand hues are fills, tints,
+     dots, borders and data marks.
+4. The palette is machine-enforced: `cd react-ui && npm run check:colors` must
+   report 0 offenders — keep its `ALLOWED` set and this file in sync.
+5. Exports (CSV/PDF/email) stay light (print artifacts) and use the same
+   category hue table.

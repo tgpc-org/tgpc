@@ -14,16 +14,16 @@ export default function EmptyState({
   children?: ReactNode;
 }) {
   return (
-    <div className="card-flat flex flex-col items-center gap-3 px-4 py-12 text-center">
+    <div className="card flex flex-col items-center gap-3 px-4 py-14 text-center">
       <span
-        className="grid h-11 w-11 place-items-center rounded-2xl"
+        className="grid h-12 w-12 place-items-center rounded-2xl"
         style={{ background: 'var(--t-surface)', color: 'var(--t-muted)' }}
         aria-hidden="true"
       >
-        <MagnifyingGlassIcon size={20} />
+        <MagnifyingGlassIcon size={21} />
       </span>
       <div className="space-y-1.5">
-        <p className="text-base font-semibold text-[var(--t-ink)]">{title}</p>
+        <p className="font-display text-base font-semibold text-[var(--t-ink)]">{title}</p>
         {detail ? <div className="mx-auto max-w-md text-sm text-[var(--t-muted)]">{detail}</div> : null}
       </div>
       {children}

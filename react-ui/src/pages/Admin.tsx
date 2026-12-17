@@ -1,17 +1,12 @@
 /**
- * Admin: centered password login (show/hide + Unlock), ADMIN / USAGE /
- * INTERNAL LINKS / CONTACTS tabs with Logout, usage service tables with
- * Refresh + "Updated …" in IST, server-only link groups with Copy/Open, and
- * contact lookup tables (renewal_validity excluded, labels via CONTACT_LABELS).
- *
- * This is a static SPA, so links come from the session-gated
- * `GET /api/admin/links` endpoint rather than an SSR payload — same
- * server-only guarantee, same session gate.
+ * Admin: centered staff login (show/hide + Unlock), section tabs for usage,
+ * internal links and contact lookup. Session-gated endpoints only; no secrets
+ * in the client bundle.
  */
 import { useCallback, useEffect, useState } from 'react';
 import {
-  ArrowSquareOutIcon,
   ArrowClockwiseIcon,
+  ArrowSquareOutIcon,
   CopyIcon,
   EyeIcon,
   EyeSlashIcon,
@@ -61,12 +56,12 @@ function loginMessage(result: AdminResult): string {
 
 const PROFILE_BOX = 'card overflow-hidden';
 const PROFILE_HEAD =
-  'border-b border-[var(--t-border)] bg-[var(--t-surface-2)] px-4 py-2.5 text-sm font-semibold text-[var(--t-ink)]';
+  'border-b border-[var(--t-border)] bg-[var(--t-surface-2)] px-4 py-3 font-display text-sm font-semibold text-[var(--t-ink)]';
 const ERROR_CHIP =
   'inline-block rounded-lg border px-2.5 py-1.5 text-xs font-medium text-[var(--t-ink)]';
 const ERROR_CHIP_STYLE = {
-  background: 'rgba(239,68,68,0.1)',
-  borderColor: 'rgba(239,68,68,0.28)',
+  background: 'var(--t-danger-soft)',
+  borderColor: 'var(--t-danger-border)',
 };
 
 export default function Admin() {
@@ -121,11 +116,11 @@ export default function Admin() {
 
   if (auth === 'checking') {
     return (
-      <div className="flex flex-col items-center py-20" aria-busy="true">
-        <h1 className="text-3xl font-bold tracking-tight text-[var(--t-ink)]">Admin</h1>
+      <div className="flex flex-col items-center py-24" aria-busy="true">
+        <h1 className="font-display text-3xl font-bold tracking-tight text-[var(--t-ink)]">Admin</h1>
         <div className="mt-8 w-full max-w-sm space-y-3">
-          <div className="skeleton h-11 animate-pulse" />
-          <div className="skeleton h-11 animate-pulse" />
+          <div className="skeleton h-11 w-full" />
+          <div className="skeleton h-11 w-full" />
         </div>
       </div>
     );
@@ -133,61 +128,73 @@ export default function Admin() {
 
   if (auth === 'locked') {
     return (
-      <div className="flex flex-col items-center py-12 sm:py-16">
-        <div className="card w-full max-w-sm p-6 sm:p-8">
+      <div className="flex flex-col items-center py-10 sm:py-16">
+        <div className="card-elevated w-full max-w-[420px] overflow-hidden">
           <div
-            className="mx-auto grid h-12 w-12 place-items-center rounded-2xl"
-            style={{ background: 'rgba(0,204,102,0.14)', color: 'var(--t-ink)' }}
+            className="h-1.5 w-full"
+            style={{ background: 'linear-gradient(90deg, #00cc66 0%, #067647 60%, #2563eb 100%)' }}
             aria-hidden="true"
-          >
-            <LockKeyIcon size={22} />
-          </div>
-          <h1 className="mt-4 text-center text-2xl font-bold tracking-tight text-[var(--t-ink)]">Admin</h1>
-          <p className="mt-1 text-center text-sm text-[var(--t-muted)]">
-            Staff access to usage, internal links and contact lookup.
-          </p>
-          <form onSubmit={signIn} className="mt-6">
-            <label htmlFor="admin-password" className="type-label">
-              Staff password
-            </label>
-            <div className="relative mt-1.5">
-              <input
-                id="admin-password"
-                type={show ? 'text' : 'password'}
-                value={secret}
-                onChange={(e) => setSecret(e.target.value)}
-                placeholder="Enter password"
-                disabled={signingIn}
-                autoComplete="current-password"
-                className="input pr-12"
-              />
-              <button
-                type="button"
-                onClick={() => setShow((s) => !s)}
-                className="absolute right-1 top-1/2 grid h-10 w-10 -translate-y-1/2 cursor-pointer place-items-center rounded-lg border-none bg-transparent text-[var(--t-muted)] transition-colors hover:bg-[var(--t-surface)] hover:text-[var(--t-ink)]"
-                aria-label={show ? 'Hide password' : 'Show password'}
-              >
-                {show ? (
-                  <EyeSlashIcon size={17} aria-hidden="true" />
-                ) : (
-                  <EyeIcon size={17} aria-hidden="true" />
-                )}
-              </button>
-            </div>
-            <button
-              type="submit"
-              disabled={signingIn}
-              aria-busy={signingIn}
-              className="btn btn-primary mt-4 w-full"
+          />
+          <div className="p-6 sm:p-8">
+            <div
+              className="mx-auto grid h-12 w-12 place-items-center rounded-2xl"
+              style={{ background: 'var(--t-primary-soft)', color: 'var(--t-primary)' }}
+              aria-hidden="true"
             >
-              {signingIn ? 'Checking…' : 'Unlock'}
-            </button>
-            {loginError && (
-              <p role="status" className={`${ERROR_CHIP} mt-3 w-full text-center`} style={ERROR_CHIP_STYLE}>
-                {loginError}
-              </p>
-            )}
-          </form>
+              <LockKeyIcon size={22} />
+            </div>
+            <h1 className="mt-4 text-center font-display text-2xl font-bold tracking-tight text-[var(--t-ink)]">
+              Admin
+            </h1>
+            <p className="mt-1.5 text-center text-sm text-[var(--t-muted)]">
+              Staff access to usage, internal links and contact lookup.
+            </p>
+            <form onSubmit={signIn} className="mt-6">
+              <label htmlFor="admin-password" className="type-label">
+                Staff password
+              </label>
+              <div className="relative mt-1.5">
+                <input
+                  id="admin-password"
+                  type={show ? 'text' : 'password'}
+                  value={secret}
+                  onChange={(e) => setSecret(e.target.value)}
+                  placeholder="Enter password"
+                  disabled={signingIn}
+                  autoComplete="current-password"
+                  className="input pr-12"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShow((s) => !s)}
+                  className="absolute right-1 top-1/2 grid h-10 w-10 -translate-y-1/2 cursor-pointer place-items-center rounded-lg border-none bg-transparent text-[var(--t-muted)] transition-colors hover:bg-[var(--t-surface)] hover:text-[var(--t-ink)]"
+                  aria-label={show ? 'Hide password' : 'Show password'}
+                >
+                  {show ? (
+                    <EyeSlashIcon size={17} aria-hidden="true" />
+                  ) : (
+                    <EyeIcon size={17} aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+              <button
+                type="submit"
+                disabled={signingIn}
+                aria-busy={signingIn}
+                className="btn btn-primary mt-4 w-full"
+              >
+                {signingIn ? 'Checking…' : 'Unlock'}
+              </button>
+              {loginError && (
+                <p role="status" className={`${ERROR_CHIP} mt-3 w-full text-center`} style={ERROR_CHIP_STYLE}>
+                  {loginError}
+                </p>
+              )}
+            </form>
+            <p className="mt-6 border-t pt-4 text-center text-[0.7rem] text-[var(--t-muted)]" style={{ borderColor: 'var(--t-border)' }}>
+              Authorized staff only · Session cookie, nothing stored in this browser
+            </p>
+          </div>
         </div>
       </div>
     );
@@ -200,25 +207,23 @@ export default function Admin() {
   ];
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="type-label flex items-center gap-1.5">
-            <span className="h-1.5 w-1.5 rounded-full" style={{ background: '#ef4444' }} aria-hidden="true" />
+            <span className="h-1.5 w-1.5 rounded-full" style={{ background: 'var(--t-danger)' }} aria-hidden="true" />
             Staff tools
           </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-[var(--t-ink)] sm:text-3xl">Admin</h1>
+          <h1 className="mt-1 font-display text-3xl font-bold tracking-tight text-[var(--t-ink)] sm:text-4xl">
+            Admin
+          </h1>
         </div>
         <button type="button" onClick={() => void signOut()} className="btn btn-outline">
           Log out
         </button>
       </div>
 
-      <div
-        className="-mx-1 flex gap-1 overflow-x-auto px-1"
-        role="group"
-        aria-label="Admin sections"
-      >
+      <div className="-mx-1 flex gap-1 overflow-x-auto px-1" role="group" aria-label="Admin sections">
         <div className="segmented inline-flex w-auto">
           {TABS.map((t) => (
             <button
@@ -286,12 +291,7 @@ function UsagePanel() {
               })}`
             : ''}
         </span>
-        <button
-          type="button"
-          onClick={() => void load()}
-          disabled={state === 'loading'}
-          className="btn btn-primary"
-        >
+        <button type="button" onClick={() => void load()} disabled={state === 'loading'} className="btn btn-primary">
           <ArrowClockwiseIcon size={15} aria-hidden="true" />
           {state === 'loading' ? 'Loading…' : 'Refresh'}
         </button>
@@ -300,11 +300,10 @@ function UsagePanel() {
       {report?.missing_vars?.length ? (
         <div
           className="rounded-xl border px-3.5 py-2.5 text-xs text-[var(--t-ink)]"
-          style={{ background: 'rgba(239,68,68,0.1)', borderColor: 'rgba(239,68,68,0.3)' }}
+          style={{ background: 'var(--t-danger-soft)', borderColor: 'var(--t-danger-border)' }}
         >
-          <strong>Note:</strong> Some credentials are not configured as Cloudflare Pages environment
-          variables: {report.missing_vars.join(', ')}. Set them in the Cloudflare dashboard for live
-          data.
+          <strong>Note:</strong> Some credentials are not configured as Cloudflare Pages environment variables:{' '}
+          {report.missing_vars.join(', ')}. Set them in the Cloudflare dashboard for live data.
         </div>
       ) : null}
 
@@ -317,7 +316,11 @@ function UsagePanel() {
       {state === 'loading' ? (
         <div className="space-y-3" aria-busy="true">
           {[0, 1].map((i) => (
-            <div key={i} className="skeleton h-28 animate-pulse" />
+            <div key={i} className="card space-y-3 p-4">
+              <div className="skeleton h-4 w-36" />
+              <div className="skeleton h-4 w-full" />
+              <div className="skeleton h-4 w-2/3" />
+            </div>
           ))}
         </div>
       ) : report ? (
@@ -328,7 +331,7 @@ function UsagePanel() {
               {service.error ? (
                 <div
                   className="px-4 py-3 text-xs text-[var(--t-ink)]"
-                  style={{ background: 'rgba(239,68,68,0.1)' }}
+                  style={{ background: 'var(--t-danger-soft)' }}
                 >
                   {service.error}
                 </div>
@@ -337,16 +340,16 @@ function UsagePanel() {
               ) : (
                 <table className="w-full text-xs">
                   <thead>
-                    <tr className="border-b border-[var(--t-border)] text-left text-[var(--t-muted)]">
-                      <th className="px-4 py-2 font-semibold">Metric</th>
-                      <th className="px-4 py-2 text-right font-semibold">Value</th>
+                    <tr className="border-b border-[var(--t-border)] text-left text-[0.6875rem] uppercase tracking-wider text-[var(--t-muted)]">
+                      <th className="px-4 py-2.5 font-semibold">Metric</th>
+                      <th className="px-4 py-2.5 text-right font-semibold">Value</th>
                     </tr>
                   </thead>
                   <tbody>
                     {service.items.map((item) => (
                       <tr key={item.label} className="border-b border-[var(--t-border)] last:border-b-0">
-                        <td className="px-4 py-2">{item.label}</td>
-                        <td className="px-4 py-2 text-right font-mono">{item.used}</td>
+                        <td className="px-4 py-2.5 text-[var(--t-ink-soft)]">{item.label}</td>
+                        <td className="px-4 py-2.5 text-right font-mono text-[var(--t-ink)]">{item.used}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -356,16 +359,12 @@ function UsagePanel() {
           ))}
         </div>
       ) : !error ? (
-        <div className="card-flat px-4 py-6 text-sm text-[var(--t-muted)]">No usage data yet.</div>
+        <div className="card px-4 py-8 text-center text-sm text-[var(--t-muted)]">No usage data yet.</div>
       ) : null}
     </section>
   );
 }
 
-/**
- * Internal link reference, fetched from the session-gated
- * `/api/admin/links` endpoint (never bundled client-side).
- */
 function LinksPanel() {
   const [state, setState] = useState<'loading' | 'ready' | 'unauthorized' | 'error'>('loading');
   const [groups, setGroups] = useState<LinkGroup[]>([]);
@@ -399,10 +398,10 @@ function LinksPanel() {
   if (state === 'loading') {
     return (
       <div className="card space-y-3 p-5" aria-busy="true">
-        <div className="skeleton h-5 w-40 animate-pulse" />
-        <div className="skeleton h-4 w-full animate-pulse" />
-        <div className="skeleton h-4 w-5/6 animate-pulse" />
-        <div className="skeleton h-4 w-2/3 animate-pulse" />
+        <div className="skeleton h-5 w-40" />
+        <div className="skeleton h-4 w-full" />
+        <div className="skeleton h-4 w-5/6" />
+        <div className="skeleton h-4 w-2/3" />
       </div>
     );
   }
@@ -427,7 +426,7 @@ function LinksPanel() {
           <h2 className={PROFILE_HEAD}>{group.name}</h2>
           <div className="divide-y divide-[var(--t-border)]">
             {group.items.map((item) => (
-              <div key={item.url} className="flex flex-wrap items-center gap-2 px-4 py-2.5">
+              <div key={item.url} className="flex flex-wrap items-center gap-2 px-4 py-3">
                 <span className="min-w-0 flex-1 break-all font-mono text-xs text-[var(--t-link)]">
                   {item.url}
                 </span>
@@ -530,7 +529,7 @@ function ContactsPanel() {
       {state === 'loading' ? (
         <div className="card space-y-2.5 p-4" aria-busy="true">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="skeleton h-4 w-[55%] animate-pulse" />
+            <div key={i} className="skeleton h-4" style={{ width: '55%' }} />
           ))}
         </div>
       ) : lookup?.base ? (
@@ -543,8 +542,8 @@ function ContactsPanel() {
               <tbody>
                 {baseRows.map(([label, value]) => (
                   <tr key={label} className="border-b border-[var(--t-border)] last:border-b-0">
-                    <td className="px-4 py-2 text-[var(--t-muted)]">{label}</td>
-                    <td className="px-4 py-2 text-right font-mono">{value || '—'}</td>
+                    <td className="px-4 py-2.5 text-[var(--t-muted)]">{label}</td>
+                    <td className="px-4 py-2.5 text-right font-mono text-[var(--t-ink)]">{value || '—'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -552,7 +551,7 @@ function ContactsPanel() {
           </div>
 
           {contactEmpty(lookup.contact) ? (
-            <div className="card-flat px-4 py-4 text-xs text-[var(--t-muted)]">
+            <div className="card px-4 py-5 text-xs text-[var(--t-muted)]">
               No DG contact record for this registration.
             </div>
           ) : (
@@ -564,8 +563,8 @@ function ContactsPanel() {
                     .filter(([key]) => key !== 'renewal_validity')
                     .map(([key, value]) => (
                       <tr key={key} className="border-b border-[var(--t-border)] last:border-b-0">
-                        <td className="px-4 py-2 text-[var(--t-muted)]">{CONTACT_LABELS[key] ?? key}</td>
-                        <td className="break-all px-4 py-2 text-right font-mono">{value || '—'}</td>
+                        <td className="px-4 py-2.5 text-[var(--t-muted)]">{CONTACT_LABELS[key] ?? key}</td>
+                        <td className="break-all px-4 py-2.5 text-right font-mono text-[var(--t-ink)]">{value || '—'}</td>
                       </tr>
                     ))}
                 </tbody>

@@ -80,28 +80,33 @@ saved search, and no write path exposed to the public.
 ### 3.1 Interface design system
 
 - **Stack:** React 19 + Vite + Tailwind CSS v4, deployed as a static SPA with
-  the `/api/*` Worker. The UI uses a small in-repo component layer in
-  `react-ui/src/app.css` (and existing Radix Dialog) rather than a heavy
-  component kit, keeping the client bundle inside `react-ui/budget.json`.
-- **Tokens:** all colour comes from the approved TGPC palette through the
-  `--t-*` light/dark tokens; `npm run check:colors` stays at zero offenders.
-  Brand hues are fills, tints, dots and borders — small text uses ink/muted.
-- **Shell:** sticky header (65px desktop, two compact rows on mobile) with the
-  wordmark, pill navigation, status/freshness badge and theme toggle. The
-  footer is fixed on desktop and in-flow on mobile; lists size themselves above
-  it with `useFitToViewport`.
-- **Search page:** visible page heading, card-style search field (`/` focuses
-  it), a registry snapshot KPI grid + category breakdown that collapses to a
-  compact summary once results appear, removable active-filter chips, a
-  popover refiners panel, and a results card (desktop table / mobile cards).
-- **Notices & Dispatch:** shared `PageHeader`, search field and year pills;
-  Notices renders a fitted list, Dispatch a responsive PDF card grid. Both
-  mirror year/search to the URL.
+  the `/api/*` Worker. The UI uses an in-repo component layer in
+  `react-ui/src/app.css` + Radix Dialog, keeping the client bundle inside
+  `react-ui/budget.json`.
+- **Typography:** self-hosted variable fonts — Inter (UI), Inter Tight
+  (headings) and Geist Mono (RPC numbers/codes) — latin subsets in
+  `react-ui/public/fonts/`.
+- **Colour:** slate neutrals + emerald primary with TGPC green as the brand
+  accent; `--t-*` light/dark tokens in `app.css` and
+  `react-ui/BrandColors.md` as the source of truth.
+- **Shell:** sticky translucent header (65px desktop, compact two-row mobile)
+  with vector brand mark, nav tabs, status badge and theme toggle; in-flow
+  footer with disclaimer and copyright (no fixed footer overlay).
+- **Search page:** centred hero with grid backdrop and emerald accent, elevated
+  command-bar search (`/` focuses it), registry overview (featured total,
+  active/inactive progress cards, last-sync card, proportional category bar
+  with clickable legend; collapses after searching), a two-column how-it-works
+  panel, and a results workspace with a sticky-header data table / mobile cards,
+  category tabs, active-filter chips, refiners popover and exports.
+- **Notices & Dispatch:** shared `PageHeader` (eyebrow + display heading),
+  search and segmented year tabs; Notices renders a date/title list card,
+  Dispatch a responsive PDF card grid. Both mirror year/search to the URL.
 - **Drawer & Admin:** profile drawer is a side sheet on desktop and bottom
-  sheet on mobile with print; Admin uses a centered login card, segmented
-  section tabs and an accessible password show/hide control.
-- **Accessibility:** keyboard focus-visible rings, ≥44px mobile tap targets,
-  light/dark parity enforced by the Playwright + axe gate.
+  sheet on mobile with a gradient profile header, print action and stacked
+  detail cards; Admin uses a centered login card, segmented section tabs and
+  an accessible password show/hide control.
+- **Accessibility:** focus-visible rings, ≥44px mobile tap targets, light/dark
+  parity enforced by the Playwright + axe gate.
 
 ---
 
