@@ -23,8 +23,7 @@ tgpc/
 ├── .github/workflows/ci.yml        # Python (ruff/mypy/pytest/pip-audit) + react-ui (eslint/brand/tsc/tests/build/budget/npm audit) + e2e
 ├── .github/dependabot.yml          # Grouped weekly npm/pip/actions updates
 ├── .github/FUNDING.yml             # GitHub Sponsors + PayPal funding config
-├── .husky/                         # Husky pre-commit hook → triggers pre-commit (ruff)
-├── .pre-commit-config.yaml         # ruff lint + ruff-format only
+├── .pre-commit-config.yaml         # ruff lint/format + React eslint, typecheck and brand-color hooks
 ├── pyproject.toml                  # Package: tgpc-data-extraction v2.0.0, min-version deps (requires-python >=3.10)
 ├── uv.lock                         # Locked dependency graph (uv lock) — reproducible local installs; CI checks it is in sync
 ├── supabase/migrations/            # Version-controlled schema, RLS, RPC + hardening SQL
