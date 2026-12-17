@@ -1,9 +1,8 @@
 /**
- * Contact details section for the profile drawer — a port of the live
- * contact panel (compact mode). Client-fetched from the
- * session-gated `/api/admin/contacts` endpoint, so contact PII only reaches
- * an authenticated browser that asks for it. Renders nothing without a DG
- * contact row (including when unauthenticated, which the endpoint 403s).
+ * Contact details section for the profile drawer. Client-fetched from the
+ * session-gated `/api/admin/contacts` endpoint, so contact PII only reaches an
+ * authenticated browser that asks for it. Renders nothing without a DG contact
+ * row (including when unauthenticated, which the endpoint 403s).
  */
 import { useEffect, useState } from 'react';
 import { PhoneIcon } from '@phosphor-icons/react';
@@ -49,18 +48,27 @@ export default function ContactDetails({ reg }: { reg: string }) {
   if (shown.length === 0) return null;
 
   return (
-    <div className="space-y-2 border-t border-[var(--t-surface)] pt-2">
-      <h3 className="flex items-center gap-2 text-xs font-semibold text-[var(--t-ink)]">
-        <PhoneIcon size={16} className="text-[#00cc66]" aria-hidden="true" /> Contact Details
+    <div className="space-y-3">
+      <h3 className="flex items-center gap-2 text-sm font-semibold text-[var(--t-ink)]">
+        <span
+          className="grid h-7 w-7 place-items-center rounded-lg"
+          style={{ background: 'rgba(0,204,102,0.14)', color: 'var(--t-ink)' }}
+          aria-hidden="true"
+        >
+          <PhoneIcon size={15} />
+        </span>
+        Contact details
       </h3>
-      <dl className="grid grid-cols-1 gap-2 text-xs">
-        {shown.map(([key, label]) => (
-          <div key={key}>
-            <dt className="text-[0.65rem] font-semibold uppercase tracking-wider text-[var(--t-muted)]">{label}</dt>
-            <dd className="mt-0.5 break-all text-[var(--t-ink-soft)]">{contact[key]}</dd>
-          </div>
-        ))}
-      </dl>
+      <div className="card-flat p-3.5" style={{ background: 'var(--t-surface-3)' }}>
+        <dl className="grid grid-cols-1 gap-2.5 text-[0.8rem] sm:grid-cols-2">
+          {shown.map(([key, label]) => (
+            <div key={key}>
+              <dt className="type-label">{label}</dt>
+              <dd className="mt-0.5 break-all text-[var(--t-ink-soft)]">{contact[key]}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
     </div>
   );
 }

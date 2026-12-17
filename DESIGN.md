@@ -77,6 +77,32 @@ saved search, and no write path exposed to the public.
 - Perfect completeness. Seven council-linked PDFs 404 at source and are gone
   (see §11); the design records that rather than pretending otherwise.
 
+### 3.1 Interface design system
+
+- **Stack:** React 19 + Vite + Tailwind CSS v4, deployed as a static SPA with
+  the `/api/*` Worker. The UI uses a small in-repo component layer in
+  `react-ui/src/app.css` (and existing Radix Dialog) rather than a heavy
+  component kit, keeping the client bundle inside `react-ui/budget.json`.
+- **Tokens:** all colour comes from the approved TGPC palette through the
+  `--t-*` light/dark tokens; `npm run check:colors` stays at zero offenders.
+  Brand hues are fills, tints, dots and borders — small text uses ink/muted.
+- **Shell:** sticky header (65px desktop, two compact rows on mobile) with the
+  wordmark, pill navigation, status/freshness badge and theme toggle. The
+  footer is fixed on desktop and in-flow on mobile; lists size themselves above
+  it with `useFitToViewport`.
+- **Search page:** visible page heading, card-style search field (`/` focuses
+  it), a registry snapshot KPI grid + category breakdown that collapses to a
+  compact summary once results appear, removable active-filter chips, a
+  popover refiners panel, and a results card (desktop table / mobile cards).
+- **Notices & Dispatch:** shared `PageHeader`, search field and year pills;
+  Notices renders a fitted list, Dispatch a responsive PDF card grid. Both
+  mirror year/search to the URL.
+- **Drawer & Admin:** profile drawer is a side sheet on desktop and bottom
+  sheet on mobile with print; Admin uses a centered login card, segmented
+  section tabs and an accessible password show/hide control.
+- **Accessibility:** keyboard focus-visible rings, ≥44px mobile tap targets,
+  light/dark parity enforced by the Playwright + axe gate.
+
 ---
 
 ## 4. System at a glance

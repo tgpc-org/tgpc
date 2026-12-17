@@ -1,9 +1,10 @@
 /**
- * Advanced result filters, tucked behind a Filters button on every viewport.
- * The panel opens as a popover so refining never pushes the result list
- * around; active filters are summarised as removable chips by Registry.
+ * Advanced result filters, tucked behind a Filters button. The panel opens as
+ * a popover card so refining never pushes the result list around; active
+ * filters are summarised as removable chips by Registry.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { CheckIcon, SlidersHorizontalIcon, XIcon } from '@phosphor-icons/react';
 import DatePicker from './DatePicker';
 
 export interface AdvancedFilters {
@@ -36,12 +37,10 @@ interface Props {
 }
 
 const LABEL_CLASS = 'type-label';
-const INPUT_CLASS =
-  'h-11 w-full rounded-lg border border-[var(--t-border)] bg-[var(--t-bg)] px-2.5 text-[0.85rem] text-[var(--t-ink)] outline-none transition-all placeholder:text-[var(--t-faint)] focus:border-[#00cc66] focus:ring-2 focus:ring-[rgba(0,204,102,0.15)] sm:h-9';
 
-function Field({ label, children, className = '' }: { label: string; children: React.ReactNode; className?: string }) {
+function Field({ label, children, className = '' }: { label: string; children: ReactNode; className?: string }) {
   return (
-    <label className={`flex flex-col gap-1 ${className}`}>
+    <label className={`flex flex-col gap-1.5 ${className}`}>
       <span className={LABEL_CLASS}>{label}</span>
       {children}
     </label>
@@ -51,7 +50,7 @@ function Field({ label, children, className = '' }: { label: string; children: R
 interface Option<T extends string> {
   value: T;
   label: string;
-  /** Active-pill background when this option is selected. */
+  /** Tint when this option is selected. */
   activeBg?: string;
 }
 
@@ -67,7 +66,7 @@ function Segmented<T extends string>({
   label: string;
 }) {
   return (
-    <div role="group" aria-label={label} className="flex h-11 rounded-full bg-[var(--t-surface)] p-1 sm:h-9">
+    <div role="group" aria-label={label} className="segmented">
       {options.map((o) => {
         const on = value === o.value;
         return (
@@ -76,12 +75,8 @@ function Segmented<T extends string>({
             type="button"
             aria-pressed={on}
             onClick={() => onChange(o.value)}
-            className="flex-1 cursor-pointer rounded-full border-none px-2.5 text-[0.8rem] font-semibold transition-all sm:text-[0.75rem]"
-            style={
-              on
-                ? { background: o.activeBg ?? '#00cc66', color: 'var(--t-ink)' }
-                : { background: 'transparent', color: 'var(--t-ink-soft)' }
-            }
+            className="segmented-btn"
+            style={on ? { background: o.activeBg ?? 'var(--t-card)', color: 'var(--t-ink)' } : undefined}
           >
             {o.label}
           </button>
@@ -124,35 +119,19 @@ export default function Refiners({ value, onChange, onClear }: Props) {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-controls="refiner-fields"
-        className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors sm:h-9"
-        style={{
-          borderColor: active > 0 ? '#00cc66' : 'var(--t-border)',
-          background: 'var(--t-bg)',
-          color: 'var(--t-ink)',
-        }}
+        className="btn btn-outline"
+        style={active > 0 ? { borderColor: '#00cc66', background: 'rgba(0,204,102,0.08)' } : undefined}
       >
-        <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-          <path d="M3 6h18M7 12h10M10 18h4" />
-        </svg>
+        <SlidersHorizontalIcon size={15} aria-hidden="true" />
         Filters
         {active > 0 ? (
           <span
             className="inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[0.7rem] font-bold tabular-nums"
-            style={{ background: 'rgba(0,204,102,0.14)', color: 'var(--t-ink)' }}
+            style={{ background: '#00cc66', color: 'var(--t-ink)' }}
           >
             {active}
           </span>
         ) : null}
-        <svg
-          className={`h-3.5 w-3.5 transition-transform ${open ? 'rotate-180' : ''}`}
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          aria-hidden="true"
-        >
-          <path d="m6 9 6 6 6-6" />
-        </svg>
       </button>
 
       {open ? (
@@ -160,18 +139,21 @@ export default function Refiners({ value, onChange, onClear }: Props) {
           id="refiner-fields"
           role="group"
           aria-label="Advanced filters"
-          className="absolute left-0 top-full z-40 mt-2 w-[min(92vw,720px)] rounded-xl border border-[var(--t-border)] p-3 shadow-lg"
-          style={{ background: 'var(--t-bg)' }}
+          className="absolute left-0 top-full z-40 mt-2 w-[min(92vw,720px)] rounded-2xl border p-4"
+          style={{
+            background: 'var(--t-card)',
+            borderColor: 'var(--t-border)',
+            boxShadow: 'var(--t-shadow-pop)',
+          }}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
-            <p className="text-xs text-[var(--t-muted)]">
-              Narrow the current result set. The main search box still applies on top.
-            </p>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="cursor-pointer rounded border border-[var(--t-border)] px-2 py-1 text-[0.7rem] font-semibold text-[var(--t-muted)] transition-colors hover:bg-[var(--t-surface)]"
-            >
+          <div className="mb-3 flex items-start justify-between gap-3">
+            <div>
+              <p className="text-sm font-semibold text-[var(--t-ink)]">Advanced filters</p>
+              <p className="mt-0.5 text-xs text-[var(--t-muted)]">
+                Narrow the current result set. The main search box still applies on top.
+              </p>
+            </div>
+            <button type="button" onClick={() => setOpen(false)} className="btn btn-soft min-h-9 shrink-0">
               Done
             </button>
           </div>
@@ -182,11 +164,11 @@ export default function Refiners({ value, onChange, onClear }: Props) {
                 type="text"
                 value={value.registration_number}
                 onChange={(e) => set('registration_number', e.target.value.toUpperCase())}
-                placeholder="TG..."
+                placeholder="TG…"
                 aria-label="RPC starts with"
                 autoComplete="off"
                 spellCheck={false}
-                className={INPUT_CLASS}
+                className="input font-mono"
               />
             </Field>
 
@@ -198,7 +180,7 @@ export default function Refiners({ value, onChange, onClear }: Props) {
                 placeholder="Name"
                 aria-label="Name contains"
                 autoComplete="off"
-                className={INPUT_CLASS}
+                className="input"
               />
             </Field>
 
@@ -210,7 +192,7 @@ export default function Refiners({ value, onChange, onClear }: Props) {
                 placeholder="Father name"
                 aria-label="Father name contains"
                 autoComplete="off"
-                className={INPUT_CLASS}
+                className="input"
               />
             </Field>
 
@@ -234,8 +216,8 @@ export default function Refiners({ value, onChange, onClear }: Props) {
                 onChange={(v) => set('status', v)}
                 options={[
                   { value: '', label: 'All' },
-                  { value: 'Active', label: 'Active' },
-                  { value: 'Inactive', label: 'Inactive', activeBg: '#ef4444' },
+                  { value: 'Active', label: 'Active', activeBg: 'rgba(0,204,102,0.18)' },
+                  { value: 'Inactive', label: 'Inactive', activeBg: 'rgba(239,68,68,0.16)' },
                 ]}
               />
             </Field>
@@ -246,17 +228,21 @@ export default function Refiners({ value, onChange, onClear }: Props) {
           </div>
 
           {active > 0 ? (
-            <div className="mt-3 flex items-center justify-end border-t border-[var(--t-border-soft)] pt-2.5">
-              <button
-                type="button"
-                onClick={onClear}
-                className="h-9 cursor-pointer rounded-full border px-3 text-xs font-semibold transition-colors hover:bg-[rgba(239,68,68,0.12)]"
-                style={{ borderColor: 'rgba(239,68,68,0.35)', background: 'var(--t-bg)', color: 'var(--t-ink)' }}
-              >
+            <div className="mt-4 flex items-center justify-between border-t pt-3" style={{ borderColor: 'var(--t-border)' }}>
+              <span className="text-xs text-[var(--t-muted)]">
+                {active} filter{active === 1 ? '' : 's'} active
+              </span>
+              <button type="button" onClick={onClear} className="btn btn-danger-soft min-h-9">
+                <XIcon size={14} aria-hidden="true" />
                 Clear all filters
               </button>
             </div>
-          ) : null}
+          ) : (
+            <div className="mt-4 flex items-center gap-1.5 border-t pt-3 text-xs text-[var(--t-muted)]" style={{ borderColor: 'var(--t-border)' }}>
+              <CheckIcon size={14} aria-hidden="true" />
+              No advanced filters active
+            </div>
+          )}
         </div>
       ) : null}
     </div>

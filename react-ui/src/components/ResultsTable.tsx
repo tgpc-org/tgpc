@@ -1,7 +1,7 @@
 /**
- * Desktop results table: 52px photo column with initials fallback, link-styled
- * RPC button, category dot, tinted status pill, sticky header inside a
- * fit-to-viewport scroller.
+ * Desktop results table: photo column with initials fallback, link-styled RPC
+ * button, category pill, tinted status badge, sticky header inside a
+ * fit-to-viewport card scroller.
  */
 import { CATEGORY_COLORS } from '../lib/colors';
 import type { PharmacistRecord } from '../lib/types';
@@ -19,9 +19,9 @@ interface Props {
 }
 
 const TH_BTN =
-  'inline-flex cursor-pointer items-center gap-1 border-none bg-transparent py-1 -my-1 text-left text-[0.7rem] font-semibold uppercase tracking-wider transition-colors';
+  'inline-flex cursor-pointer items-center gap-1 rounded-md border-none bg-transparent py-1 text-left text-[0.6875rem] font-bold uppercase tracking-wider transition-colors hover:text-[var(--t-ink)]';
 const TH_HEAD =
-  'border-b-2 border-[var(--t-border)] py-2 text-left text-[0.7rem] font-semibold uppercase tracking-wider text-[var(--t-muted)]';
+  'border-b border-[var(--t-border)] bg-[var(--t-card)] py-2.5 text-left text-[0.6875rem] font-bold uppercase tracking-wider text-[var(--t-muted)]';
 
 function initials(name: string | null | undefined): string {
   if (!name) return '—';
@@ -35,7 +35,7 @@ function initials(name: string | null | undefined): string {
   );
 }
 
-/** Category colour as a dot: the hues themselves fail AA as small text. */
+/** Category colour as a dot; the hues themselves fail AA as small text. */
 function categoryDot(cat: string): string {
   const c = CATEGORY_COLORS[cat as keyof typeof CATEGORY_COLORS];
   if (!c || c === '#111827') return 'var(--t-ink)';
@@ -43,17 +43,18 @@ function categoryDot(cat: string): string {
 }
 
 function StatusBadge({ status }: { status: string }) {
+  const active = status === 'Active';
   return (
     <span
-      className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wider"
+      className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[0.6875rem] font-semibold"
       style={{
-        background: status === 'Active' ? 'rgba(0,204,102,0.14)' : 'rgba(239,68,68,0.12)',
+        background: active ? 'rgba(0,204,102,0.14)' : 'rgba(239,68,68,0.12)',
         color: 'var(--t-ink)',
       }}
     >
       <span
         className="h-1.5 w-1.5 shrink-0 rounded-full"
-        style={{ background: status === 'Active' ? '#00cc66' : '#ef4444' }}
+        style={{ background: active ? '#00cc66' : '#ef4444' }}
         aria-hidden="true"
       />
       {status}
@@ -75,107 +76,113 @@ export default function ResultsTable({ rows, sort, dir, onSort, onOpen }: Props)
   );
 
   return (
-    <div
-      ref={ref}
-      className="overflow-x-auto overflow-y-auto"
-      style={maxHeight ? { maxHeight } : undefined}
-    >
-      <table className="w-full" style={{ tableLayout: 'auto' }}>
-        <thead className="sticky top-0 z-10 bg-[var(--t-bg)]">
-          <tr>
-            <th className="w-[52px] border-b-2 border-[var(--t-border)] py-2 text-left">
-              <span className="sr-only">Photo</span>
-            </th>
-            <th aria-sort={ariaSort('registration_number')} className={TH_HEAD}>
-              {headBtn('registration_number', 'RPC Number')}
-            </th>
-            <th aria-sort={ariaSort('name')} className={TH_HEAD}>
-              {headBtn('name', 'Name')}
-            </th>
-            <th className={`${TH_HEAD} hidden lg:table-cell`}>Father Name</th>
-            <th className={`${TH_HEAD} hidden xl:table-cell`}>Gender</th>
-            <th aria-sort={ariaSort('category')} className={TH_HEAD}>
-              {headBtn('category', 'Category')}
-            </th>
-            <th aria-sort={ariaSort('validity_date')} className={`${TH_HEAD} hidden lg:table-cell`}>
-              {headBtn('validity_date', 'Valid Till')}
-            </th>
-            <th
-              aria-sort={ariaSort('status')}
-              className="border-b-2 border-[var(--t-border)] py-2 pr-6 text-right text-[0.7rem] font-semibold uppercase tracking-wider text-[var(--t-muted)]"
-            >
-              {headBtn('status', 'Status')}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr
-              key={r.registration_number}
-              className="border-b border-[var(--t-surface)] text-[0.875rem] text-[var(--t-ink-soft)] transition-colors hover:bg-[var(--t-surface-3)]"
-              style={{ contentVisibility: 'auto', containIntrinsicSize: '56px' }}
-            >
-              <td className="py-1.5 align-top">
-                <div
-                  className="relative flex h-11 w-9 items-center justify-center rounded bg-[var(--t-surface)] text-[0.7rem] font-semibold text-[var(--t-muted)]"
-                  aria-hidden="true"
-                >
-                  {initials(r.name)}
-                  <img
-                    src={
-                      r.photo_sig
-                        ? `/api/photo/${r.registration_number}?sig=${r.photo_sig}`
-                        : `/api/photo/${r.registration_number}`
-                    }
-                    alt=""
-                    loading="lazy"
-                    decoding="async"
-                    width={36}
-                    height={44}
-                    onError={(e) => {
-                      e.currentTarget.style.display = 'none';
-                    }}
-                    className="absolute inset-0 h-full w-full rounded object-cover"
-                  />
-                </div>
-              </td>
-              <td className="py-2.5 align-top font-semibold text-[var(--t-link)]">
-                <button
-                  type="button"
-                  onClick={() => onOpen(r.registration_number)}
-                  className="inline-flex min-h-6 cursor-pointer items-center border-0 bg-transparent p-0 tabular-nums hover:underline"
-                  aria-label={`Open profile for ${r.registration_number}`}
-                >
-                  {r.registration_number}
-                </button>
-              </td>
-              <td className="py-2.5 align-top" style={{ color: 'var(--t-ink)' }}>
-                {r.name}
-              </td>
-              <td className="hidden py-2.5 align-top lg:table-cell">{r.father_name || '—'}</td>
-              <td className="hidden py-2.5 align-top xl:table-cell">{r.gender || '—'}</td>
-              <td className="py-2.5 align-top">
-                <span className="inline-flex items-center gap-1.5" style={{ color: 'var(--t-ink)' }}>
-                  <span
-                    className="h-2 w-2 shrink-0 rounded-full"
-                    style={{ background: categoryDot(r.category) }}
-                    aria-hidden="true"
-                  />
-                  {r.category}
-                </span>
-              </td>
-              <td className="hidden py-2.5 align-top tabular-nums lg:table-cell">{r.validity_date || '—'}</td>
-              <td className="py-2.5 pr-6 text-right align-top">
-                {r.status ? (
-                  <StatusBadge status={r.status} />
-                ) : (
-                  <span className="text-[var(--t-ink-soft)]">—</span>
-                )}
-              </td>
+    <div className="card overflow-hidden">
+      <div
+        ref={ref}
+        className="overflow-x-auto overflow-y-auto"
+        style={maxHeight ? { maxHeight } : undefined}
+      >
+        <table className="w-full" style={{ tableLayout: 'auto' }}>
+          <thead className="sticky top-0 z-10 bg-[var(--t-card)]">
+            <tr>
+              <th className="w-[56px] border-b border-[var(--t-border)] bg-[var(--t-card)] py-2.5 pl-4 text-left">
+                <span className="sr-only">Photo</span>
+              </th>
+              <th aria-sort={ariaSort('registration_number')} className={`${TH_HEAD} pr-3`}>
+                {headBtn('registration_number', 'RPC Number')}
+              </th>
+              <th aria-sort={ariaSort('name')} className={`${TH_HEAD} pr-3`}>
+                {headBtn('name', 'Name')}
+              </th>
+              <th className={`${TH_HEAD} hidden pr-3 lg:table-cell`}>Father Name</th>
+              <th className={`${TH_HEAD} hidden pr-3 xl:table-cell`}>Gender</th>
+              <th aria-sort={ariaSort('category')} className={`${TH_HEAD} pr-3`}>
+                {headBtn('category', 'Category')}
+              </th>
+              <th aria-sort={ariaSort('validity_date')} className={`${TH_HEAD} hidden pr-3 lg:table-cell`}>
+                {headBtn('validity_date', 'Valid Till')}
+              </th>
+              <th
+                aria-sort={ariaSort('status')}
+                className="border-b border-[var(--t-border)] bg-[var(--t-card)] py-2.5 pr-5 text-right text-[0.6875rem] font-bold uppercase tracking-wider text-[var(--t-muted)]"
+              >
+                {headBtn('status', 'Status')}
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr
+                key={r.registration_number}
+                className="border-b border-[var(--t-border)] text-[0.875rem] text-[var(--t-ink-soft)] transition-colors last:border-b-0 hover:bg-[var(--t-hover)]"
+                style={{ contentVisibility: 'auto', containIntrinsicSize: '60px' }}
+              >
+                <td className="py-2 pl-4 align-middle">
+                  <div
+                    className="relative flex h-12 w-10 items-center justify-center overflow-hidden rounded-lg border border-[var(--t-border)] bg-[var(--t-surface)] text-[0.7rem] font-semibold text-[var(--t-muted)]"
+                    aria-hidden="true"
+                  >
+                    {initials(r.name)}
+                    <img
+                      src={
+                        r.photo_sig
+                          ? `/api/photo/${r.registration_number}?sig=${r.photo_sig}`
+                          : `/api/photo/${r.registration_number}`
+                      }
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      width={40}
+                      height={48}
+                      onError={(e) => {
+                        e.currentTarget.style.display = 'none';
+                      }}
+                      className="absolute inset-0 h-full w-full object-cover"
+                    />
+                  </div>
+                </td>
+                <td className="py-2.5 align-middle font-mono text-[0.8125rem] font-semibold text-[var(--t-link)]">
+                  <button
+                    type="button"
+                    onClick={() => onOpen(r.registration_number)}
+                    className="inline-flex min-h-6 cursor-pointer items-center rounded border-0 bg-transparent p-0 text-[var(--t-link)] hover:underline"
+                    aria-label={`Open profile for ${r.registration_number}`}
+                  >
+                    {r.registration_number}
+                  </button>
+                </td>
+                <td className="py-2.5 pr-3 align-middle font-semibold text-[var(--t-ink)]">{r.name}</td>
+                <td className="hidden py-2.5 pr-3 align-middle lg:table-cell">{r.father_name || '—'}</td>
+                <td className="hidden py-2.5 pr-3 align-middle xl:table-cell">{r.gender || '—'}</td>
+                <td className="py-2.5 pr-3 align-middle">
+                  <span
+                    className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[0.75rem] font-medium"
+                    style={{
+                      background: `color-mix(in srgb, ${categoryDot(r.category)} 13%, transparent)`,
+                      color: 'var(--t-ink)',
+                    }}
+                  >
+                    <span
+                      className="h-1.5 w-1.5 shrink-0 rounded-full"
+                      style={{ background: categoryDot(r.category) }}
+                      aria-hidden="true"
+                    />
+                    {r.category}
+                  </span>
+                </td>
+                <td className="hidden py-2.5 pr-3 align-middle tabular-nums lg:table-cell">{r.validity_date || '—'}</td>
+                <td className="py-2.5 pr-5 text-right align-middle">
+                  {r.status ? (
+                    <StatusBadge status={r.status} />
+                  ) : (
+                    <span className="text-[var(--t-ink-soft)]">—</span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

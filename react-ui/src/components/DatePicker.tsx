@@ -1,9 +1,10 @@
 /**
  * Valid-till date field: a readonly combobox showing DD/MM/YYYY over an ISO
- * value, opening a month grid on focus. Arrow keys move by day/week, Home/End jump to the month edges, and
- * Escape closes without leaving the field.
+ * value, opening a month grid on focus. Arrow keys move by day/week, Home/End
+ * jump to the month edges, and Escape closes without leaving the field.
  */
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { CalendarBlankIcon, CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react';
 import { MONTHS, formatDdMmYyyy } from '../lib/dates';
 
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -88,8 +89,8 @@ export default function DatePicker({ value, onChange, placeholder = 'DD/MM/YYYY'
   function cellStyle(d: Date): CSSProperties {
     const sel = value === isoOf(d);
     const isToday = value === '' && isoOf(d) === todayIso;
-    if (sel) return { background: '#00cc66', color: 'var(--t-ink)', borderRadius: 6 };
-    if (isToday) return { border: '1px solid #00cc66', borderRadius: 6, color: 'var(--t-ink)' };
+    if (sel) return { background: '#00cc66', color: 'var(--t-ink)', borderRadius: 8, fontWeight: 700 };
+    if (isToday) return { border: '1px solid #00cc66', borderRadius: 8, color: 'var(--t-ink)' };
     return {};
   }
 
@@ -158,40 +159,46 @@ export default function DatePicker({ value, onChange, placeholder = 'DD/MM/YYYY'
           }
         }}
         onKeyDown={onInputKeyDown}
-        className="h-8 w-full cursor-pointer rounded-lg border border-[var(--t-border)] bg-[var(--t-bg)] px-2.5 text-[0.8rem] outline-none transition-colors focus:border-[#00cc66] focus:ring-2 focus:ring-[rgba(0,204,102,0.15)]"
+        className="input cursor-pointer pr-9 tabular-nums"
+      />
+      <CalendarBlankIcon
+        size={16}
+        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[var(--t-muted)]"
+        aria-hidden="true"
       />
       {open && (
         <div
-          className="absolute left-0 top-full z-30 mt-1 w-60 max-w-[calc(100vw-1.5rem)] rounded-lg border border-[var(--t-border)] bg-[var(--t-bg)] p-2 shadow-lg lg:left-auto lg:right-0"
+          className="absolute left-0 top-full z-30 mt-1.5 w-64 max-w-[calc(100vw-1.5rem)] rounded-xl border p-3 lg:left-auto lg:right-0"
           role="dialog"
           id="datepicker-dialog"
           aria-label="Date picker"
           tabIndex={-1}
           onKeyDown={onDialogKeyDown}
+          style={{
+            background: 'var(--t-card)',
+            borderColor: 'var(--t-border)',
+            boxShadow: 'var(--t-shadow-pop)',
+          }}
         >
-          <div className="mb-1 flex items-center justify-between">
+          <div className="mb-2 flex items-center justify-between">
             <button
               type="button"
               onClick={() => setView(new Date(view.getFullYear(), view.getMonth() - 1, 1))}
               aria-label="Previous month"
-              className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border-none text-[var(--t-muted)] transition-colors hover:bg-[var(--t-surface)]"
+              className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg border-none bg-transparent text-[var(--t-muted)] transition-colors hover:bg-[var(--t-surface)] hover:text-[var(--t-ink)]"
             >
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
-                <path d="m15 18-6-6 6-6" />
-              </svg>
+              <CaretLeftIcon size={16} aria-hidden="true" />
             </button>
-            <span className="text-[0.8rem] font-semibold" style={{ color: 'var(--t-ink)' }}>
+            <span className="text-sm font-semibold text-[var(--t-ink)]">
               {MONTHS[view.getMonth()]} {view.getFullYear()}
             </span>
             <button
               type="button"
               onClick={() => setView(new Date(view.getFullYear(), view.getMonth() + 1, 1))}
               aria-label="Next month"
-              className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border-none text-[var(--t-muted)] transition-colors hover:bg-[var(--t-surface)]"
+              className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg border-none bg-transparent text-[var(--t-muted)] transition-colors hover:bg-[var(--t-surface)] hover:text-[var(--t-ink)]"
             >
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
-                <path d="m9 18 6 6-6-6" />
-              </svg>
+              <CaretRightIcon size={16} aria-hidden="true" />
             </button>
           </div>
           <div className="mb-1 grid grid-cols-7 gap-y-0.5 text-center">
@@ -210,7 +217,7 @@ export default function DatePicker({ value, onChange, placeholder = 'DD/MM/YYYY'
                   aria-label={ariaDate(d)}
                   aria-pressed={value === isoOf(d)}
                   aria-current={isoOf(d) === todayIso ? 'date' : undefined}
-                  className="h-8 cursor-pointer rounded-md border-none text-[0.8rem] transition-colors hover:bg-[rgba(0,204,102,0.12)]"
+                  className="h-8 cursor-pointer rounded-lg border-none bg-transparent text-[0.8rem] text-[var(--t-ink)] transition-colors hover:bg-[rgba(0,204,102,0.14)]"
                   style={cellStyle(d)}
                 >
                   {d.getDate()}
@@ -220,11 +227,11 @@ export default function DatePicker({ value, onChange, placeholder = 'DD/MM/YYYY'
               ),
             )}
           </div>
-          <div className="mt-1 flex items-center justify-between border-t border-[var(--t-surface)] pt-1.5">
+          <div className="mt-2 flex items-center justify-between border-t pt-2" style={{ borderColor: 'var(--t-border)' }}>
             <button
               type="button"
               onClick={() => select(todayIso)}
-              className="cursor-pointer border-none bg-transparent text-[0.7rem] font-semibold uppercase hover:underline"
+              className="cursor-pointer border-none bg-transparent p-0 text-[0.7rem] font-semibold uppercase tracking-wide hover:underline"
               style={{ color: 'var(--t-link)' }}
             >
               Today
@@ -233,7 +240,7 @@ export default function DatePicker({ value, onChange, placeholder = 'DD/MM/YYYY'
               <button
                 type="button"
                 onClick={() => select('')}
-                className="cursor-pointer rounded border-none px-1.5 text-[0.7rem] font-semibold uppercase"
+                className="cursor-pointer rounded-md border-none px-2 py-1 text-[0.7rem] font-semibold uppercase"
                 style={{ background: 'rgba(239,68,68,0.12)', color: 'var(--t-ink)' }}
               >
                 Clear

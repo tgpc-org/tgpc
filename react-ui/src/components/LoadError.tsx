@@ -3,9 +3,9 @@
  *
  * A 429 or a 5xx is reported as "unavailable" with a retry, never rendered as
  * an empty list: telling a visitor there are no notices or dispatch files
- * because the service did not answer is a false negative. Mirrors the error
- * block the registry search already shows.
+ * because the service did not answer is a false negative.
  */
+import { ArrowClockwiseIcon, WarningCircleIcon } from '@phosphor-icons/react';
 import type { ApiFailure } from '../lib/api';
 
 export function failureCopy(
@@ -40,26 +40,22 @@ export default function LoadError({
   return (
     <div
       role="alert"
-      className="space-y-3 rounded-xl border px-4 py-10 text-center"
-      style={{ borderColor: 'rgba(239,68,68,0.28)', background: 'rgba(239,68,68,0.06)' }}
+      className="flex flex-col items-center gap-3 rounded-2xl border px-4 py-12 text-center"
+      style={{ borderColor: 'rgba(239,68,68,0.3)', background: 'rgba(239,68,68,0.06)' }}
     >
-      <div
-        className="mx-auto h-1 w-10 rounded-full"
-        style={{ background: 'rgba(239,68,68,0.55)' }}
+      <span
+        className="grid h-11 w-11 place-items-center rounded-2xl"
+        style={{ background: 'rgba(239,68,68,0.12)', color: 'var(--t-ink)' }}
         aria-hidden="true"
-      />
-      <p className="text-[0.95rem] font-semibold" style={{ color: 'var(--t-ink)' }}>
-        {title}
-      </p>
-      <p className="text-[0.8rem]" style={{ color: 'var(--t-muted)' }}>
-        {detail}
-      </p>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="rounded-full border px-3 py-1.5 text-[0.75rem] font-semibold transition-colors hover:bg-[rgba(0,204,102,0.14)]"
-        style={{ borderColor: 'rgba(0,204,102,0.35)', color: 'var(--t-ink)' }}
       >
+        <WarningCircleIcon size={22} />
+      </span>
+      <div className="space-y-1">
+        <p className="text-base font-semibold text-[var(--t-ink)]">{title}</p>
+        <p className="max-w-md text-sm text-[var(--t-muted)]">{detail}</p>
+      </div>
+      <button type="button" onClick={onRetry} className="btn btn-outline">
+        <ArrowClockwiseIcon size={15} aria-hidden="true" />
         Try again
       </button>
     </div>

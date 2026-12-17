@@ -22,9 +22,9 @@ const TITLES: Record<ReturnType<typeof useRoute>, string> = {
 
 function RouteFallback() {
   return (
-    <div className="space-y-3 py-4" aria-busy="true">
+    <div className="space-y-3 py-6" aria-busy="true">
       {[70, 88, 55].map((w, i) => (
-        <div key={i} className="h-4 animate-pulse rounded bg-[var(--t-surface)]" style={{ width: `${w}%` }} />
+        <div key={i} className="skeleton h-4 animate-pulse" style={{ width: `${w}%` }} />
       ))}
     </div>
   );
@@ -42,7 +42,7 @@ export default function App() {
   }, [route]);
 
   return (
-    <div className="flex min-h-screen flex-col" style={{ background: 'var(--t-bg)' }}>
+    <div className="app-backdrop flex min-h-screen flex-col">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:px-3 focus:py-2 focus:font-bold focus:no-underline"
@@ -53,7 +53,10 @@ export default function App() {
 
       <Header snapshot={snapshot} />
 
-      <main id="main-content" className="w-full flex-1 px-3 pb-4 pt-2 sm:px-5 sm:pb-20 lg:pb-24">
+      <main
+        id="main-content"
+        className="container-page flex-1 pb-6 pt-5 sm:pb-24 sm:pt-7 lg:pb-28"
+      >
         {route === 'registry' ? (
           <Registry onOpen={setOpenReg} snapshot={snapshot} />
         ) : (
@@ -70,18 +73,19 @@ export default function App() {
       </main>
 
       <footer
-        className="relative z-[45] mt-6 w-full border-t text-[0.7rem] leading-snug sm:fixed sm:bottom-0 sm:mt-0"
+        className="relative z-40 mt-6 w-full border-t text-[0.68rem] leading-snug sm:fixed sm:bottom-0 sm:left-0 sm:mt-0"
         style={{
-          background: 'var(--t-bg)',
+          background: 'color-mix(in srgb, var(--t-bg) 92%, transparent)',
+          backdropFilter: 'blur(10px)',
           borderColor: 'var(--t-border)',
           color: 'var(--t-muted)',
-          paddingBottom: 'calc(0.4rem + env(safe-area-inset-bottom, 0px))',
+          paddingBottom: 'calc(0.35rem + env(safe-area-inset-bottom, 0px))',
         }}
       >
-        <div className="flex w-full flex-col justify-between gap-1.5 px-3 py-1.5 sm:flex-row sm:items-start sm:gap-6 sm:px-5">
+        <div className="container-page flex flex-col justify-between gap-1.5 py-2 sm:flex-row sm:items-center sm:gap-6">
           <span className="flex-1" style={{ textWrap: 'pretty' }}>
             <span
-              className="inline-flex items-center gap-1.5 align-baseline text-[0.7rem] font-bold uppercase tracking-wide"
+              className="mr-1.5 inline-flex items-center gap-1.5 align-baseline text-[0.68rem] font-bold uppercase tracking-wide"
               style={{ color: 'var(--t-ink)' }}
             >
               <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: '#ef4444' }} />
