@@ -36,12 +36,10 @@ interface Props {
   onClear: () => void;
 }
 
-const LABEL_CLASS = 'type-label';
-
 function Field({ label, children, className = '' }: { label: string; children: ReactNode; className?: string }) {
   return (
     <label className={`flex flex-col gap-1.5 ${className}`}>
-      <span className={LABEL_CLASS}>{label}</span>
+      <span className="type-label">{label}</span>
       {children}
     </label>
   );
@@ -120,14 +118,14 @@ export default function Refiners({ value, onChange, onClear }: Props) {
         aria-expanded={open}
         aria-controls="refiner-fields"
         className="btn btn-outline"
-        style={active > 0 ? { borderColor: '#00cc66', background: 'rgba(0,204,102,0.08)' } : undefined}
+        style={active > 0 ? { borderColor: 'var(--t-primary)', background: 'var(--t-primary-soft)' } : undefined}
       >
         <SlidersHorizontalIcon size={15} aria-hidden="true" />
         Filters
         {active > 0 ? (
           <span
             className="inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[0.7rem] font-bold tabular-nums"
-            style={{ background: '#00cc66', color: 'var(--t-ink)' }}
+            style={{ background: 'var(--t-primary)', color: 'var(--t-primary-fg)' }}
           >
             {active}
           </span>
@@ -139,26 +137,26 @@ export default function Refiners({ value, onChange, onClear }: Props) {
           id="refiner-fields"
           role="group"
           aria-label="Advanced filters"
-          className="absolute left-0 top-full z-40 mt-2 w-[min(92vw,720px)] rounded-2xl border p-4"
+          className="animate-fade-up absolute left-0 top-full z-40 mt-2 w-[min(92vw,720px)] rounded-2xl border p-4"
           style={{
             background: 'var(--t-card)',
             borderColor: 'var(--t-border)',
             boxShadow: 'var(--t-shadow-pop)',
           }}
         >
-          <div className="mb-3 flex items-start justify-between gap-3">
+          <div className="mb-4 flex items-start justify-between gap-3">
             <div>
-              <p className="text-sm font-semibold text-[var(--t-ink)]">Advanced filters</p>
+              <p className="font-display text-sm font-semibold text-[var(--t-ink)]">Advanced filters</p>
               <p className="mt-0.5 text-xs text-[var(--t-muted)]">
                 Narrow the current result set. The main search box still applies on top.
               </p>
             </div>
-            <button type="button" onClick={() => setOpen(false)} className="btn btn-soft min-h-9 shrink-0">
+            <button type="button" onClick={() => setOpen(false)} className="btn btn-primary min-h-9 shrink-0">
               Done
             </button>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
             <Field label="RPC starts with">
               <input
                 type="text"
@@ -216,8 +214,8 @@ export default function Refiners({ value, onChange, onClear }: Props) {
                 onChange={(v) => set('status', v)}
                 options={[
                   { value: '', label: 'All' },
-                  { value: 'Active', label: 'Active', activeBg: 'rgba(0,204,102,0.18)' },
-                  { value: 'Inactive', label: 'Inactive', activeBg: 'rgba(239,68,68,0.16)' },
+                  { value: 'Active', label: 'Active', activeBg: 'var(--t-primary-soft)' },
+                  { value: 'Inactive', label: 'Inactive', activeBg: 'var(--t-danger-soft)' },
                 ]}
               />
             </Field>
@@ -238,7 +236,10 @@ export default function Refiners({ value, onChange, onClear }: Props) {
               </button>
             </div>
           ) : (
-            <div className="mt-4 flex items-center gap-1.5 border-t pt-3 text-xs text-[var(--t-muted)]" style={{ borderColor: 'var(--t-border)' }}>
+            <div
+              className="mt-4 flex items-center gap-1.5 border-t pt-3 text-xs text-[var(--t-muted)]"
+              style={{ borderColor: 'var(--t-border)' }}
+            >
               <CheckIcon size={14} aria-hidden="true" />
               No advanced filters active
             </div>

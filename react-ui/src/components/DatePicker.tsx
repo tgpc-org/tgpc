@@ -89,8 +89,8 @@ export default function DatePicker({ value, onChange, placeholder = 'DD/MM/YYYY'
   function cellStyle(d: Date): CSSProperties {
     const sel = value === isoOf(d);
     const isToday = value === '' && isoOf(d) === todayIso;
-    if (sel) return { background: '#00cc66', color: 'var(--t-ink)', borderRadius: 8, fontWeight: 700 };
-    if (isToday) return { border: '1px solid #00cc66', borderRadius: 8, color: 'var(--t-ink)' };
+    if (sel) return { background: 'var(--t-primary)', color: 'var(--t-primary-fg)', borderRadius: 8, fontWeight: 700 };
+    if (isToday) return { border: '1px solid var(--t-primary)', borderRadius: 8, color: 'var(--t-ink)' };
     return {};
   }
 
@@ -217,7 +217,7 @@ export default function DatePicker({ value, onChange, placeholder = 'DD/MM/YYYY'
                   aria-label={ariaDate(d)}
                   aria-pressed={value === isoOf(d)}
                   aria-current={isoOf(d) === todayIso ? 'date' : undefined}
-                  className="h-8 cursor-pointer rounded-lg border-none bg-transparent text-[0.8rem] text-[var(--t-ink)] transition-colors hover:bg-[rgba(0,204,102,0.14)]"
+                  className="h-8 cursor-pointer rounded-lg border-none bg-transparent text-[0.8rem] text-[var(--t-ink)] transition-colors hover:bg-[var(--t-surface)]"
                   style={cellStyle(d)}
                 >
                   {d.getDate()}
@@ -241,7 +241,7 @@ export default function DatePicker({ value, onChange, placeholder = 'DD/MM/YYYY'
                 type="button"
                 onClick={() => select('')}
                 className="cursor-pointer rounded-md border-none px-2 py-1 text-[0.7rem] font-semibold uppercase"
-                style={{ background: 'rgba(239,68,68,0.12)', color: 'var(--t-ink)' }}
+                style={{ background: 'var(--t-danger-soft)', color: 'var(--t-ink)' }}
               >
                 Clear
               </button>

@@ -1,6 +1,6 @@
 /**
- * Year filter pills for Notices and Dispatch — brand green fill for the
- * selected year, card fill otherwise, with the item count in parentheses.
+ * Year filter tabs for Notices and Dispatch: a compact segmented control with
+ * the selected year raised in a card and the item count in mono tabular digits.
  */
 export interface YearCount {
   year: string;
@@ -22,8 +22,8 @@ export default function YearTabs({
     <div
       role="group"
       aria-label="Filter by year"
-      className="-mx-1 flex flex-nowrap gap-1.5 overflow-x-auto px-1 py-0.5 sm:flex-wrap"
-      style={{ scrollbarWidth: 'none' }}
+      className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-xl p-1"
+      style={{ background: 'var(--t-surface)', scrollbarWidth: 'none' }}
     >
       {years.map((y) => {
         const on = y.year === value;
@@ -33,15 +33,19 @@ export default function YearTabs({
             type="button"
             aria-pressed={on}
             onClick={() => onChange(y.year)}
-            className="inline-flex min-h-9 cursor-pointer items-center whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors"
+            className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border-none px-3 py-1.5 text-xs font-semibold transition-colors"
             style={
               on
-                ? { background: '#00cc66', borderColor: '#00cc66', color: '#111827' }
-                : { background: 'var(--t-card)', borderColor: 'var(--t-border)', color: 'var(--t-ink-soft)' }
+                ? {
+                    background: 'var(--t-card)',
+                    color: 'var(--t-ink)',
+                    boxShadow: '0 1px 2px rgba(15,23,42,0.12)',
+                  }
+                : { background: 'transparent', color: 'var(--t-muted)' }
             }
           >
             {y.year}
-            <span className="ml-1.5 tabular-nums opacity-70">({y.count})</span>
+            <span className="font-mono text-[0.65rem] font-medium tabular-nums opacity-65">({y.count})</span>
           </button>
         );
       })}

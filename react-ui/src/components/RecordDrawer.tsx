@@ -1,7 +1,7 @@
 /**
  * Profile drawer: side sheet on desktop, bottom sheet on phones. Shows the
- * pharmacist profile, pills, education cards, work experience, contact details
- * and print action. Radix Dialog keeps focus trapping / Escape / scroll-lock.
+ * pharmacist profile, education, work experience, contact details and print
+ * action. Radix Dialog handles focus trapping / Escape / scroll-lock.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
@@ -64,10 +64,10 @@ function errorCopy(error: DrawerError, reg: string): { heading: string; message:
 
 function SectionHeading({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
   return (
-    <h3 className="flex items-center gap-2 text-sm font-semibold text-[var(--t-ink)]">
+    <h3 className="flex items-center gap-2 font-display text-sm font-semibold text-[var(--t-ink)]">
       <span
         className="grid h-7 w-7 place-items-center rounded-lg"
-        style={{ background: 'rgba(0,204,102,0.14)', color: 'var(--t-ink)' }}
+        style={{ background: 'var(--t-primary-soft)', color: 'var(--t-primary)' }}
         aria-hidden="true"
       >
         {icon}
@@ -176,30 +176,30 @@ export default function RecordDrawer({
       <Dialog.Portal>
         <Dialog.Overlay
           className="fixed inset-0 z-40 cursor-pointer border-0 p-0 backdrop-blur-[2px]"
-          style={{ background: 'rgba(17,24,39,0.42)' }}
+          style={{ background: 'rgba(11,18,32,0.55)' }}
         />
         <Dialog.Content
           ref={panelRef}
           aria-describedby={undefined}
           aria-label={record ? `${record.name} profile` : 'Pharmacist profile'}
-          className="fixed bottom-0 left-0 right-0 top-auto z-50 flex max-h-[90dvh] flex-col overflow-y-auto rounded-t-3xl border-t pb-[env(safe-area-inset-bottom,0px)] shadow-2xl focus:outline-none sm:bottom-0 sm:left-auto sm:right-0 sm:top-0 sm:h-dvh sm:max-h-none sm:w-[460px] sm:rounded-none sm:border-l sm:border-t-0"
+          className="fixed bottom-0 left-0 right-0 top-auto z-50 flex max-h-[92dvh] flex-col overflow-y-auto rounded-t-[24px] border-t pb-[env(safe-area-inset-bottom,0px)] shadow-2xl focus:outline-none sm:bottom-0 sm:left-auto sm:right-0 sm:top-0 sm:h-dvh sm:max-h-none sm:w-[480px] sm:rounded-none sm:border-l sm:border-t-0"
           style={{ background: 'var(--t-bg)', borderColor: 'var(--t-border)' }}
         >
           <div
             className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full sm:hidden"
-            style={{ background: 'var(--t-border)' }}
+            style={{ background: 'var(--t-border-soft)' }}
             aria-hidden="true"
           />
           <div
             data-print-omit
             className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b px-4 py-3 backdrop-blur-xl sm:px-5"
             style={{
-              background: 'color-mix(in srgb, var(--t-bg) 90%, transparent)',
+              background: 'color-mix(in srgb, var(--t-bg) 88%, transparent)',
               borderColor: 'var(--t-border)',
             }}
           >
             <Dialog.Title asChild>
-              <span className="truncate text-sm font-semibold text-[var(--t-ink)]">
+              <span className="font-display text-sm font-semibold text-[var(--t-ink)]">
                 {loading ? 'Loading profile…' : err ? err.heading : 'Pharmacist profile'}
               </span>
             </Dialog.Title>
@@ -207,86 +207,111 @@ export default function RecordDrawer({
               <button
                 type="button"
                 aria-label="Close"
-                className="flex h-9 w-9 items-center justify-center rounded-full border-none bg-transparent text-[var(--t-muted)] transition-colors hover:bg-[var(--t-surface)] hover:text-[var(--t-ink)]"
+                className="grid h-9 w-9 place-items-center rounded-lg border-none bg-transparent text-[var(--t-muted)] transition-colors hover:bg-[var(--t-surface)] hover:text-[var(--t-ink)]"
               >
                 <XIcon size={18} />
               </button>
             </Dialog.Close>
           </div>
 
-          <div className="flex-1 space-y-4 p-4 sm:p-5">
+          <div className="flex-1 space-y-5 p-4 sm:p-5">
             {loading ? (
-              <div className="space-y-3.5 py-4" aria-busy="true">
+              <div className="card space-y-3.5 p-4" aria-busy="true">
                 {SKELETON_WIDTHS.map((w, i) => (
-                  <div key={i} className="skeleton h-4 animate-pulse" style={{ width: `${w}%` }} />
+                  <div key={i} className="skeleton h-4" style={{ width: `${w}%` }} />
                 ))}
               </div>
             ) : err ? (
-              <div className="flex flex-col items-center gap-2 px-4 py-12 text-center">
+              <div className="card flex flex-col items-center gap-2 px-4 py-12 text-center">
                 <span
-                  className="h-10 w-10 rounded-full"
-                  style={{ background: 'rgba(239,68,68,0.14)' }}
+                  className="grid h-11 w-11 place-items-center rounded-full"
+                  style={{ background: 'var(--t-danger-soft)' }}
                   aria-hidden="true"
-                />
-                <p className="text-sm font-semibold text-[var(--t-ink)]">{err.message}</p>
+                >
+                  <span className="h-2 w-2 rounded-full" style={{ background: 'var(--t-danger)' }} />
+                </span>
+                <p className="font-display text-sm font-semibold text-[var(--t-ink)]">{err.message}</p>
               </div>
             ) : record ? (
               <>
-                <div className="card-flat overflow-hidden">
-                  <div className="flex items-start gap-4 p-4" style={{ background: 'var(--t-surface-2)' }}>
-                    <div
-                      className="relative shrink-0 overflow-hidden rounded-xl border"
-                      style={{ width: 84, height: 104, borderColor: 'var(--t-border)' }}
-                    >
-                      {!photoLoaded && !photoFailed && photoUrl ? (
-                        <div
-                          className="absolute inset-0 flex animate-pulse items-center justify-center bg-[var(--t-surface)]"
+                <div className="card overflow-hidden">
+                  <div
+                    className="relative h-20"
+                    style={{ background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 65%, #05603a 100%)' }}
+                    aria-hidden="true"
+                  >
+                    <div className="bg-grid absolute inset-0 opacity-30" />
+                  </div>
+                  <div className="px-4 pb-4">
+                    <div className="-mt-11 flex items-end justify-between gap-3">
+                      <div
+                        className="relative shrink-0 overflow-hidden rounded-2xl border-4 shadow-lg"
+                        style={{ width: 88, height: 108, borderColor: 'var(--t-card)', background: 'var(--t-surface)' }}
+                      >
+                        {!photoLoaded && !photoFailed && photoUrl ? (
+                          <div
+                            className="absolute inset-0 flex animate-pulse items-center justify-center"
+                            style={{ background: 'var(--t-surface)' }}
+                            aria-hidden="true"
+                          >
+                            <span className="text-base font-bold" style={{ color: 'var(--t-faint)' }}>
+                              {initials(record.name)}
+                            </span>
+                          </div>
+                        ) : null}
+                        {photoUrl && !photoFailed ? (
+                          <img
+                            src={photoUrl}
+                            alt={`${record.name}'s photo`}
+                            decoding="async"
+                            onError={() => setPhotoFailed(true)}
+                            onLoad={() => setPhotoLoaded(true)}
+                            className={`relative h-full w-full object-cover ${photoLoaded ? '' : 'opacity-0'}`}
+                          />
+                        ) : (
+                          <div
+                            className="flex h-full w-full items-center justify-center"
+                            style={{ background: 'var(--t-surface)' }}
+                            aria-hidden="true"
+                          >
+                            <span className="text-lg font-bold" style={{ color: 'var(--t-faint)' }}>
+                              {initials(record.name)}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                      <span
+                        className="mb-1 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[0.6875rem] font-semibold"
+                        style={{
+                          background: record.status === 'Active' ? 'var(--t-primary-soft)' : 'var(--t-danger-soft)',
+                          borderColor: record.status === 'Active' ? 'var(--t-primary-border)' : 'var(--t-danger-border)',
+                          color: 'var(--t-ink)',
+                        }}
+                      >
+                        <span
+                          className="h-1.5 w-1.5 shrink-0 rounded-full"
+                          style={{ background: record.status === 'Active' ? 'var(--t-primary)' : 'var(--t-danger)' }}
                           aria-hidden="true"
-                        >
-                          <span className="text-base font-bold" style={{ color: 'var(--t-faint)' }}>
-                            {initials(record.name)}
-                          </span>
-                        </div>
-                      ) : null}
-                      {photoUrl && !photoFailed ? (
-                        <img
-                          src={photoUrl}
-                          alt={`${record.name}'s photo`}
-                          decoding="async"
-                          onError={() => setPhotoFailed(true)}
-                          onLoad={() => setPhotoLoaded(true)}
-                          className={`relative h-full w-full object-cover ${photoLoaded ? '' : 'opacity-0'}`}
                         />
-                      ) : (
-                        <div
-                          className="flex h-full w-full items-center justify-center bg-[var(--t-surface)]"
-                          aria-hidden="true"
-                        >
-                          <span className="text-lg font-bold" style={{ color: 'var(--t-faint)' }}>
-                            {initials(record.name)}
-                          </span>
-                        </div>
-                      )}
+                        {record.status || 'Unknown'}
+                      </span>
                     </div>
-                    <div className="min-w-0 flex-1">
+
+                    <div className="mt-3">
                       <p className="type-label">Registered pharmacist</p>
-                      <h2 className="mt-1 text-lg font-bold leading-tight text-[var(--t-ink)]">{record.name}</h2>
+                      <h2 className="mt-1 font-display text-xl font-bold leading-tight tracking-tight text-[var(--t-ink)]">
+                        {record.name}
+                      </h2>
                       <div className="mt-2.5 flex flex-wrap gap-1.5">
                         <span
-                          className="rounded-full px-2.5 py-1 font-mono text-[0.7rem] font-semibold tabular-nums"
-                          style={{
-                            background: 'color-mix(in srgb, #2563eb 12%, transparent)',
-                            color: 'var(--t-ink)',
-                          }}
+                          className="rounded-lg border px-2 py-1 font-mono text-[0.7rem] font-semibold tabular-nums text-[var(--t-ink)]"
+                          style={{ background: 'var(--t-info-soft)', borderColor: 'var(--t-info-border)' }}
                         >
                           RPC: {record.registration_number}
                         </span>
                         <span
-                          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.7rem] font-semibold"
-                          style={{
-                            background: `color-mix(in srgb, ${categoryColor(record.category)} 14%, transparent)`,
-                            color: 'var(--t-ink)',
-                          }}
+                          className="inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[0.7rem] font-semibold text-[var(--t-ink)]"
+                          style={{ background: 'var(--t-surface-2)', borderColor: 'var(--t-border)' }}
                         >
                           <span
                             className="h-1.5 w-1.5 shrink-0 rounded-full"
@@ -295,73 +320,62 @@ export default function RecordDrawer({
                           />
                           {record.category}
                         </span>
-                        <span
-                          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.7rem] font-semibold"
-                          style={{
-                            background: record.status === 'Active' ? 'rgba(0,204,102,0.15)' : 'rgba(239,68,68,0.12)',
-                            color: 'var(--t-ink)',
-                          }}
-                        >
-                          <span
-                            className="h-1.5 w-1.5 shrink-0 rounded-full"
-                            style={{ background: record.status === 'Active' ? '#00cc66' : '#ef4444' }}
-                            aria-hidden="true"
-                          />
-                          {record.status || 'Unknown'}
-                        </span>
                       </div>
                     </div>
-                  </div>
 
-                  <dl className="grid grid-cols-2 border-t" style={{ borderColor: 'var(--t-border)' }}>
-                    <div className="border-r px-4 py-3" style={{ borderColor: 'var(--t-border)' }}>
-                      <dt className="type-label">Serial</dt>
-                      <dd className="mt-1 text-sm font-semibold tabular-nums text-[var(--t-ink)]">
-                        #{record.serial_number ?? '—'}
-                      </dd>
-                    </div>
-                    <div className="px-4 py-3">
-                      <dt className="type-label">Valid till</dt>
-                      <dd className="mt-1 text-sm font-semibold tabular-nums text-[var(--t-ink)]">
-                        {record.validity_date || '—'}
-                      </dd>
-                    </div>
-                  </dl>
+                    <dl
+                      className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-xl border text-sm"
+                      style={{ borderColor: 'var(--t-border)', background: 'var(--t-border)' }}
+                    >
+                      <div className="px-3 py-2.5" style={{ background: 'var(--t-card)' }}>
+                        <dt className="type-label">Serial</dt>
+                        <dd className="mt-0.5 font-semibold tabular-nums text-[var(--t-ink)]">
+                          #{record.serial_number ?? '—'}
+                        </dd>
+                      </div>
+                      <div className="px-3 py-2.5" style={{ background: 'var(--t-card)' }}>
+                        <dt className="type-label">Valid till</dt>
+                        <dd className="mt-0.5 font-mono text-[0.8rem] font-semibold tabular-nums text-[var(--t-ink)]">
+                          {record.validity_date || '—'}
+                        </dd>
+                      </div>
+                    </dl>
 
-                  <dl className="flex flex-wrap gap-x-6 gap-y-2 border-t px-4 py-3 text-sm" style={{ borderColor: 'var(--t-border)' }}>
-                    <div className="flex items-center gap-1.5">
-                      <dt className="text-xs text-[var(--t-muted)]">Father:</dt>
-                      <dd className="font-medium text-[var(--t-ink-soft)]">{record.father_name || '—'}</dd>
-                    </div>
-                    {record.gender ? (
+                    <dl className="mt-3.5 flex flex-wrap gap-x-6 gap-y-2 text-[0.82rem]">
                       <div className="flex items-center gap-1.5">
-                        <dt className="text-xs text-[var(--t-muted)]">Gender:</dt>
-                        <dd className="font-medium text-[var(--t-ink-soft)]">{record.gender}</dd>
+                        <dt className="text-[var(--t-muted)]">Father:</dt>
+                        <dd className="font-medium text-[var(--t-ink)]">{record.father_name || '—'}</dd>
                       </div>
-                    ) : null}
-                  </dl>
+                      {record.gender ? (
+                        <div className="flex items-center gap-1.5">
+                          <dt className="text-[var(--t-muted)]">Gender:</dt>
+                          <dd className="font-medium text-[var(--t-ink)]">{record.gender}</dd>
+                        </div>
+                      ) : null}
+                    </dl>
+                  </div>
                 </div>
 
                 {record.education && record.education.length > 0 ? (
                   <div className="space-y-3">
-                    <SectionHeading icon={<GraduationCapIcon size={16} />}>Education</SectionHeading>
+                    <SectionHeading icon={<GraduationCapIcon size={15} />}>Education</SectionHeading>
                     <div className="space-y-2.5">
                       {record.education.map((edu, ei) => (
                         <div
                           key={ei}
-                          className="card-flat space-y-2 p-3.5"
-                          style={{ background: 'var(--t-surface-3)' }}
+                          className="rounded-xl border p-3.5"
+                          style={{ background: 'var(--t-surface-2)', borderColor: 'var(--t-border)' }}
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="type-label">Category</span>
                             <span
-                              className="rounded-full px-2 py-0.5 text-xs font-semibold text-[var(--t-ink)]"
-                              style={{ background: 'var(--t-surface)' }}
+                              className="rounded-md border px-2 py-0.5 text-[0.7rem] font-semibold text-[var(--t-ink)]"
+                              style={{ background: 'var(--t-card)', borderColor: 'var(--t-border)' }}
                             >
                               {edu.Category || '—'}
                             </span>
                           </div>
-                          <dl className="grid grid-cols-1 gap-1.5 text-[0.8rem]">
+                          <dl className="mt-2.5 grid grid-cols-1 gap-1.5 text-[0.8rem] leading-relaxed">
                             <div>
                               <dt className="inline text-[var(--t-muted)]">Board / University: </dt>
                               <dd className="inline font-medium text-[var(--t-ink-soft)]">
@@ -383,7 +397,7 @@ export default function RecordDrawer({
                             <div className="flex flex-wrap gap-x-4 gap-y-1">
                               <div>
                                 <dt className="inline text-[var(--t-muted)]">HT No: </dt>
-                                <dd className="inline font-medium tabular-nums text-[var(--t-ink-soft)]">
+                                <dd className="inline font-mono font-medium tabular-nums text-[var(--t-ink-soft)]">
                                   {edu['HT No'] || '—'}
                                 </dd>
                               </div>
@@ -413,8 +427,11 @@ export default function RecordDrawer({
                   record.work_experience['Pin code'],
                 ].some((v) => displayWork(v) !== '—') ? (
                   <div className="space-y-3">
-                    <SectionHeading icon={<BriefcaseIcon size={16} />}>Work experience</SectionHeading>
-                    <div className="card-flat p-3.5" style={{ background: 'var(--t-surface-3)' }}>
+                    <SectionHeading icon={<BriefcaseIcon size={15} />}>Work experience</SectionHeading>
+                    <div
+                      className="rounded-xl border p-3.5"
+                      style={{ background: 'var(--t-surface-2)', borderColor: 'var(--t-border)' }}
+                    >
                       <dl className="grid grid-cols-1 gap-2.5 text-[0.8rem]">
                         <div>
                           <dt className="type-label">Address</dt>
@@ -438,7 +455,7 @@ export default function RecordDrawer({
                         </div>
                         <div>
                           <dt className="type-label">Pin code</dt>
-                          <dd className="mt-0.5 text-[var(--t-ink-soft)]">
+                          <dd className="mt-0.5 font-mono tabular-nums text-[var(--t-ink-soft)]">
                             {displayWork(record.work_experience['Pin code'])}
                           </dd>
                         </div>

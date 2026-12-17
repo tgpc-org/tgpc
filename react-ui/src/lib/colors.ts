@@ -19,9 +19,9 @@ export const TGPC = {
 
 export const CATEGORY_COLORS: Record<Category, string> = {
   BPharm: '#2563eb',
-  DPharm: '#00cc66',
-  MPharm: '#111827',
-  PharmD: '#ef4444',
-  QC: '#00b359',
-  QP: '#9ca3af',
+  DPharm: '#067647',
+  MPharm: '#6941c6',
+  PharmD: '#c11574',
+  QC: '#dc6803',
+  QP: '#64748b',
 };

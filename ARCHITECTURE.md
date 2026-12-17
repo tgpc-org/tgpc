@@ -76,10 +76,11 @@ tgpc/
 │   └── optimize_images.py          # Batch data/img/ → WebP q85, passport 413x531 resize
 ├── react-ui/                       # Production frontend: React client + API Worker
 │   ├── index.html                  # Vite HTML shell (inline theme bootstrap in public/mode-init.js)
+│   ├── public/fonts/               # Self-hosted Inter / Inter Tight / Geist Mono latin subsets (OFL)
 │   ├── src/
 │   │   ├── main.tsx                # React root mount
 │   │   ├── App.tsx                 # Shell: header, route outlet, footer
-│   │   ├── app.css                 # Global stylesheet (Tailwind v4 entry, --t-* theme tokens + component classes)
+│   │   ├── app.css                 # Tailwind v4 entry, @font-face, --t-* tokens + component classes
 │   │   ├── pages/
 │   │   │   ├── Registry.tsx        # Search page (URL-mirrored query state, drawer, exports)
 │   │   │   ├── Notices.tsx         # Council notices (client-searched)
@@ -96,7 +97,6 @@ tgpc/
 │   │       ├── dates.ts            # Shared MONTHS table + DD-Mon-YYYY parse/format helpers
 │   │       ├── dispatchNames.ts    # Dispatch file-name validation shared with the worker
 │   │       ├── exporters.ts        # PDF (jsPDF) + CSV export with formula-injection guard
-│   │       ├── fitToViewport.ts    # availableHeight() list sizing above the fixed footer
 │   │       ├── freshness.ts        # last-sync freshness helpers for the stats strip
 │   │       ├── useStats.ts         # Shared /api/stats snapshot polled once for shell + search
 │   │       ├── searchLimits.ts     # MAX_SEARCH_RESULTS cap + isTruncated() hint
@@ -740,10 +740,10 @@ retry block instead of "No results" when the request itself failed —
 
 ### Key Features
 
-- **Shell** — sticky header (brand lockup · live status pill · theme toggle), a single horizontally scrollable stats strip (total + 6 category tiles + last-sync/active/inactive meta), and a primary tab nav with a measured green slider. Footer is in-flow on phones and fixed on `sm+`, so lists are sized to the footer by the shared `fitToViewport` helper instead of hardcoded `100vh - Npx` offsets
-- **Stats strip** — total + per-category counts from the Supabase stats RPC via `/api/stats`, cached in localStorage. `/api/stats` is also edge-cached for 120 s (one pair of Postgres reads per PoP per window, however many tabs are open) — the limiter still runs before the cache, so a HIT costs the caller one unit of its per-IP budget
+- **Shell** — sticky translucent header (vector brand mark · nav tabs · live status pill · theme toggle), in-flow page footer with disclaimer/copyright, and a centred hero with a command-bar search field (`/` focuses it). The registry overview lives on the Search page and collapses to a summary bar once results are shown
+- **Registry overview** — featured total, active/inactive progress cards, last-sync card and a proportional category bar with a clickable legend, all fed by the Supabase stats RPC via `/api/stats` and polled once for the shell + search page. `/api/stats` is also edge-cached for 120 s (one pair of Postgres reads per PoP per window, however many tabs are open) — the limiter still runs before the cache, so a HIT costs the caller one unit of its per-IP budget
 - **Freshness** — stats + last-sync polled every 60s from `/api/stats` instead of a Supabase Realtime channel (the channel needed the anon database key the browser no longer holds)
-- **Search** — server-side search through `/api/search` (min 3 chars, debounced 300ms) → `search_pharmacists` RPC (capped at `MAX_SEARCH_RESULTS` — 200 rows per query), ranked by prefix priority then numeric. Result refiners and category chips (RPC/name/father/gender/category/status/valid-till) go through `/api/refine`, which re-validates every filter server-side and returns one capped, allowlisted result set; results render in a single scrollable list sized by `fitToViewport` (`content-visibility: auto` on rows), with sortable headers (RPC / name / category / valid-till / status, `aria-sort`-tracked) that fall back to the server's relevance rank. When a result set comes back full, the header says so and asks for a narrower query — `isTruncated()` in `src/lib/searchLimits.ts` drives that hint, and the shared limit module fails if any query path drops its limit or asks for more than the cap
+- **Search** — server-side search through `/api/search` (min 3 chars, debounced 300ms) → `search_pharmacists` RPC (capped at `MAX_SEARCH_RESULTS` — 200 rows per query), ranked by prefix priority then numeric. Result refiners and category chips (RPC/name/father/gender/category/status/valid-till) go through `/api/refine`, which re-validates every filter server-side and returns one capped, allowlisted result set; results render in a sticky-header table (desktop) or card list (mobile) with `content-visibility: auto` on rows, with sortable headers (RPC / name / category / valid-till / status, `aria-sort`-tracked) that fall back to the server's relevance rank. When a result set comes back full, the header says so and asks for a narrower query — `isTruncated()` in `src/lib/searchLimits.ts` drives that hint, and the shared limit module fails if any query path drops its limit or asks for more than the cap
 - **Shareable state** — the search query, refiners and sort order are mirrored to the URL (`src/lib/query.ts`), so a link, a refresh and back/forward all restore the same result set
 - **Export** — PDF via jsPDF + jspdf-autotable; CSV via Blob download with formula-injection guard
 
@@ -761,7 +761,7 @@ The 200-row ceiling is enforced in **two** places: the client cap in `searchLimi
 - **Admin contacts lookup** — `/api/admin/contacts?reg=` returns base record + DG contact details only to a valid session (same cookie + rate limit); single SQL join via the management API (account PAT), reg allowlisted before interpolation, PII excluded from logs (reg-number audit line only); the `/admin` CONTACTS tab renders it, never cached (`no-store`)
 - **Responsive** — one component tree, CSS toggles between table and cards at 768px
 - **Connection status** — status pill (Busy/Live/Offline) with live clock
-- **Design** — TGPC brand palette only, machine-enforced by `npm run check:colors`
+- **Design** — slate + emerald token system with TGPC green brand accent, self-hosted Inter / Inter Tight / Geist Mono variable fonts, machine-enforced by `npm run check:colors` and documented in `react-ui/BrandColors.md` + `DESIGN.md` §3.1
 
 ---
 
@@ -880,7 +880,7 @@ handler is exercised exactly as it ships.
 
 **E2E tests:** `react-ui/tests/e2e/` (Playwright, desktop + Pixel 5 projects,
 against the Vite dev server whose `/api/*` proxy serves the live read API):
-shell/stats strip, search + URL roundtrip, a two-character query explanation,
+shell/registry overview, search + URL roundtrip, a two-character query explanation,
 category chip, column sorting, profile drawer with photo, back-button restore,
 notices with working PDF links and a shareable year filter, the dispatch
 listing, the locked admin gate (renders locked; rejects a wrong key), unknown-

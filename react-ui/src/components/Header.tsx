@@ -1,7 +1,6 @@
 /**
- * Site header: compact sticky bar with the tri-colour wordmark, primary
- * navigation pills, a slim Live / freshness status badge and the theme toggle.
- * Registry statistics live on the Search page.
+ * Site header: sticky translucent top bar with brand mark, primary navigation
+ * tabs, a compact Live / freshness indicator and the theme toggle.
  */
 import { useEffect, useState } from 'react';
 import { MoonIcon, SunIcon } from '@phosphor-icons/react';
@@ -16,15 +15,29 @@ const NAV: { label: string; route: Route; key: string }[] = [
   { label: 'Dispatch List', route: 'dispatch', key: 'dispatch' },
 ];
 
-const STATUS_CONFIG: Record<ConnectionStatus, { bg: string; border: string; dot: string }> = {
-  Live: { bg: 'rgba(0,204,102,0.09)', border: 'rgba(0,204,102,0.35)', dot: '#00cc66' },
-  Busy: { bg: 'rgba(239,68,68,0.07)', border: 'rgba(239,68,68,0.32)', dot: '#ef4444' },
-  Offline: { bg: 'rgba(239,68,68,0.07)', border: 'rgba(239,68,68,0.32)', dot: '#ef4444' },
+const STATUS_CONFIG: Record<ConnectionStatus, { bg: string; dot: string }> = {
+  Live: { bg: 'rgba(6,118,71,0.1)', dot: '#067647' },
+  Busy: { bg: 'rgba(217,45,32,0.08)', dot: '#d92d20' },
+  Offline: { bg: 'rgba(217,45,32,0.08)', dot: '#d92d20' },
 };
 
 function initialMode(): 'light' | 'dark' {
   // /mode-init.js has already applied the class before first paint.
   return document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+}
+
+function BrandMark() {
+  return (
+    <span
+      className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] shadow-sm"
+      style={{ background: 'linear-gradient(135deg, #00cc66 0%, #067647 100%)' }}
+      aria-hidden="true"
+    >
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+        <path d="M7 2h4v5h5v4h-5v5H7v-5H2V7h5V2Z" fill="#ffffff" />
+      </svg>
+    </span>
+  );
 }
 
 export default function Header({ snapshot }: { snapshot: RegistrySnapshot }) {
@@ -41,15 +54,16 @@ export default function Header({ snapshot }: { snapshot: RegistrySnapshot }) {
       /* private mode */
     }
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', mode === 'dark' ? '#111827' : '#00cc66');
+    if (meta) meta.setAttribute('content', mode === 'dark' ? '#0b1220' : '#f8fafc');
   }, [mode]);
 
   const { status, lastSyncIso, freshness } = snapshot;
   const statusConfig = STATUS_CONFIG[status];
   const stale = freshness.state === 'stale';
-  const statusDot = stale ? '#ef4444' : statusConfig.dot;
+  const statusDot = stale ? '#d92d20' : statusConfig.dot;
   const freshnessText = lastSyncIso ? freshness.label || 'just now' : '';
   const lastSyncTitle = lastSyncIso ? `Last sync: ${formatIstTimestamp(lastSyncIso)}` : 'Waiting for registry status';
+  const statusBg = stale ? 'rgba(217,45,32,0.08)' : statusConfig.bg;
 
   const activeKey =
     route === 'registry' ? 'search' : route === 'notices' ? 'notice' : route === 'dispatch' ? 'dispatch' : '';
@@ -58,86 +72,104 @@ export default function Header({ snapshot }: { snapshot: RegistrySnapshot }) {
     <header
       className="sticky top-0 z-50 border-b backdrop-blur-xl"
       style={{
-        background: 'color-mix(in srgb, var(--t-bg) 88%, transparent)',
+        background: 'color-mix(in srgb, var(--t-bg) 82%, transparent)',
         borderColor: 'var(--t-border)',
       }}
     >
       <div className="container-page">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-0 py-2 md:h-16 md:flex-nowrap md:py-0">
-          <Link
-            href={ROUTE_HREF.registry}
-            className="flex shrink-0 items-center gap-2.5 rounded-lg no-underline"
-            title="TGPC RPh Index — home"
-          >
-            <span
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-[0.8rem] font-black leading-none"
-              style={{ background: '#00cc66', color: '#111827' }}
-              aria-hidden="true"
+        <div className="flex flex-wrap items-center gap-x-4 md:h-16 md:flex-nowrap md:py-0">
+          <div className="flex h-14 min-w-0 flex-1 items-center justify-between gap-3 md:flex-none md:justify-start">
+            <Link
+              href={ROUTE_HREF.registry}
+              className="flex shrink-0 items-center gap-2.5 rounded-lg no-underline"
+              title="TGPC RPh Index — home"
             >
-              Rx
-            </span>
-            <span className="flex flex-col leading-none">
-              <span className="text-[1.15rem] font-bold tracking-tight" style={{ whiteSpace: 'nowrap' }}>
-                <span style={{ color: '#00cc66' }}>TGPC</span>{' '}
-                <span style={{ color: '#ef4444' }}>RPh</span>{' '}
-                <span style={{ color: '#9ca3af' }}>Index</span>
+              <BrandMark />
+              <span className="flex min-w-0 flex-col leading-none">
+                <span className="font-display text-[1.06rem] font-bold tracking-tight text-[var(--t-ink)]">
+                  TGPC <span className="font-medium text-[var(--t-muted)]">RPh Index</span>
+                </span>
+                <span className="mt-0.5 hidden text-[0.625rem] font-semibold uppercase tracking-[0.12em] text-[var(--t-muted)] sm:block">
+                  Pharmacist registry
+                </span>
               </span>
-              <span className="mt-0.5 hidden text-[0.65rem] font-medium tracking-wide text-[var(--t-muted)] sm:block">
-                Open-source pharmacist registry
+            </Link>
+
+            {/* Mobile status + theme controls stay on the brand row */}
+            <div className="flex shrink-0 items-center gap-2 md:hidden">
+              <span
+                className="inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-[0.7rem] font-bold uppercase tracking-wide"
+                style={{ background: statusBg, color: 'var(--t-ink)' }}
+                title={lastSyncTitle}
+              >
+                <span
+                  className="h-1.5 w-1.5 shrink-0 rounded-full"
+                  style={{ background: statusDot }}
+                  aria-hidden="true"
+                />
+                {status}
               </span>
-            </span>
-          </Link>
+              <button
+                type="button"
+                onClick={() => setMode(mode === 'dark' ? 'light' : 'dark')}
+                aria-pressed={mode === 'dark'}
+                aria-label="Toggle day and night mode"
+                title={mode === 'dark' ? 'Switch to day mode' : 'Switch to night mode'}
+                className="icon-btn"
+              >
+                {mode === 'dark' ? <SunIcon size={17} /> : <MoonIcon size={17} />}
+              </button>
+            </div>
+          </div>
 
           {/* Primary navigation */}
           <nav
             aria-label="Primary"
-            className="order-3 -mx-4 flex w-[calc(100%+2rem)] items-center gap-1 overflow-x-auto border-t px-4 py-1.5 md:order-none md:mx-0 md:flex-1 md:justify-center md:border-t-0 md:px-0 md:py-0"
+            className="order-3 -mx-4 flex w-[calc(100%+2rem)] items-center gap-1 overflow-x-auto border-t px-4 py-1.5 md:order-none md:mx-0 md:w-auto md:flex-1 md:border-t-0 md:px-0 md:py-0"
             style={{ borderColor: 'var(--t-border)', scrollbarWidth: 'none' }}
           >
-            <div
-              className="flex items-center gap-1 rounded-full border p-1"
-              style={{ borderColor: 'var(--t-border)', background: 'var(--t-surface-2)' }}
-            >
-              {NAV.map((item) => {
-                const on = item.key === activeKey;
-                return (
-                  <Link
-                    key={item.key}
-                    href={ROUTE_HREF[item.route]}
-                    data-tab={item.key}
-                    aria-current={on ? 'page' : undefined}
-                    className="nav-pill"
-                  >
-                    {item.label}
-                  </Link>
-                );
-              })}
-            </div>
+            {NAV.map((item) => {
+              const on = item.key === activeKey;
+              return (
+                <Link
+                  key={item.key}
+                  href={ROUTE_HREF[item.route]}
+                  data-tab={item.key}
+                  aria-current={on ? 'page' : undefined}
+                  className="nav-tab"
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
           </nav>
 
-          <div className="ml-auto flex shrink-0 items-center gap-2 md:ml-0">
+          <div className="hidden shrink-0 items-center gap-2 md:flex">
             <span
-              className="inline-flex h-9 items-center gap-1.5 rounded-full border px-2.5 text-[0.7rem] font-semibold"
-              style={{
-                background: statusConfig.bg,
-                borderColor: statusConfig.border,
-                color: 'var(--t-ink)',
-              }}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[0.7rem] font-semibold tracking-wide text-[var(--t-ink)]"
+              style={{ background: statusBg }}
               title={lastSyncTitle}
             >
               <span
-                className="h-1.5 w-1.5 shrink-0 rounded-full"
-                style={{ background: statusDot }}
+                className="relative flex h-1.5 w-1.5 shrink-0"
                 aria-hidden="true"
-              />
+              >
+                <span
+                  className="absolute inline-flex h-full w-full rounded-full opacity-60"
+                  style={{ background: statusDot }}
+                />
+                <span
+                  className="relative inline-flex h-1.5 w-1.5 rounded-full"
+                  style={{ background: statusDot }}
+                />
+              </span>
               {status}
               {freshnessText ? (
                 <span
-                  className="hidden items-center gap-1 font-normal sm:inline-flex"
-                  style={{ color: 'var(--t-ink-soft)' }}
+                  className="font-normal"
+                  style={{ color: 'var(--t-muted)' }}
                 >
-                  <span aria-hidden="true">·</span>
-                  <span className="tabular-nums">{freshnessText}</span>
+                  · <span className="tabular-nums">{freshnessText}</span>
                 </span>
               ) : null}
             </span>

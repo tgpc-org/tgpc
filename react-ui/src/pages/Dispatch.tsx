@@ -1,5 +1,5 @@
 /**
- * Dispatch list: visible page header, search, year pills with counts, PDF cards
+ * Dispatch list: visible page header, search, year tabs with counts, PDF cards
  * in a responsive grid, stale-listing notice, loading/error states. Year and
  * search mirror to the URL (`?year=&q=`) like Notices.
  */
@@ -92,14 +92,15 @@ export default function Dispatch() {
   const countLabel = loading ? 'Loading…' : `${filtered.length.toLocaleString('en-IN')} file${filtered.length === 1 ? '' : 's'}`;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6 sm:space-y-8">
       <PageHeader
+        eyebrow="Council archive"
         title="Dispatch list"
         description="Per-date dispatch-list PDFs published by the council, grouped by year."
         meta={countLabel}
       />
 
-      <div className="card space-y-3 p-3 sm:p-4">
+      <div className="card space-y-3.5 p-3.5 sm:p-4">
         <SearchField
           id="dispatch-search"
           value={query}
@@ -111,9 +112,11 @@ export default function Dispatch() {
       </div>
 
       {loading ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4" aria-busy="true">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4" aria-busy="true">
           {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="card h-24 animate-pulse" />
+            <div key={i} className="card h-24 p-4">
+              <div className="skeleton h-full w-full" />
+            </div>
           ))}
         </div>
       ) : error ? (
@@ -132,7 +135,7 @@ export default function Dispatch() {
           }
           action={
             query.trim() ? (
-              <button type="button" onClick={() => setQuery('')} className="btn btn-success-soft">
+              <button type="button" onClick={() => setQuery('')} className="btn btn-primary">
                 Clear search
               </button>
             ) : undefined
@@ -143,17 +146,17 @@ export default function Dispatch() {
           {anyStale ? (
             <p
               role="status"
-              className="rounded-xl border px-3.5 py-2.5 text-xs font-medium"
+              className="rounded-xl border px-4 py-3 text-xs font-medium"
               style={{
-                background: 'rgba(239,68,68,0.08)',
-                borderColor: 'rgba(239,68,68,0.25)',
+                background: 'var(--t-danger-soft)',
+                borderColor: 'var(--t-danger-border)',
                 color: 'var(--t-ink)',
               }}
             >
               Showing the last known dispatch listing — the archive is not answering right now.
             </p>
           ) : null}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+          <div className="animate-fade-up grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
             {shown.map((f) => (
               <a
                 key={f.name}
@@ -162,30 +165,31 @@ export default function Dispatch() {
                 rel="noopener"
                 aria-label={`Dispatch List ${fmt(f)} PDF${f.size ? `, ${kb(f.size)}` : ''} — opens in a new tab`}
                 title="Opens in a new tab"
-                className="card group flex items-start gap-3 p-4 no-underline transition-colors hover:border-[#00cc66] hover:bg-[var(--t-hover)]"
+                className="card group flex items-start gap-3.5 p-4 no-underline transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--t-primary)] hover:shadow-[var(--t-shadow-lg)]"
               >
                 <span
-                  className="grid h-10 w-10 shrink-0 place-items-center rounded-xl"
-                  style={{ background: 'rgba(239,68,68,0.1)' }}
+                  className="grid h-11 w-11 shrink-0 place-items-center rounded-xl"
+                  style={{ background: 'var(--t-danger-soft)', color: 'var(--t-danger)' }}
                 >
                   <img src="/pdf.svg" alt="" width={22} height={22} className="block" />
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-2">
                     <div className="type-label">Dispatch List</div>
-                    <ArrowUpRightIcon
-                      size={14}
-                      className="shrink-0 text-[var(--t-faint)] transition-colors group-hover:text-[var(--t-ink)]"
+                    <span
+                      className="grid h-6 w-6 shrink-0 place-items-center rounded-full transition-colors group-hover:bg-[var(--t-surface)]"
                       aria-hidden="true"
-                    />
+                    >
+                      <ArrowUpRightIcon size={14} className="text-[var(--t-faint)] group-hover:text-[var(--t-ink)]" />
+                    </span>
                   </div>
-                  <div className="mt-1 truncate text-[0.9rem] font-semibold text-[var(--t-ink)]">{fmt(f)}</div>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-[var(--t-muted)]">
+                  <div className="mt-1 font-display text-[0.95rem] font-semibold text-[var(--t-ink)]">{fmt(f)}</div>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[0.72rem] text-[var(--t-muted)]">
                     <span>PDF{f.size ? ` · ${kb(f.size)}` : ''}</span>
                     {f.stale ? (
                       <span
-                        className="inline-block rounded-full px-1.5 py-0.5 text-[0.65rem] font-semibold"
-                        style={{ background: 'rgba(239,68,68,0.12)', color: 'var(--t-ink)' }}
+                        className="inline-block rounded-full border px-1.5 py-0.5 text-[0.65rem] font-semibold text-[var(--t-ink)]"
+                        style={{ background: 'var(--t-danger-soft)', borderColor: 'var(--t-danger-border)' }}
                       >
                         may be stale
                       </span>
@@ -197,14 +201,17 @@ export default function Dispatch() {
           </div>
 
           {remaining > 0 ? (
-            <div className="flex justify-center pt-1">
+            <div className="flex flex-col items-center gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => setVisible((v) => v + PAGE_SIZE)}
-                className="btn btn-soft px-5"
+                className="btn btn-outline px-5"
               >
-                Load more · {remaining.toLocaleString('en-IN')} remaining
+                Load more
               </button>
+              <span className="text-xs tabular-nums text-[var(--t-muted)]">
+                {remaining.toLocaleString('en-IN')} more files available
+              </span>
             </div>
           ) : null}
         </>

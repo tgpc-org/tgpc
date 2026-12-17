@@ -39,12 +39,7 @@ export default function ExportButtons({ ctx }: { ctx: ExportContext }) {
           {error}
         </span>
       )}
-      <button
-        type="button"
-        onClick={onCsv}
-        disabled={empty || busy}
-        className="btn btn-success-soft"
-      >
+      <button type="button" onClick={onCsv} disabled={empty || busy} className="btn btn-outline">
         <DownloadSimpleIcon size={15} aria-hidden="true" />
         Export CSV
       </button>
@@ -53,7 +48,7 @@ export default function ExportButtons({ ctx }: { ctx: ExportContext }) {
         onClick={() => void onPdf()}
         disabled={empty || busy}
         aria-busy={busy}
-        className="btn btn-danger-soft"
+        className="btn btn-outline"
       >
         <FilePdfIcon size={15} aria-hidden="true" />
         {busy ? 'Preparing…' : 'Export PDF'}

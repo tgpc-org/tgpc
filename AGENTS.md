@@ -9,35 +9,31 @@ pharmacist registry. React 19 + Tailwind v4 client and a TypeScript Worker API
 (`react-ui/`), Python scraping/enrichment pipeline (`tgpc/`). Pushes to `main`
 auto-deploy to Cloudflare Pages (`tgpc.pages.dev`).
 
-## MANDATORY: Brand Colors
+## MANDATORY: Design Tokens & Colours
 
-Every screen, component, export, and new UI code MUST use only the in-house TGPC
-colors. Do not invent or hardcode any new hex values.
+Every screen, component, export and new UI code MUST use the approved palette
+and semantic tokens in `react-ui/BrandColors.md`. Do not invent new hex values.
 
-| Token | Hex | Usage |
-|---|---|---|
-| tgpc green | `#00cc66` | Primary, active states |
-| tgpc red | `#ef4444` | Destructive, inactive |
-| tgpc grey | `#9ca3af` | Secondary text ("Index") |
-| tgpc blue | `#2563eb` | Links, RPC numbers |
-
-Supporting neutrals: `#111827` text, `#6b7280` muted, `#e5e7eb` border,
-`#f4f4f5` rows, `#ffffff` bg, `#00b359` green-dark, `#f3f4f6`/`#f8f9fa`/
-`#f9fafb` surfaces, `#374151` soft ink, `#d1d5db` soft border. Brand
-red/green may also appear as alpha tints: `rgba(239,68,68,a)` /
-`rgba(0,204,102,a)`.
+- **Brand accent:** TGPC green `#00cc66` (logo mark, accents) and `#00b359`.
+- **Primary UI:** emerald `#067647` (light) / `#34d399` (dark) via
+  `var(--t-primary)`; white on `#067647` passes AA, white on `#00cc66` does not.
+- **Neutrals:** slate scale (`#f8fafc` … `#0f172a`) plus dark page `#0b1220`,
+  mapped to `--t-bg`, `--t-card`, `--t-surface`, `--t-border`, `--t-ink`,
+  `--t-muted`, `--t-link`.
+- **Danger/info:** `#d92d20`/`#b42318` and `#175cd3`/`#84adff`; soft tints via
+  tokens.
+- **Data categories:** `CATEGORY_COLORS` in `react-ui/src/lib/colors.ts`
+  (blue, emerald, violet, rose, amber, slate); always pair a coloured dot with
+  ink/muted text.
 
 **Rules:**
-- Prefer the `TGPC` export from `react-ui/src/lib/colors.ts` (`TGPC.green`, etc.).
-- Do NOT use off-brand colors such as `#dc2626` or `#16a34a`.
-- Contrast rule: brand hues are **fills, tints, dots and borders**; small text
-  uses the ink/muted tokens (brand green/red/grey fail WCAG AA as small text,
-  and white-on-brand fills fails too). Full table:
-  `react-ui/BrandColors.md` → "Contrast-Safe Usage".
-- Full details: `react-ui/BrandColors.md` (single source of truth).
+- Prefer semantic `--t-*` tokens (`var(--t-ink)`, `var(--t-primary)`, etc.) and
+  the component classes in `react-ui/src/app.css`.
+- Small text uses ink/muted tokens; brand hues remain fills, tints, dots and
+  borders. Full guidance: `react-ui/BrandColors.md` (single source of truth).
 - Enforced by `cd react-ui && npm run check:colors` — must stay at 0 offenders.
-- Exception: `CATEGORY_COLORS` in `react-ui/src/lib/colors.ts` are brand-derived
-  data-visualization hues (already on-palette).
+- Fonts are self-hosted latin variable subsets in `react-ui/public/fonts/`
+  (Inter, Inter Tight, Geist Mono; SIL OFL).
 
 ## Commands
 
