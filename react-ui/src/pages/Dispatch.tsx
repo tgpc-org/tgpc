@@ -92,7 +92,7 @@ export default function Dispatch() {
   const countLabel = loading ? 'Loading…' : `${filtered.length.toLocaleString('en-IN')} file${filtered.length === 1 ? '' : 's'}`;
 
   return (
-    <div className="space-y-6 sm:space-y-8">
+    <div className="flex h-full min-h-0 flex-col gap-3 sm:gap-4">
       <PageHeader
         eyebrow="Council archive"
         title="Dispatch list"
@@ -100,7 +100,7 @@ export default function Dispatch() {
         meta={countLabel}
       />
 
-      <div className="card space-y-3.5 p-3.5 sm:p-4">
+      <div className="card shrink-0 space-y-3.5 p-3.5 sm:p-4">
         <SearchField
           id="dispatch-search"
           value={query}
@@ -112,20 +112,25 @@ export default function Dispatch() {
       </div>
 
       {loading ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4" aria-busy="true">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="card h-24 p-4">
-              <div className="skeleton h-full w-full" />
-            </div>
-          ))}
+        <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4" aria-busy="true">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div key={i} className="card h-24 p-4">
+                <div className="skeleton h-full w-full" />
+              </div>
+            ))}
+          </div>
         </div>
       ) : error ? (
-        <LoadError
-          failure={error}
-          subject="Dispatch list"
-          onRetry={() => setAttempt((n) => n + 1)}
-        />
+        <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
+          <LoadError
+            failure={error}
+            subject="Dispatch list"
+            onRetry={() => setAttempt((n) => n + 1)}
+          />
+        </div>
       ) : filtered.length === 0 ? (
+        <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
         <EmptyState
           title={query.trim() ? `No files match “${query.trim()}”` : 'No dispatch files for this year'}
           detail={
@@ -141,8 +146,9 @@ export default function Dispatch() {
             ) : undefined
           }
         />
+        </div>
       ) : (
-        <>
+        <div className="-mx-1 min-h-0 flex-1 space-y-3 overflow-y-auto px-1 pb-1">
           {anyStale ? (
             <p
               role="status"
@@ -214,7 +220,7 @@ export default function Dispatch() {
               </span>
             </div>
           ) : null}
-        </>
+        </div>
       )}
     </div>
   );

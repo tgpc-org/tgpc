@@ -1,6 +1,6 @@
 # CLAUDE.md — entry point for Claude Code
 
-TGPC RPh Index: public search portal for the Telangana State Pharmacy Council
+TGPC RPh Index: public search portal for the Telangana Pharmacy Council
 pharmacist registry — React frontend + TypeScript Worker API (`react-ui/`), Python pipeline (`tgpc/`),
 Supabase, Cloudflare Pages.
 

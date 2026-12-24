@@ -1,5 +1,21 @@
 [
   {
+    "id": 29,
+    "date": "2026-12-24",
+    "source": "Circular",
+    "title": "TGPC Circular RC No. 9127/2026 (24-12-2026) – Continuous Pharmacy Education (CPE) Training Programme (Refresher Course) on 02-01-2027",
+    "links": [
+      {
+        "label": "Circular",
+        "url": "/api/notice-file/20261224TGPCCircular9127CPETraining.jpeg"
+      },
+      {
+        "label": "Enrolment Form",
+        "url": "https://docs.google.com/forms/d/e/1FAIpQLSfuDYAT4YuiQKn8rk7ZtPqdmXtpppix4GVX21AapLhyimD1jw/viewform?usp=sharing&ouid=101239283192035051876"
+      }
+    ]
+  },
+  {
     "id": 28,
     "date": "2026-11-19",
     "source": "Circular",
@@ -299,7 +315,7 @@
     "id": 16,
     "date": "2023-12-15",
     "source": "Circular",
-    "title": "Telangana State Pharmacy Council Elections 2023 – Declaration of Results of Six Elected Candidates",
+    "title": "Telangana Pharmacy Council Elections 2023 – Declaration of Results of Six Elected Candidates",
     "links": [
       {
         "label": "Gazette",

@@ -1,6 +1,6 @@
 # TGPC RPh Index
 
-Unofficial, free search portal for the Telangana State Pharmacy Council (TGPC)
+Unofficial, free search portal for the Telangana Pharmacy Council (TGPC)
 pharmacist registry — **[tgpc.pages.dev](https://tgpc.pages.dev)**.
 
 The council publishes its register through a form-based lookup. This project

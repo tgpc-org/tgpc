@@ -113,7 +113,7 @@ export default function Notices() {
   const countLabel = loading ? 'Loading…' : `${filtered.length.toLocaleString('en-IN')} notice${filtered.length === 1 ? '' : 's'}`;
 
   return (
-    <div className="space-y-6 sm:space-y-8">
+    <div className="flex h-full min-h-0 flex-col gap-3 sm:gap-4">
       <PageHeader
         eyebrow="Council publications"
         title="Notices & circulars"
@@ -121,7 +121,7 @@ export default function Notices() {
         meta={countLabel}
       />
 
-      <div className="card space-y-3.5 p-3.5 sm:p-4">
+      <div className="card shrink-0 space-y-3.5 p-3.5 sm:p-4">
         <SearchField
           id="notice-search"
           value={query}
@@ -133,14 +133,19 @@ export default function Notices() {
       </div>
 
       {loading ? (
-        <div className="card space-y-4 p-5" aria-busy="true">
-          {SKELETON_WIDTHS.map((w, i) => (
-            <div key={i} className="skeleton h-4" style={{ width: `${w}%` }} />
-          ))}
+        <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
+          <div className="card space-y-4 p-5" aria-busy="true">
+            {SKELETON_WIDTHS.map((w, i) => (
+              <div key={i} className="skeleton h-4" style={{ width: `${w}%` }} />
+            ))}
+          </div>
         </div>
       ) : error ? (
-        <LoadError failure={error} subject="Notices" onRetry={() => setAttempt((n) => n + 1)} />
+        <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
+          <LoadError failure={error} subject="Notices" onRetry={() => setAttempt((n) => n + 1)} />
+        </div>
       ) : filtered.length === 0 ? (
+        <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
         <EmptyState
           title={query.trim() ? `No notices match “${query.trim()}”` : 'No notices for this year'}
           detail={
@@ -156,11 +161,12 @@ export default function Notices() {
             ) : undefined
           }
         />
+        </div>
       ) : (
-        <div className="table-shell animate-fade-up">
-          <div className="hidden md:block">
+        <div className="table-shell animate-fade-up flex min-h-0 flex-1 flex-col">
+          <div className="hidden min-h-0 flex-1 overflow-y-auto md:block">
             <div
-              className="items-center border-b px-5 py-2.5 text-[0.6875rem] font-semibold uppercase tracking-[0.07em] text-[var(--t-muted)]"
+              className="sticky top-0 z-10 items-center border-b px-5 py-2.5 text-[0.6875rem] font-semibold uppercase tracking-[0.07em] text-[var(--t-muted)]"
               style={{
                 display: 'grid',
                 gridTemplateColumns: '132px 1fr',
@@ -198,7 +204,7 @@ export default function Notices() {
             ))}
           </div>
 
-          <div className="space-y-2.5 p-3 md:hidden">
+          <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3 md:hidden">
             {filtered.map((n, i) => (
               <div
                 key={i}

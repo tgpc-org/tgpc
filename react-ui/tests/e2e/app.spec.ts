@@ -44,17 +44,20 @@ async function resultCount(page: Page): Promise<number> {
 }
 
 test.describe('registry', () => {
-  test('loads the snapshot strip with real counts', async ({ page }) => {
+  test('header always shows stats', async ({ page }) => {
     await page.goto('/');
-    const strip = page.locator('[aria-label="Registry statistics"]');
-    await expect(strip).toBeVisible();
-    await expect(strip).toContainText('Total RPh');
-    await expect(strip).toContainText('Active');
-    // A real count (the strip shows 0s until /api/stats lands).
+    const stats = page.getByRole('group', { name: 'Registry statistics' });
+    await expect(stats).toBeVisible();
+    await expect(stats).toContainText('Total RPh');
+    await expect(stats).toContainText('Active');
+    await expect(stats).toContainText('Inactive');
+    await expect(stats).toContainText('Synced');
+    await expect(stats).toContainText('BPharm');
+    // A real count (the block shows dashes until /api/stats lands).
     await expect
       .poll(async () => {
-        const text = (await strip.innerText()).replace(/,/g, '');
-        const total = Number(text.match(/Total RPh\s*([\d,]+)/i)?.[1] ?? 0);
+        const text = (await stats.innerText()).replace(/,/g, '');
+        const total = Number(text.match(/Total RPh\s*(\d+)/i)?.[1] ?? 0);
         return total;
       })
       .toBeGreaterThan(0);
@@ -67,8 +70,8 @@ test.describe('registry', () => {
     await waitForResults(page);
     expect(await resultCount(page)).toBeGreaterThan(0);
     await expect(page.locator('body')).toContainText(/\d[\d,]* results/);
-    // The full snapshot panel collapses to a compact summary once results show.
-    await expect(page.getByRole('button', { name: /Show details/i })).toBeVisible();
+    // Stats stay visible in the header at all times.
+    await expect(page.getByRole('group', { name: 'Registry statistics' })).toBeVisible();
   });
 
   test('a two-character query explains itself instead of lying', async ({ page }) => {
@@ -203,7 +206,7 @@ test.describe('admin gate', () => {
 test.describe('routing', () => {
   test('unknown paths fall back to the registry', async ({ page }) => {
     await page.goto('/does-not-exist');
-    await expect(page.getByRole('heading', { name: /Telangana State Pharmacy Council/ })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('heading', { name: /Telangana Pharmacy Council/ })).toBeVisible({ timeout: 15_000 });
   });
 
   test('deep link to a search restores it on load', async ({ page }) => {

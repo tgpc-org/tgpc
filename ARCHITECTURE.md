@@ -86,9 +86,11 @@ tgpc/
 │   │   │   ├── Notices.tsx         # Council notices (client-searched)
 │   │   │   ├── Dispatch.tsx        # Dispatch PDFs (R2 listing via /api/dispatch)
 │   │   │   └── Admin.tsx           # Password login + session-held admin surfaces
-│   │   ├── components/             # Header, StatsStrip, SearchPanel, Refiners, ResultsTable,
-│   │   │                           # MobileCards, RecordDrawer, ContactDetails, DatePicker,
-│   │   │                           # ExportButtons, YearTabs, PageHeader, SearchField, EmptyState
+│   │   ├── components/             # Header, HeaderStats, SearchPanel, Refiners, ResultsTable,
+│   │   │   │                       # MobileCards, RecordDrawer, ContactDetails, DatePicker,
+│   │   │   │                       # ExportButtons, YearTabs, PageHeader, SearchField, EmptyState
+│   │   │   └── ui/                 # shadcn-style token primitives: Card, Badge, Pill, Button,
+│   │   │                           # Segmented, Popover (Radix), Dialog (Radix), Tooltip
 │   │   └── lib/
 │   │       ├── api.ts              # Typed client for every /api/* endpoint + input sanitization
 │   │       ├── query.ts            # URL <-> search-state serialization (+ tests/query.test.ts)
@@ -97,7 +99,7 @@ tgpc/
 │   │       ├── dates.ts            # Shared MONTHS table + DD-Mon-YYYY parse/format helpers
 │   │       ├── dispatchNames.ts    # Dispatch file-name validation shared with the worker
 │   │       ├── exporters.ts        # PDF (jsPDF) + CSV export with formula-injection guard
-│   │       ├── freshness.ts        # last-sync freshness helpers for the stats strip
+│   │       ├── freshness.ts        # last-sync freshness helpers for the header stats module
 │   │       ├── useStats.ts         # Shared /api/stats snapshot polled once for shell + search
 │   │       ├── searchLimits.ts     # MAX_SEARCH_RESULTS cap + isTruncated() hint
 │   │       └── types.ts            # Shared TS interfaces (public data contract)

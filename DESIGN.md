@@ -9,7 +9,7 @@
 
 ## 1. The problem
 
-The Telangana State Pharmacy Council (TGPC) publishes its pharmacist register
+The Telangana Pharmacy Council (TGPC) publishes its pharmacist register
 through a form-based lookup on a government website. There is no API, no bulk
 export, no stable URL for a record, and no search that a member of the public,
 an employer or a pharmacist can link to.
@@ -80,8 +80,9 @@ saved search, and no write path exposed to the public.
 ### 3.1 Interface design system
 
 - **Stack:** React 19 + Vite + Tailwind CSS v4, deployed as a static SPA with
-  the `/api/*` Worker. The UI uses an in-repo component layer in
-  `react-ui/src/app.css` + Radix Dialog, keeping the client bundle inside
+  the `/api/*` Worker. The UI uses in-repo token primitives in
+  `react-ui/src/components/ui/` + `react-ui/src/app.css` and Radix behaviour
+  primitives (Dialog, Popover), keeping the client bundle inside
   `react-ui/budget.json`.
 - **Typography:** self-hosted variable fonts — Inter (UI), Inter Tight
   (headings) and Geist Mono (RPC numbers/codes) — latin subsets in
@@ -89,15 +90,15 @@ saved search, and no write path exposed to the public.
 - **Colour:** slate neutrals + emerald primary with TGPC green as the brand
   accent; `--t-*` light/dark tokens in `app.css` and
   `react-ui/BrandColors.md` as the source of truth.
-- **Shell:** sticky translucent header (65px desktop, compact two-row mobile)
-  with vector brand mark, nav tabs, status badge and theme toggle; in-flow
-  footer with disclaimer and copyright (no fixed footer overlay).
-- **Search page:** centred hero with grid backdrop and emerald accent, elevated
-  command-bar search (`/` focuses it), registry overview (featured total,
-  active/inactive progress cards, last-sync card, proportional category bar
-  with clickable legend; collapses after searching), a two-column how-it-works
-  panel, and a results workspace with a sticky-header data table / mobile cards,
-  category tabs, active-filter chips, refiners popover and exports.
+- **Shell:** non-scrolling full-height app shell (internal scroll panes for
+  results, notices, dispatch and admin) with a two-row header: brand + an
+  always-visible token-styled stats card top-right, then nav tabs + theme
+  toggle; compact in-flow footer with disclaimer and copyright.
+- **Search page:** elevated command-bar search (`/` focuses it), category and
+  refiner controls, and a results workspace with a sticky-header data table /
+  mobile cards, active-filter chips, refiners popover and exports. Registry
+  totals, active/inactive counts, sync age and category counts live in the
+  header stats module at every viewport size.
 - **Notices & Dispatch:** shared `PageHeader` (eyebrow + display heading),
   search and segmented year tabs; Notices renders a date/title list card,
   Dispatch a responsive PDF card grid. Both mirror year/search to the URL.

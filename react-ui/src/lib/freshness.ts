@@ -22,6 +22,12 @@ function agoLabel(hours: number): string {
   return `${Math.floor(hours / 24)}d ago`;
 }
 
+/** Always-present sync age ("just now", "12h ago", "4d ago"); '' when unknown. */
+export function syncAgeLabel(hours: number | null): string {
+  if (hours === null || !Number.isFinite(hours)) return '';
+  return agoLabel(hours);
+}
+
 export function freshnessFromHours(hours: number | null): Freshness {
   if (hours === null || !Number.isFinite(hours)) {
     return { state: 'unknown', hours: 0, label: '' };

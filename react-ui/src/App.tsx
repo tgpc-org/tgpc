@@ -42,68 +42,85 @@ export default function App() {
   }, [route]);
 
   return (
-    <div className="app-backdrop flex min-h-screen flex-col">
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:px-3 focus:py-2 focus:font-bold focus:no-underline"
-        style={{ background: 'var(--t-card)', color: 'var(--t-ink)' }}
-      >
-        Skip to main content
-      </a>
+      <div className="app-backdrop flex h-dvh flex-col overflow-hidden">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:px-3 focus:py-2 focus:font-bold focus:no-underline"
+          style={{ background: 'var(--t-card)', color: 'var(--t-ink)' }}
+        >
+          Skip to main content
+        </a>
 
-      <Header snapshot={snapshot} />
+        <Header snapshot={snapshot} />
 
-      <main id="main-content" className="container-page flex-1 pb-12 pt-6 sm:pt-8">
-        {route === 'registry' ? (
-          <Registry onOpen={setOpenReg} snapshot={snapshot} />
-        ) : (
-          <Suspense fallback={<RouteFallback />}>
-            {route === 'notices' ? (
-              <Notices />
-            ) : route === 'dispatch' ? (
-              <Dispatch />
-            ) : (
-              <Admin />
-            )}
-          </Suspense>
-        )}
-      </main>
+        <main id="main-content" className="container-page flex min-h-0 w-full flex-1 flex-col pb-3 pt-3 sm:pt-4">
+          {route === 'registry' ? (
+            <Registry onOpen={setOpenReg} />
+          ) : (
+            <Suspense fallback={<RouteFallback />}>
+              {route === 'notices' ? (
+                <Notices />
+              ) : route === 'dispatch' ? (
+                <Dispatch />
+              ) : (
+                <Admin />
+              )}
+            </Suspense>
+          )}
+        </main>
 
-      <footer
-        className="mt-auto w-full border-t"
-        style={{ background: 'var(--t-card)', borderColor: 'var(--t-border)' }}
-      >
-        <div className="container-page py-6 sm:py-8">
-          <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
-            <div className="flex max-w-3xl gap-3">
-              <span
-                className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full"
-                style={{ background: 'var(--t-danger)' }}
-                aria-hidden="true"
-              />
-              <p className="text-xs leading-relaxed text-[var(--t-muted)]" style={{ textWrap: 'pretty' }}>
-                <span className="font-semibold text-[var(--t-ink)]">Disclaimer — </span>
-                This is an unofficial, third-party tool not affiliated with TGPC or any government body. Data is for
-                reference only — verify all information from official sources before use. Users assume all risk. No
-                warranty as to accuracy, completeness, or timeliness. No liability for errors, omissions, or actions
-                taken based on this content. Operated under fair dealing (Indian Copyright Act, 1957, Section 52).
-              </p>
+        <footer
+          className="w-full shrink-0 border-t"
+          style={{ background: 'var(--t-card)', borderColor: 'var(--t-border)' }}
+        >
+          <div className="container-page py-2 sm:py-2.5">
+            <div className="hidden items-start justify-between gap-6 sm:flex">
+              <div className="flex min-w-0 gap-2.5">
+                <span
+                  className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full"
+                  style={{ background: 'var(--t-danger)' }}
+                  aria-hidden="true"
+                />
+                <p className="text-[0.68rem] leading-snug text-[var(--t-muted)]" style={{ textWrap: 'pretty' }}>
+                  <span className="font-semibold text-[var(--t-ink)]">Disclaimer — </span>
+                  This is an unofficial, third-party tool not affiliated with TGPC or any government body. Data is for
+                  reference only — verify all information from official sources before use. Users assume all risk. No
+                  warranty as to accuracy, completeness, or timeliness. No liability for errors, omissions, or actions
+                  taken based on this content. Operated under fair dealing (Indian Copyright Act, 1957, Section 52).
+                </p>
+              </div>
+              <div className="shrink-0 text-right text-[0.68rem] leading-snug text-[var(--t-muted)]">
+                <div className="font-semibold text-[var(--t-ink)]">TGPC RPh Index © {new Date().getFullYear()}</div>
+                <div>Unofficial public index · Open source</div>
+              </div>
             </div>
-            <div className="flex shrink-0 flex-col gap-1 text-xs text-[var(--t-muted)] lg:text-right">
-              <span className="font-semibold text-[var(--t-ink)]">
-                TGPC RPh Index © {new Date().getFullYear()}
-              </span>
-              <span>Unofficial public index · Open source</span>
-            </div>
+
+            <details className="text-[0.72rem] text-[var(--t-muted)] sm:hidden">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-2 py-1">
+                <span>
+                  <span className="font-semibold text-[var(--t-ink)]">Disclaimer</span> · TGPC RPh Index ©{' '}
+                  {new Date().getFullYear()}
+                </span>
+                <span className="type-label">Info</span>
+              </summary>
+              <div className="space-y-1.5 pb-1 pt-1">
+                <p className="leading-snug">
+                  This is an unofficial, third-party tool not affiliated with TGPC or any government body. Data is for
+                  reference only — verify all information from official sources before use. Users assume all risk. No
+                  warranty as to accuracy, completeness, or timeliness. No liability for errors, omissions, or actions
+                  taken based on this content. Operated under fair dealing (Indian Copyright Act, 1957, Section 52).
+                </p>
+                <p>Unofficial public index · Open source</p>
+              </div>
+            </details>
           </div>
-        </div>
-      </footer>
+        </footer>
 
-      {openReg ? (
-        <Suspense fallback={null}>
-          <RecordDrawer reg={openReg} onClose={() => setOpenReg(null)} />
-        </Suspense>
-      ) : null}
-    </div>
+        {openReg ? (
+          <Suspense fallback={null}>
+            <RecordDrawer reg={openReg} onClose={() => setOpenReg(null)} />
+          </Suspense>
+        ) : null}
+      </div>
   );
 }
