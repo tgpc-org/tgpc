@@ -22,13 +22,16 @@ primitives.
 | Kit's own prebuilt stylesheet, alone | — | 23.7 KB gz |
 
 So the kit cost ~20.6 KB gz of CSS — about 2.3× the entire CSS budget — for
-components that never mount. `@radix-ui/react-dialog` stayed: the drawer's
-focus trap, Escape handling, scroll lock and focus return are behaviour, not
-styling, and it is 3 KB. Everything else is ours.
+components that never mount. The primitives that encode behaviour rather than
+styling stayed: `@radix-ui/react-dialog` (drawer focus trap, Escape, scroll
+lock, focus return) and later `@radix-ui/react-popover` (filters collision
+positioning, focus return). Everything visual is a small in-repo
+`src/components/ui/` layer — Card, Badge, Pill, Button, Segmented, Popover,
+Dialog and a local Tooltip — styled with `--t-*` tokens, not a kit stylesheet.
 
 **Consequence, still true today:** `src/app.css` defines the `--t-*` tokens and
-the two micro-label scales; the CSS budget is 10 KB gz and the build sits at
-6.6 KB.
+the micro-component classes; the CSS budget is 10 KB gz and the build sits at
+~9.1 KB, with the client JS at ~388 / 390 KB gz.
 
 ## 2. The API lives beside the client, not in a framework
 
@@ -119,6 +122,13 @@ data.
   and the overlay script was replaced by `scripts/build-worker.mjs`. Client
   bundle at 354 KB gz total / 124 KB largest chunk / 6.6 KB CSS, worker bundle
   ~56 KB uncompressed.
+- **2026-12-18 — UI primitives and non-scrolling shell:** added
+  `src/components/ui/` (Card, Badge, Pill, Button, Segmented, Radix Popover,
+  Radix Dialog wrappers, token Tooltip) wired into HeaderStats, Refiners,
+  Admin and RecordDrawer; app shell now keeps the page fixed and scrolls only
+  the results/notice/dispatch/admin panes. Radix Tooltip was swapped for the
+  local tooltip after measuring +7.8 KB gz; client at 387.7 / 390 KB gz,
+  largest chunk 124.1 KB, CSS 9.1 / 10 KB.
 
 ## What would change this
 

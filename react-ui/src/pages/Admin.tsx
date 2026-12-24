@@ -21,6 +21,8 @@ import {
   type AdminResult,
 } from '../lib/api';
 import type { ContactLookup, LinkGroup, UsageReport } from '../lib/types';
+import { Button } from '../components/ui/Button';
+import { Segmented } from '../components/ui/Segmented';
 
 type Tab = 'usage' | 'links' | 'contacts';
 type AuthState = 'checking' | 'locked' | 'authed';
@@ -116,7 +118,7 @@ export default function Admin() {
 
   if (auth === 'checking') {
     return (
-      <div className="flex flex-col items-center py-24" aria-busy="true">
+      <div className="flex h-full min-h-0 flex-col items-center justify-center overflow-y-auto py-8" aria-busy="true">
         <h1 className="font-display text-3xl font-bold tracking-tight text-[var(--t-ink)]">Admin</h1>
         <div className="mt-8 w-full max-w-sm space-y-3">
           <div className="skeleton h-11 w-full" />
@@ -128,8 +130,8 @@ export default function Admin() {
 
   if (auth === 'locked') {
     return (
-      <div className="flex flex-col items-center py-10 sm:py-16">
-        <div className="card-elevated w-full max-w-[420px] overflow-hidden">
+      <div className="flex h-full min-h-0 flex-col overflow-y-auto py-4">
+        <div className="card-elevated m-auto w-full max-w-[420px] overflow-hidden">
           <div
             className="h-1.5 w-full"
             style={{ background: 'linear-gradient(90deg, #00cc66 0%, #067647 60%, #2563eb 100%)' }}
@@ -207,8 +209,8 @@ export default function Admin() {
   ];
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="flex h-full min-h-0 flex-col gap-3 sm:gap-4">
+      <div className="flex shrink-0 flex-wrap items-end justify-between gap-3">
         <div>
           <p className="type-label flex items-center gap-1.5">
             <span className="h-1.5 w-1.5 rounded-full" style={{ background: 'var(--t-danger)' }} aria-hidden="true" />
@@ -218,28 +220,23 @@ export default function Admin() {
             Admin
           </h1>
         </div>
-        <button type="button" onClick={() => void signOut()} className="btn btn-outline">
+        <Button variant="outline" onClick={() => void signOut()}>
           Log out
-        </button>
+        </Button>
       </div>
 
-      <div className="-mx-1 flex gap-1 overflow-x-auto px-1" role="group" aria-label="Admin sections">
-        <div className="segmented inline-flex w-auto">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              aria-pressed={tab === t.id}
-              onClick={() => setTab(t.id)}
-              className="segmented-btn flex-none px-4"
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
+      <div className="-mx-1 flex shrink-0 gap-1 overflow-x-auto px-1">
+        <Segmented
+          label="Admin sections"
+          className="inline-flex w-auto"
+          itemClassName="flex-none px-4"
+          value={tab}
+          onChange={setTab}
+          options={TABS.map((t) => ({ value: t.id, label: t.label }))}
+        />
       </div>
 
-      <div>
+      <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 pb-1">
         {tab === 'usage' && <UsagePanel />}
         {tab === 'links' && <LinksPanel />}
         {tab === 'contacts' && <ContactsPanel />}
@@ -291,10 +288,10 @@ function UsagePanel() {
               })}`
             : ''}
         </span>
-        <button type="button" onClick={() => void load()} disabled={state === 'loading'} className="btn btn-primary">
+        <Button variant="primary" onClick={() => void load()} disabled={state === 'loading'}>
           <ArrowClockwiseIcon size={15} aria-hidden="true" />
           {state === 'loading' ? 'Loading…' : 'Refresh'}
-        </button>
+        </Button>
       </div>
 
       {report?.missing_vars?.length ? (

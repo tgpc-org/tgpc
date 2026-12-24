@@ -66,10 +66,21 @@ export default function SearchPanel({ query, onQuery, searched, onSearch, onRese
             /
           </span>
         )}
+        {searched ? (
+          <button
+            type="button"
+            onClick={onReset}
+            className="btn btn-ghost shrink-0 px-2 text-xs sm:hidden"
+          >
+            Reset
+          </button>
+        ) : null}
       </div>
 
       <div
-        className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t px-2.5 pt-2 sm:px-3"
+        className={`mt-1.5 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t px-2.5 pt-2 sm:flex sm:px-3 ${
+          searched ? 'hidden' : 'flex'
+        }`}
         style={{ borderColor: 'var(--t-border)' }}
       >
         <p
@@ -84,7 +95,7 @@ export default function SearchPanel({ query, onQuery, searched, onSearch, onRese
             : 'Searches run automatically as you type — press Enter to search now.'}
         </p>
         {searched ? (
-          <button type="button" onClick={onReset} className="btn btn-ghost ml-auto min-h-8 px-2 text-xs">
+          <button type="button" onClick={onReset} className="btn btn-ghost ml-auto hidden min-h-8 px-2 text-xs sm:inline-flex">
             Reset search
           </button>
         ) : null}

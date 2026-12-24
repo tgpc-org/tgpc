@@ -79,26 +79,26 @@ export default function ResultsTable({ rows, sort, dir, onSort, onOpen }: Props)
       <table className="w-full" style={{ borderCollapse: 'separate', borderSpacing: 0 }}>
         <thead>
           <tr>
-            <th className={`${TH_HEAD} sticky top-[65px] z-20 w-[60px] pl-4`}>
+            <th className={`${TH_HEAD} sticky top-0 z-20 w-[60px] pl-4`}>
               <span className="sr-only">Photo</span>
             </th>
-            <th aria-sort={ariaSort('registration_number')} className={`${TH_HEAD} sticky top-[65px] z-20`}>
+            <th aria-sort={ariaSort('registration_number')} className={`${TH_HEAD} sticky top-0 z-20`}>
               {headBtn('registration_number', 'RPC Number')}
             </th>
-            <th aria-sort={ariaSort('name')} className={`${TH_HEAD} sticky top-[65px] z-20`}>
+            <th aria-sort={ariaSort('name')} className={`${TH_HEAD} sticky top-0 z-20`}>
               {headBtn('name', 'Name')}
             </th>
-            <th className={`${TH_HEAD} sticky top-[65px] z-20 hidden lg:table-cell`}>Father Name</th>
-            <th className={`${TH_HEAD} sticky top-[65px] z-20 hidden xl:table-cell`}>Gender</th>
-            <th aria-sort={ariaSort('category')} className={`${TH_HEAD} sticky top-[65px] z-20`}>
+            <th className={`${TH_HEAD} sticky top-0 z-20 hidden lg:table-cell`}>Father Name</th>
+            <th className={`${TH_HEAD} sticky top-0 z-20 hidden xl:table-cell`}>Gender</th>
+            <th aria-sort={ariaSort('category')} className={`${TH_HEAD} sticky top-0 z-20`}>
               {headBtn('category', 'Category')}
             </th>
-            <th aria-sort={ariaSort('validity_date')} className={`${TH_HEAD} sticky top-[65px] z-20 hidden lg:table-cell`}>
+            <th aria-sort={ariaSort('validity_date')} className={`${TH_HEAD} sticky top-0 z-20 hidden lg:table-cell`}>
               {headBtn('validity_date', 'Valid Till')}
             </th>
             <th
               aria-sort={ariaSort('status')}
-              className={`${TH_HEAD} sticky top-[65px] z-20 pr-5 text-right`}
+              className={`${TH_HEAD} sticky top-0 z-20 pr-5 text-right`}
             >
               {headBtn('status', 'Status')}
             </th>

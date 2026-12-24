@@ -4,7 +4,7 @@ These instructions apply to any human or AI agent working in this repository.
 
 ## Project
 
-TGPC RPh Index — public search portal for the Telangana State Pharmacy Council
+TGPC RPh Index — public search portal for the Telangana Pharmacy Council
 pharmacist registry. React 19 + Tailwind v4 client and a TypeScript Worker API
 (`react-ui/`), Python scraping/enrichment pipeline (`tgpc/`). Pushes to `main`
 auto-deploy to Cloudflare Pages (`tgpc.pages.dev`).

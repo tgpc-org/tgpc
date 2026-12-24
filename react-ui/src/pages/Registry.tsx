@@ -1,26 +1,20 @@
 /**
  * Registry home: URL-mirrored search state, debounced search (or explicit
- * Enter), server-side refinement, a registry snapshot that collapses once
- * results are shown, and a data-focused results workspace.
+ * Enter), server-side refinement, and a data-focused results workspace with
+ * the results list scrolling in its own window. Registry stats live in the
+ * header's always-visible HeaderStats block.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  CheckIcon,
-  IdentificationCardIcon,
-  MagnifyingGlassIcon,
-  SlidersHorizontalIcon,
-  XIcon,
-} from '@phosphor-icons/react';
+import { XIcon } from '@phosphor-icons/react';
 import SearchPanel from '../components/SearchPanel';
 import ResultsTable from '../components/ResultsTable';
 import MobileCards from '../components/MobileCards';
 import Refiners, { EMPTY_FILTERS, activeFilterCount, type AdvancedFilters } from '../components/Refiners';
 import ExportButtons from '../components/ExportButtons';
-import StatsStrip from '../components/StatsStrip';
 import EmptyState from '../components/EmptyState';
 import { hasActiveFilters, searchRecords, searchWithRefiners, type ApiFailure } from '../lib/api';
 import { CATEGORY_COLORS } from '../lib/colors';
-import { formatDdMmYyyy, formatDDMonYYYY, formatIstTimestamp, parseDDMonYYYY } from '../lib/dates';
+import { formatDdMmYyyy, formatDDMonYYYY, parseDDMonYYYY } from '../lib/dates';
 import { MAX_SEARCH_RESULTS, RESULT_PAGE_SIZE, isTruncated } from '../lib/searchLimits';
 import { CATEGORIES, type Category, type CategoryFilter, type PharmacistRecord } from '../lib/types';
 import {
@@ -31,7 +25,6 @@ import {
   type SortKey,
 } from '../lib/query';
 import { navigate, useLocation } from '../lib/router';
-import type { RegistrySnapshot } from '../lib/useStats';
 import type { ExportContext } from '../lib/exporters';
 
 const APPLY_DEBOUNCE_MS = 300;
@@ -46,33 +39,6 @@ const MOBILE_SORT_OPTIONS: Array<{ value: SortKey; label: string }> = [
   { value: 'status', label: 'Status' },
   { value: 'validity_date', label: 'Valid till' },
 ];
-const STEPS = [
-  {
-    n: '01',
-    icon: <MagnifyingGlassIcon size={16} aria-hidden="true" />,
-    title: 'Search by name or RPC number',
-    body: 'Type at least 3 characters of a name, or the RPC number exactly as printed on the certificate (starts with TG). Press Enter to search immediately.',
-  },
-  {
-    n: '02',
-    icon: <SlidersHorizontalIcon size={16} aria-hidden="true" />,
-    title: 'Refine and narrow results',
-    body: 'Use category tabs, status or gender filters and the valid-till date picker to narrow the result set. Filters stay in the URL, so results are shareable.',
-  },
-  {
-    n: '03',
-    icon: <IdentificationCardIcon size={16} aria-hidden="true" />,
-    title: 'Open a profile or export',
-    body: 'Select any row to open the full profile with education, work experience and contact details, or export the current set as CSV or PDF.',
-  },
-];
-const PROFILE_ITEMS = [
-  'Registration number, category and current status',
-  'Validity date and council serial number',
-  'Education history and work experience',
-  'Father name, gender and print-ready summary',
-];
-
 function refinersOf(state: RegistryState): AdvancedFilters {
   return {
     registration_number: state.rpc,
@@ -143,7 +109,7 @@ function sortRows(rows: PharmacistRecord[], sort: SortKey, dir: 'asc' | 'desc'):
   });
 }
 
-export default function Registry({ onOpen, snapshot }: { onOpen: (reg: string) => void; snapshot: RegistrySnapshot }) {
+export default function Registry({ onOpen }: { onOpen: (reg: string) => void }) {
   const loc = useLocation();
 
   // Draft state mirrors the URL; `applied` is the debounced snapshot the
@@ -309,10 +275,10 @@ export default function Registry({ onOpen, snapshot }: { onOpen: (reg: string) =
   const categoryCounts = scopeCounts?.key === scopeKey ? scopeCounts.counts : null;
 
   const [visibleCount, setVisibleCount] = useState(RESULT_PAGE_SIZE);
-  const [statsExpanded, setStatsExpanded] = useState(true);
+  const resultsScrollRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
-    setStatsExpanded(!searched);
-  }, [searched]);
+    resultsScrollRef.current?.scrollTo({ top: 0 });
+  }, [requestKey, state.sort, state.dir]);
   const visibleRows = sorted.slice(0, visibleCount);
   const remaining = Math.max(0, sorted.length - visibleRows.length);
 
@@ -424,52 +390,18 @@ export default function Registry({ onOpen, snapshot }: { onOpen: (reg: string) =
     patch({ rpc: '', name: '', father: '', gender: '', status: '', till: '' });
 
   const showSkeleton = loading && (rows.length === 0 || filtered.length === 0);
-  const statusDot = snapshot.freshness.state === 'stale' || snapshot.status !== 'Live' ? '#d92d20' : '#067647';
 
   return (
-    <div className="space-y-6 sm:space-y-8">
+    <div className="flex h-full min-h-0 flex-col gap-3 sm:gap-4">
       {/* Hero / search header */}
-      <section className="relative">
+      <section className={`relative shrink-0 ${searched ? '' : 'my-auto'}`}>
         {!searched ? (
-          <div className="bg-grid pointer-events-none absolute inset-x-[-1rem] -top-8 h-[340px] sm:inset-x-[-2rem]" aria-hidden="true" />
+          <div className="bg-grid pointer-events-none absolute inset-x-[-1rem] -top-4 h-[260px] sm:inset-x-[-2rem]" aria-hidden="true" />
         ) : null}
-        <div
-          className={`relative ${
-            searched ? 'space-y-4' : 'mx-auto max-w-4xl space-y-5 text-center'
-          }`}
-        >
-          {!searched ? (
-            <>
-              <div className="flex justify-center">
-                <span className="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[0.72rem] font-semibold text-[var(--t-ink-soft)] shadow-[var(--t-shadow-xs)]"
-                  style={{ background: 'var(--t-card)', borderColor: 'var(--t-border)' }}
-                >
-                  <span className="h-1.5 w-1.5 rounded-full" style={{ background: '#00cc66' }} aria-hidden="true" />
-                  Telangana State Pharmacy Council · Public registry index
-                </span>
-              </div>
-              <h1 className="mx-auto max-w-4xl text-balance font-display text-[2rem] font-bold leading-[1.08] tracking-tight text-[var(--t-ink)] sm:text-[2.75rem] lg:text-[3.1rem]">
-                Search the Telangana State Pharmacy Council{' '}
-                <span className="text-[var(--t-primary)]">pharmacist registry</span>
-              </h1>
-              <p className="mx-auto max-w-2xl text-[0.95rem] leading-relaxed text-[var(--t-muted)] sm:text-base">
-                Look up any pharmacist by name or RPC number, verify registration status and validity, and open a
-                complete profile with education and work history.
-              </p>
-            </>
-          ) : (
-            <div className="space-y-1.5">
-              <p className="type-label flex items-center gap-1.5">
-                <span className="h-1.5 w-1.5 rounded-full" style={{ background: 'var(--t-primary)' }} aria-hidden="true" />
-                Registry search
-              </p>
-              <h1 className="font-display text-xl font-bold tracking-tight text-[var(--t-ink)] sm:text-2xl">
-                Search the Telangana State Pharmacy Council pharmacist registry
-              </h1>
-            </div>
-          )}
+        <div className={`relative ${searched ? '' : 'mx-auto max-w-2xl'}`}>
+          <h1 className="sr-only">Search the Telangana Pharmacy Council pharmacist registry</h1>
 
-          <div className={searched ? 'max-w-4xl' : 'mx-auto max-w-2xl pt-1'}>
+          <div className={searched ? 'max-w-4xl' : ''}>
             <SearchPanel
               query={state.q}
               onQuery={(q) => patch({ q })}
@@ -481,80 +413,18 @@ export default function Registry({ onOpen, snapshot }: { onOpen: (reg: string) =
         </div>
       </section>
 
-      <StatsStrip
-        stats={snapshot.stats}
-        lastSync={formatIstTimestamp(snapshot.lastSyncIso)}
-        freshnessLabel={snapshot.freshness.label}
-        stale={snapshot.freshness.state === 'stale'}
-        statusDot={statusDot}
-        expanded={statsExpanded}
-        onToggle={() => setStatsExpanded((v) => !v)}
-        onSelectCategory={(cat) => patch({ categories: [cat] })}
-      />
-
-      {!searched ? (
-        <div className="card overflow-hidden">
-          <div className="grid md:grid-cols-2">
-            <div className="p-5 sm:p-6">
-              <p className="type-label">How it works</p>
-              <div className="mt-4 space-y-4">
-                {STEPS.map((step) => (
-                  <div key={step.n} className="flex gap-3.5">
-                    <span
-                      className="grid h-9 w-9 shrink-0 place-items-center rounded-xl font-mono text-[0.7rem] font-semibold"
-                      style={{ background: 'var(--t-surface)', color: 'var(--t-ink-soft)' }}
-                      aria-hidden="true"
-                    >
-                      {step.n}
-                    </span>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 text-sm font-semibold text-[var(--t-ink)]">
-                        {step.title}
-                      </div>
-                      <p className="mt-1 text-[0.8rem] leading-relaxed text-[var(--t-muted)]">{step.body}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div
-              className="border-t p-5 sm:p-6 md:border-l md:border-t-0"
-              style={{ borderColor: 'var(--t-border)', background: 'var(--t-surface-2)' }}
-            >
-              <p className="type-label">What each profile includes</p>
-              <ul className="mt-4 space-y-3">
-                {PROFILE_ITEMS.map((item) => (
-                  <li key={item} className="flex items-start gap-2.5 text-[0.82rem] leading-snug text-[var(--t-ink-soft)]">
-                    <span
-                      className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full"
-                      style={{ background: 'var(--t-primary-soft)', color: 'var(--t-primary)' }}
-                      aria-hidden="true"
-                    >
-                      <CheckIcon size={11} weight="bold" />
-                    </span>
-                    {item}
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-5 border-t pt-4 text-[0.72rem] leading-relaxed text-[var(--t-muted)]" style={{ borderColor: 'var(--t-border)' }}>
-                Records are refreshed daily from the council’s public website. This is an unofficial index — always
-                verify with official sources.
-              </p>
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      {searched && !errorText ? (
-        <section className="card space-y-3 p-3 sm:p-4" aria-label="Search results controls">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="font-display text-xl font-bold tabular-nums text-[var(--t-ink)]">
+      {searched ? (
+        <>
+        {!errorText ? (
+        <section className="card shrink-0 space-y-3 p-3 sm:p-4" aria-label="Search results controls">
+          <div className="flex items-center gap-2 sm:gap-2.5">
+            <div className="shrink-0 font-display text-lg font-bold tabular-nums text-[var(--t-ink)] sm:text-xl">
               {sorted.length.toLocaleString('en-IN')}{' '}
               <span className="font-sans text-sm font-medium text-[var(--t-muted)]">results</span>
             </div>
             {capped ? (
               <span
-                className="rounded-full px-2.5 py-1 text-[0.7rem] font-medium text-[var(--t-ink-soft)]"
+                className="hidden rounded-full px-2.5 py-1 text-[0.7rem] font-medium text-[var(--t-ink-soft)] md:inline"
                 style={{ background: 'var(--t-surface)' }}
               >
                 First {MAX_SEARCH_RESULTS} shown — narrow your search
@@ -576,39 +446,7 @@ export default function Registry({ onOpen, snapshot }: { onOpen: (reg: string) =
                 onClear={clearRefiners}
               />
             ) : null}
-            <div className="ml-auto flex flex-wrap items-center gap-2">
-              {!isDesktop ? (
-                <div className="flex items-center gap-1.5">
-                  <label htmlFor="mobile-sort" className="sr-only">
-                    Sort results
-                  </label>
-                  <select
-                    id="mobile-sort"
-                    value={state.sort}
-                    onChange={(e) => {
-                      const sort = e.target.value as SortKey;
-                      patch({ sort, dir: sort === 'rank' ? 'asc' : state.sort === sort ? state.dir : 'asc' });
-                    }}
-                    className="select"
-                  >
-                    {MOBILE_SORT_OPTIONS.map((o) => (
-                      <option key={o.value} value={o.value}>
-                        Sort: {o.label}
-                      </option>
-                    ))}
-                  </select>
-                  {state.sort !== 'rank' ? (
-                    <button
-                      type="button"
-                      onClick={() => patch({ dir: state.dir === 'asc' ? 'desc' : 'asc' })}
-                      aria-label={state.dir === 'asc' ? 'Sort descending' : 'Sort ascending'}
-                      className="btn btn-outline h-11 w-11 px-0"
-                    >
-                      {state.dir === 'asc' ? '↑' : '↓'}
-                    </button>
-                  ) : null}
-                </div>
-              ) : null}
+            <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
               <ExportButtons ctx={exportCtx} />
             </div>
           </div>
@@ -617,6 +455,38 @@ export default function Registry({ onOpen, snapshot }: { onOpen: (reg: string) =
             className="-mx-1 flex flex-nowrap items-center gap-1.5 overflow-x-auto px-1 pb-0.5"
             style={{ scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}
           >
+            {!isDesktop ? (
+              <div className="flex shrink-0 items-center gap-1.5">
+                <label htmlFor="mobile-sort" className="sr-only">
+                  Sort results
+                </label>
+                <select
+                  id="mobile-sort"
+                  value={state.sort}
+                  onChange={(e) => {
+                    const sort = e.target.value as SortKey;
+                    patch({ sort, dir: sort === 'rank' ? 'asc' : state.sort === sort ? state.dir : 'asc' });
+                  }}
+                  className="select"
+                >
+                  {MOBILE_SORT_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      Sort: {o.label}
+                    </option>
+                  ))}
+                </select>
+                {state.sort !== 'rank' ? (
+                  <button
+                    type="button"
+                    onClick={() => patch({ dir: state.dir === 'asc' ? 'desc' : 'asc' })}
+                    aria-label={state.dir === 'asc' ? 'Sort descending' : 'Sort ascending'}
+                    className="btn btn-outline h-11 w-11 px-0"
+                  >
+                    {state.dir === 'asc' ? '↑' : '↓'}
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
             {CATEGORY_FILTERS.map((cat) => {
               const on = cat === category;
               return (
@@ -675,14 +545,13 @@ export default function Registry({ onOpen, snapshot }: { onOpen: (reg: string) =
             </div>
           ) : null}
         </section>
-      ) : null}
+        ) : null}
 
-      <p id="search-status" aria-live="polite" className="sr-only">
-        {announcement}
-      </p>
+          <p id="search-status" aria-live="polite" className="sr-only">
+            {announcement}
+          </p>
 
-      {searched ? (
-        <div>
+          <div ref={resultsScrollRef} className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 pb-1">
           {errorText ? (
             <div
               role="alert"
@@ -762,12 +631,16 @@ export default function Registry({ onOpen, snapshot }: { onOpen: (reg: string) =
               ) : null}
             </div>
           )}
-        </div>
+
+          </div>
+          <p id="search-status" aria-live="polite" className="sr-only">
+            {announcement}
+          </p>
+        </>
       ) : null}
     </div>
   );
 }
-
 const EMPTY_FILTERS_TO_REGISTRY = {
   rpc: EMPTY_FILTERS.registration_number,
   name: EMPTY_FILTERS.name,

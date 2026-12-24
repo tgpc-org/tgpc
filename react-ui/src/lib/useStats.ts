@@ -1,8 +1,7 @@
 /**
  * Shared registry snapshot: `/api/stats` is fetched once for the shell and
- * polled every minute. The header only needs a compact status, while the
- * registry page renders the full breakdown, so both read the same snapshot
- * instead of polling the endpoint twice.
+ * polled every minute. The header's always-visible HeaderStats block shows
+ * the counts, so the snapshot is only polled once for the whole app.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { getStats } from './api';

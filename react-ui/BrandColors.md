@@ -77,7 +77,8 @@ Components consume semantic variables rather than raw hex:
 
 - Light: `--t-bg #f8fafc`, `--t-card #ffffff`, `--t-surface #f1f5f9`,
   `--t-border #e2e8f0`, `--t-ink #0f172a`, `--t-muted #64748b`,
-  `--t-primary #067647`, `--t-primary-fg #ffffff`, `--t-link #175cd3`.
+  `--t-primary #067647`, `--t-primary-fg #ffffff`, `--t-link #175cd3`;
+  modal/dialog scrim via `--t-overlay`.
 - Dark: `--t-bg #0b1220`, `--t-card #0f172a`, `--t-surface #1e293b`,
   `--t-border #1e293b`, `--t-border-soft #334155`, `--t-ink #f8fafc`,
   `--t-muted #94a3b8`, `--t-primary #34d399`, `--t-primary-fg #0b1220`,

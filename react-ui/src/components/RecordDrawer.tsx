@@ -4,12 +4,19 @@
  * action. Radix Dialog handles focus trapping / Escape / scroll-lock.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import * as Dialog from '@radix-ui/react-dialog';
 import { BriefcaseIcon, GraduationCapIcon, PrinterIcon, XIcon } from '@phosphor-icons/react';
 import { CATEGORY_COLORS } from '../lib/colors';
 import type { PharmacistRecord } from '../lib/types';
 import { getRecord, type ApiFailure } from '../lib/api';
 import ContactDetails from './ContactDetails';
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogOverlay,
+  DialogPortal,
+  DialogTitle,
+} from './ui/Dialog';
 
 const SKELETON_WIDTHS = [92, 70, 84, 60, 78, 66];
 
@@ -167,22 +174,21 @@ export default function RecordDrawer({
   const err = error ? errorCopy(error, reg) : null;
 
   return (
-    <Dialog.Root
+    <Dialog
       open
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
     >
-      <Dialog.Portal>
-        <Dialog.Overlay
-          className="fixed inset-0 z-40 cursor-pointer border-0 p-0 backdrop-blur-[2px]"
-          style={{ background: 'rgba(11,18,32,0.55)' }}
+      <DialogPortal>
+        <DialogOverlay
+          className="cursor-pointer border-0 p-0"
         />
-        <Dialog.Content
+        <DialogContent
           ref={panelRef}
           aria-describedby={undefined}
           aria-label={record ? `${record.name} profile` : 'Pharmacist profile'}
-          className="fixed bottom-0 left-0 right-0 top-auto z-50 flex max-h-[92dvh] flex-col overflow-y-auto rounded-t-[24px] border-t pb-[env(safe-area-inset-bottom,0px)] shadow-2xl focus:outline-none sm:bottom-0 sm:left-auto sm:right-0 sm:top-0 sm:h-dvh sm:max-h-none sm:w-[480px] sm:rounded-none sm:border-l sm:border-t-0"
+          className="fixed bottom-0 left-0 right-0 top-auto z-50 flex max-h-[92dvh] flex-col overflow-y-auto rounded-t-[24px] border-t pb-[env(safe-area-inset-bottom,0px)] shadow-2xl sm:bottom-0 sm:left-auto sm:right-0 sm:top-0 sm:h-dvh sm:max-h-none sm:w-[480px] sm:rounded-none sm:border-l sm:border-t-0"
           style={{ background: 'var(--t-bg)', borderColor: 'var(--t-border)' }}
         >
           <div
@@ -198,12 +204,12 @@ export default function RecordDrawer({
               borderColor: 'var(--t-border)',
             }}
           >
-            <Dialog.Title asChild>
+            <DialogTitle asChild>
               <span className="font-display text-sm font-semibold text-[var(--t-ink)]">
                 {loading ? 'Loading profile…' : err ? err.heading : 'Pharmacist profile'}
               </span>
-            </Dialog.Title>
-            <Dialog.Close asChild>
+            </DialogTitle>
+            <DialogClose asChild>
               <button
                 type="button"
                 aria-label="Close"
@@ -211,7 +217,7 @@ export default function RecordDrawer({
               >
                 <XIcon size={18} />
               </button>
-            </Dialog.Close>
+            </DialogClose>
           </div>
 
           <div className="flex-1 space-y-5 p-4 sm:p-5">
@@ -478,8 +484,8 @@ export default function RecordDrawer({
               </>
             ) : null}
           </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+        </DialogContent>
+      </DialogPortal>
+    </Dialog>
   );
 }
