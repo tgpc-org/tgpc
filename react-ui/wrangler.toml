@@ -11,6 +11,17 @@ pages_build_output_dir = "dist"
 binding = "DISPATCH"
 bucket_name = "tgpc"
 
+# Portal auth (Better Auth). Apply migrations from react-ui/ with:
+#   npx wrangler d1 migrations apply tgpc-auth --local|--remote
+# Required Pages secrets (set in the dashboard, never committed):
+#   BETTER_AUTH_SECRET (32+ chars), AUTH_ALLOWED_EMAILS
+# Optional: BETTER_AUTH_URL, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
+[[d1_databases]]
+binding = "AUTH_DB"
+database_name = "tgpc-auth"
+database_id = "8b5bc57e-8d36-44f7-95fa-da122be2ca9f"
+migrations_dir = "migrations"
+
 # No [env.preview] block: preview deployments inherit the binding above and
 # need no public variables (the frontend reads no build-time env at all).
 # Secrets are production-only on purpose — previews must never hold the

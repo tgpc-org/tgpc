@@ -3,11 +3,12 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
 /**
- * The deployed portal this build reads from in development.
+ * The deployed portal the dev server proxies to.
  *
- * Nothing is written: every request is a GET against public endpoints, exactly
- * as a browser on the live site would make. Set `TGPC_UPSTREAM` to point at a
- * preview deployment instead.
+ * The browser talks only to `http://127.0.0.1:5199`; Vite forwards `/api/*` to
+ * the deployed Worker. Auth calls are forwarded too, so a developer can sign in
+ * with a real approved account and use the gated portal locally. Set
+ * `TGPC_UPSTREAM` to point at a preview deployment instead.
  */
 const UPSTREAM = process.env.TGPC_UPSTREAM ?? 'https://tgpc.pages.dev';
 
@@ -24,6 +25,7 @@ const PROXIED = [
   '/api/admin',
   '/api/usage',
   '/api/dispatch',
+  '/api/auth-config',
 ];
 
 export default defineConfig({
@@ -43,6 +45,19 @@ export default defineConfig({
       ...Object.fromEntries(
         PROXIED.map((path) => [path, { target: UPSTREAM, changeOrigin: true, secure: true }]),
       ),
+      // Better Auth checks the Origin against BETTER_AUTH_URL; rewrite it for
+      // the local origin so email/password sign-in works through the proxy.
+      '/api/auth': {
+        target: UPSTREAM,
+        changeOrigin: true,
+        secure: true,
+        configure(proxy) {
+          proxy.on('proxyReq', (proxyReq) => {
+            proxyReq.setHeader('origin', UPSTREAM);
+            proxyReq.setHeader('referer', `${UPSTREAM}/`);
+          });
+        },
+      },
     },
   },
   preview: {

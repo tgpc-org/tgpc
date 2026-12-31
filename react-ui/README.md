@@ -1,14 +1,15 @@
 # TGPC RPh Index — application
 
-The whole portal: the React 19 client **and** the `/api/*` backend (a plain
-TypeScript Worker). Deployed to Cloudflare Pages as one project —
-`react-ui` is the build root, `dist/` the output — at
-[tgpc.pages.dev](https://tgpc.pages.dev).
+The whole portal: the React 19 client **and** the Worker backend, deployed to
+Cloudflare Pages as one project — `react-ui` is the build root, `dist/` the
+output — at [tgpc.pages.dev](https://tgpc.pages.dev).
 
-Registry search, notices, dispatch lists and the staff admin. The client holds
-no secrets and reads no build-time env: every call is same-origin `/api/...`,
-and the Worker resolves Supabase/R2 credentials from the Pages project per
-request.
+Registry search, notices, dispatch lists and the staff admin sit behind a
+Better Auth portal gate (free, open source; Cloudflare D1 session store).
+Public notice pages and shared notice/dispatch file links stay readable without
+an account. The client holds no secrets and reads no build-time env: every call
+is same-origin `/api/...`, and the Worker resolves Supabase/R2/auth
+credentials from the Pages project per request.
 
 ## Run
 
@@ -18,24 +19,30 @@ npm run dev      # http://127.0.0.1:5199 — proxies /api/* to tgpc.pages.dev
 npm run build    # tsc -b + vite build + dist/_worker.js
 ```
 
-Set `TGPC_UPSTREAM` to point the dev proxy at a preview deployment instead of
-production. The proxy is read-only in practice (the app only issues GETs, plus
-the admin login/logout POST/DELETE).
+Sign in through the dev server with a real approved account; the proxy forwards
+`/api/auth/*` (rewriting the local `Origin` for Better Auth) as well as the
+data endpoints, so the session cookie works locally. Set `TGPC_UPSTREAM` to
+point the dev proxy at a preview deployment instead of production.
 
-To run the API locally instead of proxying it, put `SUPABASE_URL`,
-`SUPABASE_SECRET_KEY`, `SUPABASE_PAT`, `ADMIN_SECRET` (and the Cloudflare
-tokens for the quota report) in `.dev.vars` — gitignored — then:
+To run the Worker locally instead of proxying it, put `SUPABASE_URL`,
+`SUPABASE_SECRET_KEY`, `SUPABASE_PAT`, `ADMIN_SECRET`, the Cloudflare quota
+tokens, `BETTER_AUTH_SECRET` (32+ chars), `AUTH_ALLOWED_EMAILS` and optionally
+`BETTER_AUTH_URL` / `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` in `.dev.vars`
+— gitignored — apply the local D1 schema, then:
 
 ```bash
+npx wrangler d1 migrations apply tgpc-auth --local
 npm run build && npx wrangler pages dev dist
 ```
 
 ## Layout
 
 ```
-src/         React client: pages, components, URL state, exports
-worker/      The API: index.ts (entry), router.ts (routes), routes/, lib/
+src/         React client: pages (incl. /login), components, URL state, exports
+worker/      Worker: index.ts (entry), site.ts (auth gate), router.ts (routes),
+             routes/, lib/ (siteAuth.ts = Better Auth + allowlist, admin auth, …)
 public/      Static assets, _headers (static-asset CSP), _redirects (SPA fallback)
+migrations/  D1 schema for Better Auth (0001_auth.sql)
 tests/       Vitest client tests, tests/gate (deployed contract), tests/e2e
 scripts/     build-worker.mjs, check-colors.mjs, check-budget.mjs
 ```
@@ -49,7 +56,7 @@ credential path cannot leak into the client bundle.
 |---|---|
 | `npm run lint` | ESLint over client, worker, tests and scripts |
 | `npm run check:colors` | every hex in `src/` is on the sanctioned palette (`BrandColors.md`) |
-| `npm run test:unit` | Vitest client suite (43) + `node:test` worker suite (94) |
+| `npm run test:unit` | Vitest client suite (49) + `node:test` worker suite (106) |
 | `npm run build` + `npm run check:budget` | typecheck, build, worker bundle, gzip ceilings (`budget.json`) |
 | `npx tsc -b` | typecheck (also part of build) |
 
@@ -59,28 +66,58 @@ All of the above run in CI (`.github/workflows/ci.yml`, `react-ui` job) and in
 On demand:
 
 ```bash
-npm run test:e2e    # Playwright: desktop + mobile, incl. axe a11y (live API via the proxy)
+npm run test:e2e    # Playwright: desktop + mobile, incl. axe a11y (needs a signed-in session)
 npx playwright test --config=playwright.gate.config.ts   # deployed gate contract
 ```
 
-The e2e suite hits the live read API, so it is never part of the push gate.
-The gate contract runs against `PROD_URL ?? https://tgpc.pages.dev` and asserts
-the public/administrative split on the real deployment.
+The e2e suite hits the live read API, so it is never part of the push gate; the
+e2e UI needs a signed-in portal session after deployment (and an admin unlock
+for `/admin` checks). Save a signed-in storage state (e.g. via
+`npx playwright codegen --save-storage=state.json https://tgpc.pages.dev/login`)
+and run against the deployed origin:
 
-## Routing and state
+```bash
+PLAYWRIGHT_BASE_URL=https://tgpc.pages.dev E2E_STORAGE_STATE=state.json npm run test:e2e
+```
 
-Real paths (`/`, `/notice`, `/dispatch`, `/admin`) via the History API, with
-the search state in the query string (`?q=&cat=&sort=&…`) so a link, a reload
-and back/forward restore the same result set. Unknown paths fall back to the
-registry. `_redirects` (`/* /index.html 200`) serves the shell for deep links;
-`_routes.json` — generated by the worker build — includes only `/api/*`, so
-asset requests never invoke the Worker.
+The gate contract runs against `PROD_URL ?? https://tgpc.pages.dev` with a
+fresh unauthenticated context and asserts the public/protected split on the
+real deployment.
+
+## Routing, gate and auth
+
+Real paths (`/`, `/notice`, `/dispatch`, `/admin`, `/login`) via the History
+API, with search state in the query string (`?q=&cat=&sort=&…`) so a link, a
+reload and back/forward restore the same result set. Unknown paths fall back to
+the registry once signed in. `_routes.json` — generated by the worker build —
+sends every path through the Worker except immutable static assets
+(`/assets/*`, `/fonts/*`, favicons, `/notice.json`, `/mode-init.js`,
+`/robots.txt`, `/pdf.svg`); `_redirects` still provides SPA fallback for gated
+pages served by the Worker.
+
+| Public without a portal session | Protected (302 to `/login?next=…` for pages, 401 JSON for APIs) |
+|---|---|
+| `/login`, `/notice`, `/notice.json`, `/api/notice`, `/api/auth-config` | `/`, `/dispatch`, `/admin`, unknown app routes |
+| `/api/notice-file/*`, `/api/dispatch/<file>` direct files | `/api/search`, `/api/record`, `/api/refine`, `/api/stats`, `/api/health`, `/api/photo/*`, `/api/dispatch` listing |
+| `/assets/*`, `/fonts/*`, favicons, static files above | `/api/admin*`, `/api/usage` (also accepts `x-quota-secret` for scripts) |
+| `/api/auth/*` (Better Auth sign-in/up/out/callbacks) | |
+
+Better Auth (`worker/lib/siteAuth.ts`, MIT, free) uses D1 binding `AUTH_DB`
+(`tgpc-auth`, schema in `migrations/0001_auth.sql`). Access is allowlist-first
+and fails closed: `AUTH_ALLOWED_EMAILS` (exact addresses, `@domain` or
+`*@domain`) is enforced on account creation/linking and again on every session
+check, so removing an address revokes existing sessions immediately. Empty
+allowlist = nobody. `emailAndPassword` is built in; Google OAuth is optional
+when `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` are set. Sessions use Better
+Auth's HttpOnly `SameSite=Lax` cookies (Secure on HTTPS) with database-backed
+rate limits. `ADMIN_SECRET` remains a separate second gate on `/admin` and the
+admin APIs.
 
 ## Failure vocabulary
 
 Identical to the API contract on purpose: a 429 or a 502 is reported as
 "unavailable", never as "no such pharmacist". `tests/api.test.ts` pins every
-status mapping.
+status mapping, including the auth error messages.
 
 ## Layout behaviour
 
@@ -98,16 +135,17 @@ labels and table heads, 10px/0.12em inside the refiner row.
 | Piece | Version |
 |---|---|
 | React | 19.3 |
+| Better Auth | 1.7 (MIT) |
 | @radix-ui/react-dialog | 1.3 (drawer primitives) |
 | Tailwind CSS | 4.3 |
 | Vite | 8.4 |
 | Rolldown | 1.4 (worker bundle) |
 
-Routes (Notices/Dispatch/Admin) and the profile drawer are lazy-loaded, so the
-initial bundle is the registry shell only. Security headers (strict
-same-origin CSP, HSTS, `nosniff`, COOP/CORP) ship in `public/_headers` for the
-shell and assets, and in `worker/http.ts` for every API response — Pages does
-not apply `_headers` to Worker responses.
+Routes (Notices/Dispatch/Admin/Login) and the profile drawer are lazy-loaded.
+Security headers (strict same-origin CSP, HSTS, `nosniff`, COOP/CORP) ship in
+`public/_headers` for static assets and in `worker/http.ts` for every Worker
+response (pages, gate redirects and APIs) — Pages does not apply `_headers` to
+Worker responses.
 
 ## Measured cost (production build, gzip, 2026-12-16)
 
@@ -118,14 +156,18 @@ not apply `_headers` to Worker responses.
 | CSS | 6.6 KB | 10 KB |
 
 jsPDF + autotable load on first PDF export only; the initial bundle pays
-nothing for them. The API worker is a separate server-side bundle
-(`dist/_worker.js`, ~56 KB uncompressed) and is not part of this budget.
+nothing for them. The Worker is a separate server-side bundle
+(`dist/_worker.js`, now includes Better Auth) and is not part of this budget.
 
 ## Notes
 
-- **Admin session:** the login cookie is `HttpOnly`, `SameSite=Strict`, 8h, and
-  `Secure` on HTTPS origins. Admin pages render a login form; every payload
-  comes from a session-gated endpoint, never from a bundled constant.
+- **Portal session:** Better Auth cookie (`tgpc.session_token`, HttpOnly,
+  `SameSite=Lax`, `Secure` on HTTPS) + D1 session row; sign-out in the header.
+  Allowlist membership is rechecked on every request.
+- **Admin session:** separate `tgpc_admin` cookie, `HttpOnly`, `SameSite=Strict`,
+  8h, and `Secure` on HTTPS origins. Admin pages render a login form behind the
+  portal gate; every payload comes from a session-gated endpoint, never from a
+  bundled constant.
 - **Drawer print:** prints the profile card only (detached clone portal +
   print CSS).
 - **Wordmark contrast:** the header logotype is below the large-text floor and

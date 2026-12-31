@@ -10,6 +10,7 @@ import { useStats } from './lib/useStats';
 const Notices = lazy(() => import('./pages/Notices'));
 const Dispatch = lazy(() => import('./pages/Dispatch'));
 const Admin = lazy(() => import('./pages/Admin'));
+const Login = lazy(() => import('./pages/Login'));
 // The drawer (Radix Dialog + profile fetch) loads on first row activation.
 const RecordDrawer = lazy(() => import('./components/RecordDrawer'));
 
@@ -18,6 +19,7 @@ const TITLES: Record<ReturnType<typeof useRoute>, string> = {
   notices: 'Notices — TGPC RPh Index',
   dispatch: 'Dispatch List — TGPC RPh Index',
   admin: 'Admin — TGPC RPh Index',
+  login: 'Sign in — TGPC RPh Index',
 };
 
 function RouteFallback() {
@@ -32,14 +34,27 @@ function RouteFallback() {
 
 export default function App() {
   const route = useRoute();
-  const snapshot = useStats();
-  // Held here (not in Registry) so the profile survives a route change.
-  const [openReg, setOpenReg] = useState<string | null>(null);
 
   useEffect(() => {
     window.scrollTo(0, 0);
     document.title = TITLES[route];
   }, [route]);
+
+  if (route === 'login') {
+    return (
+      <Suspense fallback={null}>
+        <Login />
+      </Suspense>
+    );
+  }
+
+  return <PortalShell route={route} />;
+}
+
+function PortalShell({ route }: { route: Exclude<ReturnType<typeof useRoute>, 'login'> }) {
+  const snapshot = useStats();
+  // Held here (not in Registry) so the profile survives a route change.
+  const [openReg, setOpenReg] = useState<string | null>(null);
 
   return (
       <div className="app-backdrop flex h-dvh flex-col overflow-hidden">

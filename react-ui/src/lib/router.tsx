@@ -11,13 +11,14 @@
  */
 import { useCallback, useSyncExternalStore, type AnchorHTMLAttributes } from 'react';
 
-export type Route = 'registry' | 'notices' | 'dispatch' | 'admin';
+export type Route = 'registry' | 'notices' | 'dispatch' | 'admin' | 'login';
 
 export const ROUTE_HREF: Record<Route, string> = {
   registry: '/',
   notices: '/notice',
   dispatch: '/dispatch',
   admin: '/admin',
+  login: '/login',
 };
 
 const PATH_TO_ROUTE: Record<string, Route> = {
@@ -25,6 +26,7 @@ const PATH_TO_ROUTE: Record<string, Route> = {
   '/notice': 'notices',
   '/dispatch': 'dispatch',
   '/admin': 'admin',
+  '/login': 'login',
 };
 
 /** Unknown paths fall back to the registry, as the live app's catch-all does. */

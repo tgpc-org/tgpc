@@ -8,7 +8,8 @@ scrapes it into a queryable dataset — **91,048 registrations** as of 2026-10-2
 (77,049 active, 13,998 inactive, 1 unstatused) — enriches every record with
 photo, gender, validity and status, and serves it through a fast, mobile-first
 search UI. A record opens in an in-page drawer; the portal has no public
-profile URLs.
+profile URLs and search/admin access requires an approved portal account
+(public `/notice` pages and shared circular/dispatch file links stay open).
 
 ## What it does
 
@@ -19,7 +20,8 @@ profile URLs.
 - **Record drawer** — selecting a result opens the profile (photo, education,
   work experience, DG contact section) over the search page, with print. No
   address-bar URL, no separate page: profiles are deliberately not addressable.
-- **Notices** and **dispatch lists** from the council, with PDF links.
+- **Notices** and **dispatch lists** from the council, with PDF links; `/notice` and direct file links stay public, other portal pages require sign-in.
+- **Portal access** — free/open-source Better Auth on Cloudflare D1 with an email allowlist (email/password plus optional Google OAuth); `/login` and sign-out in the header.
 - **Health**: `/api/health` reports database latency and data freshness. Check
   it in a browser when you want to know whether the portal is working.
 
@@ -28,12 +30,13 @@ profile URLs.
 | Piece | Technology |
 |---|---|
 | Frontend | React 19, Tailwind CSS v4, TypeScript (Vite) |
-| API | TypeScript Worker on Cloudflare Pages (`react-ui/worker/`) |
+| API | TypeScript Worker on Cloudflare Pages (`react-ui/worker/`) — site gate + API |
+| Auth | Better Auth (MIT) + Cloudflare D1 (`AUTH_DB`, allowlist via `AUTH_ALLOWED_EMAILS`) |
 | Data | Supabase (Postgres + RPC + Storage) |
 | Files | Cloudflare R2 (photos, dispatch PDFs) |
 | Hosting | Cloudflare Pages (push to `main` deploys) |
 | Pipeline | Python 3.12 (CI), requests + BeautifulSoup + supabase-py |
-| Tests | `pytest` (306), `node:test` (94 worker) + Vitest (43 client), Playwright e2e |
+| Tests | `pytest` (306), `node:test` (106 worker) + Vitest (49 client), Playwright e2e |
 
 ## Repository layout
 
@@ -41,7 +44,7 @@ profile URLs.
 tgpc/
 ├── react-ui/            # Deployed app: React client + the /api/* Worker
 │   ├── src/             # pages, components, URL state, exports
-│   ├── worker/          # API routes, auth, rate limits, record contract
+│   ├── worker/          # Site gate, API routes, portal/admin auth, rate limits
 │   └── public/          # static assets (notice.json, fonts/icons, headers)
 ├── tgpc/                # Python pipeline: scrape → enrich → sync
 ├── scripts/             # DG contact fetch tooling, VM/VPS helpers
@@ -64,11 +67,13 @@ npm run dev            # http://127.0.0.1:5199
 Node is pinned to the version in `react-ui/.node-version` (24.x) — the same
 file Cloudflare Pages reads, so CI and production cannot drift.
 
-The dev server proxies `/api/*` to the deployed portal, so the client needs no
-secrets. To run the API locally, put `SUPABASE_URL`, `SUPABASE_SECRET_KEY`,
-`SUPABASE_PAT`, `ADMIN_SECRET` and the Cloudflare tokens in
-`react-ui/.dev.vars` (gitignored), then `npm run build && npx wrangler pages
-dev dist`.
+The dev server proxies `/api/*` to the deployed portal (including `/api/auth/*`,
+so sign in with an approved account), so the client needs no secrets. To run the
+Worker locally, put `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SUPABASE_PAT`,
+`ADMIN_SECRET`, the Cloudflare tokens, `BETTER_AUTH_SECRET` (32+ chars) and
+`AUTH_ALLOWED_EMAILS` in `react-ui/.dev.vars` (gitignored), apply the local D1
+schema (`cd react-ui && npx wrangler d1 migrations apply tgpc-auth --local`),
+then `npm run build && npx wrangler pages dev dist`.
 
 ### Pipeline
 

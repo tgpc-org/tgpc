@@ -370,3 +370,194 @@ export async function getAdminLinks(): Promise<AdminLinksResult> {
     return null;
   }
 }
+
+/* ── Portal auth (Better Auth, session gate) ───────────────────────────── */
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  name: string;
+}
+
+export interface AuthConfig {
+  configured: boolean;
+  googleEnabled: boolean;
+  signUpEnabled: boolean;
+}
+
+export type AuthResult =
+  | { kind: 'ok'; user: AuthUser }
+  | { kind: 'invalid'; message: string }
+  | { kind: 'rate-limited'; retryAfterSeconds?: number }
+  | { kind: 'unavailable' };
+
+export type SocialRedirect =
+  | { kind: 'redirect'; url: string }
+  | { kind: 'invalid'; message: string }
+  | { kind: 'rate-limited'; retryAfterSeconds?: number }
+  | { kind: 'unavailable' };
+
+const AUTH_ERROR_MESSAGES: Record<string, string> = {
+  INVALID_EMAIL_OR_PASSWORD: 'Wrong email or password.',
+  ACCESS_DENIED: 'This email is not on the access list.',
+  USER_ALREADY_EXISTS: 'An account with this email already exists. Sign in instead.',
+  PASSWORD_TOO_SHORT: 'Use a password of at least 8 characters.',
+  PASSWORD_TOO_LONG: 'That password is too long.',
+  INVALID_EMAIL: 'Enter a valid email address.',
+  INVALID_EMAIL_ADDRESS: 'Enter a valid email address.',
+  EMAIL_NOT_VERIFIED: 'Verify your email before signing in.',
+};
+
+async function authErrorMessage(r: Response): Promise<string> {
+  try {
+    const data = (await r.json()) as { message?: unknown; code?: unknown };
+    const code = typeof data.code === 'string' ? data.code : '';
+    if (code && AUTH_ERROR_MESSAGES[code]) return AUTH_ERROR_MESSAGES[code];
+    if (typeof data.message === 'string' && data.message.trim() !== '') return data.message;
+  } catch {
+    /* non-JSON error body */
+  }
+  return 'Could not sign in. Check your email and password.';
+}
+
+function cleanUser(raw: unknown): AuthUser | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const u = raw as { id?: unknown; email?: unknown; name?: unknown };
+  if (typeof u.id !== 'string' || typeof u.email !== 'string') return null;
+  return {
+    id: u.id,
+    email: u.email,
+    name: typeof u.name === 'string' ? u.name : u.email,
+  };
+}
+
+async function authFailure(r: Response): Promise<AuthResult | null> {
+  if (r.status === 429) {
+    return failureFrom(r) as { kind: 'rate-limited'; retryAfterSeconds?: number };
+  }
+  if (r.status === 400 || r.status === 401 || r.status === 403) {
+    return { kind: 'invalid', message: await authErrorMessage(r) };
+  }
+  return null;
+}
+
+export async function signInWithEmail(email: string, password: string): Promise<AuthResult> {
+  try {
+    const r = await fetch('/api/auth/sign-in/email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: email.trim(), password }),
+    });
+    if (r.ok) {
+      const data = (await r.json()) as { user?: unknown };
+      const user = cleanUser(data?.user);
+      return user ? { kind: 'ok', user } : { kind: 'unavailable' };
+    }
+    const invalid = await authFailure(r);
+    return invalid ?? { kind: 'unavailable' };
+  } catch {
+    return { kind: 'unavailable' };
+  }
+}
+
+export async function signUpWithEmail(
+  name: string,
+  email: string,
+  password: string,
+): Promise<AuthResult> {
+  try {
+    const r = await fetch('/api/auth/sign-up/email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: name.trim() || email.split('@')[0], email: email.trim(), password }),
+    });
+    if (r.ok) {
+      const data = (await r.json()) as { user?: unknown };
+      const user = cleanUser(data?.user);
+      return user ? { kind: 'ok', user } : { kind: 'unavailable' };
+    }
+    const invalid = await authFailure(r);
+    return invalid ?? { kind: 'unavailable' };
+  } catch {
+    return { kind: 'unavailable' };
+  }
+}
+
+export async function startGoogleSignIn(next: string): Promise<SocialRedirect> {
+  try {
+    const r = await fetch('/api/auth/sign-in/social', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ provider: 'google', callbackURL: safeNextPath(next) }),
+    });
+    if (r.ok) {
+      const data = (await r.json()) as { url?: unknown };
+      if (typeof data?.url === 'string' && /^https?:\/\//.test(data.url)) {
+        return { kind: 'redirect', url: data.url };
+      }
+      return { kind: 'unavailable' };
+    }
+    if (r.status === 429) {
+      return failureFrom(r) as { kind: 'rate-limited'; retryAfterSeconds?: number };
+    }
+    if (r.status === 400 || r.status === 401 || r.status === 403) {
+      return { kind: 'invalid', message: await authErrorMessage(r) };
+    }
+    return { kind: 'unavailable' };
+  } catch {
+    return { kind: 'unavailable' };
+  }
+}
+
+export async function getAuthSession(): Promise<AuthUser | null> {
+  try {
+    const r = await fetch('/api/auth/get-session');
+    if (!r.ok) return null;
+    const data = (await r.json()) as { user?: unknown } | null;
+    return cleanUser(data?.user);
+  } catch {
+    return null;
+  }
+}
+
+export async function portalSignOut(): Promise<void> {
+  try {
+    await fetch('/api/auth/sign-out', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+  } catch {
+    /* the login page will deny the stale session on the next protected request */
+  }
+}
+
+export async function getAuthConfig(): Promise<AuthConfig> {
+  const fallback: AuthConfig = { configured: false, googleEnabled: false, signUpEnabled: false };
+  try {
+    const r = await fetch('/api/auth-config');
+    if (!r.ok) return fallback;
+    const data = (await r.json()) as Partial<AuthConfig>;
+    return {
+      configured: data.configured === true,
+      googleEnabled: data.googleEnabled === true,
+      signUpEnabled: data.signUpEnabled === true,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+/** Only allow same-origin relative paths as post-login destinations. */
+export function safeNextPath(raw: string | null | undefined): string {
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) return '/';
+  try {
+    const base = 'https://tgpc.invalid';
+    const parsed = new URL(raw, base);
+    if (parsed.origin !== base) return '/';
+    if (parsed.pathname === '/login' || parsed.pathname.startsWith('/login/')) return '/';
+    return parsed.pathname + parsed.search + parsed.hash;
+  } catch {
+    return '/';
+  }
+}

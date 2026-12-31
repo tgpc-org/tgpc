@@ -11,6 +11,7 @@ import { requestIp, withSecurityHeaders } from './http.ts';
 import * as admin from './routes/admin.ts';
 import * as adminContacts from './routes/adminContacts.ts';
 import * as adminLinks from './routes/adminLinks.ts';
+import * as authConfig from './routes/authConfig.ts';
 import * as dispatch from './routes/dispatch.ts';
 import * as dispatchFile from './routes/dispatchFile.ts';
 import * as health from './routes/health.ts';
@@ -33,6 +34,7 @@ interface Route {
 
 const routes: Route[] = [
   { method: 'GET', pattern: /^\/api\/stats$/, handler: stats.GET },
+  { method: 'GET', pattern: /^\/api\/auth-config$/, handler: authConfig.GET },
   { method: 'GET', pattern: /^\/api\/search$/, handler: search.GET },
   { method: 'GET', pattern: /^\/api\/record$/, handler: record.GET },
   { method: 'GET', pattern: /^\/api\/refine$/, handler: refine.GET },

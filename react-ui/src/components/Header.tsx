@@ -4,10 +4,11 @@
  * primary tabs plus the day/night theme toggle.
  */
 import { useEffect, useState } from 'react';
-import { MoonIcon, SunIcon } from '@phosphor-icons/react';
+import { MoonIcon, SignOutIcon, SunIcon } from '@phosphor-icons/react';
 import HeaderStats from './HeaderStats';
 import { Link, ROUTE_HREF, useRoute, type Route } from '../lib/router';
 import type { RegistrySnapshot } from '../lib/useStats';
+import { getAuthSession, portalSignOut, type AuthUser } from '../lib/api';
 
 const NAV: { label: string; route: Route; key: string }[] = [
   { label: 'Search', route: 'registry', key: 'search' },
@@ -37,6 +38,17 @@ function BrandMark() {
 export default function Header({ snapshot }: { snapshot: RegistrySnapshot }) {
   const route = useRoute();
   const [mode, setMode] = useState<'light' | 'dark'>(initialMode);
+  const [user, setUser] = useState<AuthUser | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getAuthSession().then((u) => {
+      if (!cancelled) setUser(u);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Theme: `.dark` on <html> is what the --t-* tokens key off.
   useEffect(() => {
@@ -107,6 +119,20 @@ export default function Header({ snapshot }: { snapshot: RegistrySnapshot }) {
               );
             })}
           </nav>
+
+          {user ? (
+            <button
+              type="button"
+              onClick={() => {
+                void portalSignOut().then(() => window.location.assign('/login'));
+              }}
+              aria-label="Sign out"
+              title={`Sign out of ${user.email}`}
+              className="icon-btn h-8 w-8 rounded-lg"
+            >
+              <SignOutIcon size={16} />
+            </button>
+          ) : null}
 
           <button
             type="button"
