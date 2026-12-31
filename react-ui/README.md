@@ -97,10 +97,12 @@ pages served by the Worker.
 
 | Public without a portal session | Protected (302 to `/login?next=…` for pages, 401 JSON for APIs) |
 |---|---|
-| `/login`, `/notice`, `/dispatch`, `/notice.json`, `/api/notice`, `/api/dispatch`, `/api/auth-config` | `/`, `/admin`, unknown app routes |
-| `/api/notice-file/*`, `/api/dispatch/<file>` direct files | `/api/search`, `/api/record`, `/api/refine`, `/api/stats`, `/api/health`, `/api/photo/*` |
+| `/login`, `/notice`, `/dispatch`, `/notice.json`, `/api/notice`, `/api/dispatch`, `/api/stats`, `/api/auth-config` | `/`, `/admin`, unknown app routes |
+| `/api/notice-file/*`, `/api/dispatch/<file>` direct files | `/api/search`, `/api/record`, `/api/refine`, `/api/health`, `/api/photo/*` |
 | `/assets/*`, `/fonts/*`, favicons, static files above | `/api/admin*`, `/api/usage` (also accepts `x-quota-secret` for scripts) |
 | `/api/auth/*` (Better Auth sign-in/up/out/callbacks) | |
+
+On public archive pages (`/notice`, `/dispatch`) the header shows only public options — Notices, Dispatch List and Sign in — and renders the category stat chips as non-clickable figures. Search navigation and its category links appear only once a portal session is confirmed.
 
 Better Auth (`worker/lib/siteAuth.ts`, MIT, free) uses D1 binding `AUTH_DB`
 (`tgpc-auth`, schema in `migrations/0001_auth.sql`). Access is allowlist-first

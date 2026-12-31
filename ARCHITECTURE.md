@@ -717,7 +717,7 @@ the same result set. Unauthenticated page requests redirect to
 | `/api/refine` | Portal session required: refined-search proxy; allowlisted enums + sanitized text, one capped PostgREST query; rate-limited per IP (40/min, shared counter) |
 | `/api/record` | Portal session required: single-record proxy (ten safe columns); rate-limited per IP (60/min, shared counter) |
 | `/api/photo/[registration_number]` | Portal session required: rate-limited photo proxy (edge-cached 24h; misses throttled 30/min and 120/hour per IP, shared counter). The portal never exposes the underlying R2 URL, so the bucket cannot be walked by registration number |
-| `/api/stats` | Portal session required: stats + last-sync payload (service key server-side); polled every 60s, not realtime; edge-cached 120s |
+| `/api/stats` | **Public:** stats + last-sync payload (service key server-side) so the header stats stay visible on public archive pages; polled every 60s, not realtime; edge-cached 120s |
 | `/api/health` | Portal session required: connectivity + staleness health check (Supabase latency, last_sync freshness; 503 when down); rate-limited per IP (30/min on the shared tier — each call costs two PostgREST queries) |
 | `/api/notice` | **Public:** JSON — notice data from `public/notice.json` (edge-cached 5 minutes) |
 | `/api/notice-file/[name]` | **Public direct link:** proxied notice PDF/image (binding-backed; bucket can be private). Rate-limited per IP (60/min, shared counter) |
@@ -776,7 +776,7 @@ The 200-row ceiling is enforced in **two** places: the client cap in `searchLimi
   - **CSP** `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:` — no nonce is needed because the build emits no inline script (the theme bootstrap is `public/mode-init.js`, an external same-origin file), and there is no third-party origin at all
   - `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Strict-Transport-Security`, `Permissions-Policy`
   - `Cross-Origin-Opener-Policy: same-origin` + `Cross-Origin-Resource-Policy: same-origin` (cross-origin isolation)
-- **Gated portal, public notices/dispatch archive** — `worker/site.ts` gates every page and protected API behind a verified, allowlisted Better Auth session: unauthenticated pages 302 to `/login?next=…`, APIs return `401 {error:"Unauthorized"}`. Public exceptions are `/login`, `/notice`, `/dispatch`, `/api/notice`, `/api/dispatch`, `/api/notice-file/*`, `/api/dispatch/<file>` direct PDFs and Better Auth's `/api/auth/*`; static assets bypass the Worker via `_routes.json`. The old admin secret gate (`/api/admin`, `/api/admin/*`, `/api/usage`) remains as a second layer (admin cookie or `x-quota-secret`; 403 without it) — pinned by `worker/routes/adminLinks.test.ts`, `worker/site.test.ts` and the deployed gate contract in `tests/gate/`. There is no public profile surface; records open in the search page's drawer
+- **Gated portal, public notices/dispatch archive** — `worker/site.ts` gates every page and protected API behind a verified, allowlisted Better Auth session: unauthenticated pages 302 to `/login?next=…`, APIs return `401 {error:"Unauthorized"}`. Public exceptions are `/login`, `/notice`, `/dispatch`, `/api/notice`, `/api/dispatch`, `/api/stats`, `/api/notice-file/*`, `/api/dispatch/<file>` direct PDFs and Better Auth's `/api/auth/*`; static assets bypass the Worker via `_routes.json`. On public archive pages the header shows only public nav items (Notices, Dispatch List, Sign in) and static category stat chips; Search and its category links appear only after sign-in. The old admin secret gate (`/api/admin`, `/api/admin/*`, `/api/usage`) remains as a second layer (admin cookie or `x-quota-secret`; 403 without it) — pinned by `worker/routes/adminLinks.test.ts`, `worker/site.test.ts` and the deployed gate contract in `tests/gate/`. There is no public profile surface; records open in the search page's drawer
 - **Profile data** — `/api/record` reads Supabase with the service key in-process (`worker/lib/records.ts`); the drawer calls `/api/record?reg=` and there is no profile page to cache
 - **Photos** — served only through `/api/photo/<reg>` (edge-cached 24h). The R2 URL is never exposed, misses are throttled per IP (30/min and 120/hour, shared counter), and cached views bypass both the throttle and the R2 fetch. The route reads the bucket through the `DISPATCH` binding, so the bucket can be made private in the Cloudflare dashboard without breaking the portal
 - **Notices** — PDFs/images served only through `/api/notice-file/<name>` (binding-backed, rate-limited 60/min). `notice.json` points at the proxy, not the bucket. The bucket can be made private
@@ -918,8 +918,8 @@ resource.
 origin (`npx playwright test --config=playwright.gate.config.ts`, baseURL
 `PROD_URL ?? https://tgpc.pages.dev`) with a fresh unauthenticated context:
 `/` and `/admin` redirect to `/login`, `/login`, `/notice` and `/dispatch`
-render, public notices/dispatch listings and file links answer, and protected
-APIs return 401. It is
+render, public notices/dispatch listings, cover stats and file links answer,
+and protected APIs return 401. It is
 rollout-aware: before `/api/auth-config` exists on the origin it asserts the
 previous open contract so a PR can pass against the currently deployed build,
 then pins the new gate automatically once deployed. CI runs this in `ci.yml`'s

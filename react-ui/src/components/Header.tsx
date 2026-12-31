@@ -39,11 +39,14 @@ export default function Header({ snapshot }: { snapshot: RegistrySnapshot }) {
   const route = useRoute();
   const [mode, setMode] = useState<'light' | 'dark'>(initialMode);
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [sessionReady, setSessionReady] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     getAuthSession().then((u) => {
-      if (!cancelled) setUser(u);
+      if (cancelled) return;
+      setUser(u);
+      setSessionReady(true);
     });
     return () => {
       cancelled = true;
@@ -66,6 +69,10 @@ export default function Header({ snapshot }: { snapshot: RegistrySnapshot }) {
   const activeKey =
     route === 'registry' ? 'search' : route === 'notices' ? 'notice' : route === 'dispatch' ? 'dispatch' : '';
 
+  // Public archive pages show only public options until a session is confirmed.
+  const navItems = user ? NAV : NAV.filter((item) => item.route !== 'registry');
+  const homeHref = user ? ROUTE_HREF.registry : ROUTE_HREF.notices;
+
   return (
     <header
       className="z-50 shrink-0 border-b backdrop-blur-xl"
@@ -77,9 +84,9 @@ export default function Header({ snapshot }: { snapshot: RegistrySnapshot }) {
       <div className="container-page">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2">
           <Link
-            href={ROUTE_HREF.registry}
+            href={homeHref}
             className="flex shrink-0 items-center gap-2.5 rounded-lg no-underline"
-            title="TGPC RPh Index — home"
+            title={user ? 'TGPC RPh Index — home' : 'TGPC RPh Index — notices'}
           >
             <BrandMark />
             <span className="flex min-w-0 flex-col leading-none">
@@ -92,7 +99,7 @@ export default function Header({ snapshot }: { snapshot: RegistrySnapshot }) {
             </span>
           </Link>
 
-          <HeaderStats snapshot={snapshot} />
+          <HeaderStats snapshot={snapshot} interactive={user !== null} />
         </div>
 
         <div
@@ -104,7 +111,7 @@ export default function Header({ snapshot }: { snapshot: RegistrySnapshot }) {
             className="-mx-1 flex min-w-0 flex-1 items-center gap-1 overflow-x-auto px-1"
             style={{ scrollbarWidth: 'none' }}
           >
-            {NAV.map((item) => {
+            {navItems.map((item) => {
               const on = item.key === activeKey;
               return (
                 <Link
@@ -132,6 +139,10 @@ export default function Header({ snapshot }: { snapshot: RegistrySnapshot }) {
             >
               <SignOutIcon size={16} />
             </button>
+          ) : sessionReady ? (
+            <Link href="/login" className="btn btn-soft h-8 px-2.5 text-xs" aria-label="Sign in">
+              Sign in
+            </Link>
           ) : null}
 
           <button

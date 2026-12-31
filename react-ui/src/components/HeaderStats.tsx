@@ -33,7 +33,40 @@ function statusLabel(snapshot: RegistrySnapshot): string {
   return snapshot.status === 'Live' ? 'Live' : 'Offline';
 }
 
-function CategoryChip({ cat, count }: { cat: Category; count: string }) {
+function CategoryChip({
+  cat,
+  count,
+  interactive,
+}: {
+  cat: Category;
+  count: string;
+  interactive: boolean;
+}) {
+  const content = (
+    <>
+      <span
+        className="h-1.5 w-1.5 shrink-0 rounded-full"
+        style={{ background: CATEGORY_COLORS[cat] }}
+        aria-hidden="true"
+      />
+      <span className="font-medium">{cat}</span>
+      <span className="font-semibold tabular-nums text-[var(--t-ink)]">{count}</span>
+    </>
+  );
+
+  if (!interactive) {
+    return (
+      <Badge
+        variant="outline"
+        size="xs"
+        className="text-[var(--t-muted)]"
+        title={`${cat}: ${count}`}
+      >
+        {content}
+      </Badge>
+    );
+  }
+
   return (
     <Badge
       asChild
@@ -46,15 +79,58 @@ function CategoryChip({ cat, count }: { cat: Category; count: string }) {
         title={`Browse ${cat} pharmacists (${count})`}
         aria-label={`Browse ${cat} pharmacists (${count})`}
       >
+        {content}
+      </Link>
+    </Badge>
+  );
+}
+
+function MobileCategoryTile({
+  cat,
+  count,
+  interactive,
+}: {
+  cat: Category;
+  count: string;
+  interactive: boolean;
+}) {
+  const content = (
+    <>
+      <span className="flex max-w-full items-center gap-0.5 whitespace-nowrap text-[0.5rem] font-semibold leading-none tracking-tight text-[var(--t-muted)] sm:text-[0.56rem]">
         <span
           className="h-1.5 w-1.5 shrink-0 rounded-full"
           style={{ background: CATEGORY_COLORS[cat] }}
           aria-hidden="true"
         />
-        <span className="font-medium">{cat}</span>
-        <span className="font-semibold tabular-nums text-[var(--t-ink)]">{count}</span>
-      </Link>
-    </Badge>
+        {cat}
+      </span>
+      <span className="font-display text-[0.64rem] font-bold leading-none tabular-nums text-[var(--t-ink)] sm:text-[0.7rem]">
+        {count}
+      </span>
+    </>
+  );
+  const className =
+    'flex min-w-0 flex-col items-center gap-0.5 rounded-lg border px-0.5 py-1 sm:px-1';
+  const style = { background: 'var(--t-card)', borderColor: 'var(--t-border)' };
+
+  if (!interactive) {
+    return (
+      <div className={className} style={style} title={`${cat}: ${count}`}>
+        {content}
+      </div>
+    );
+  }
+
+  return (
+    <Link
+      href={`/?cat=${encodeURIComponent(cat)}`}
+      title={`Browse ${cat} pharmacists (${count})`}
+      aria-label={`Browse ${cat} pharmacists (${count})`}
+      className={`${className} no-underline transition-colors hover:bg-[var(--t-surface)]`}
+      style={style}
+    >
+      {content}
+    </Link>
   );
 }
 
@@ -102,7 +178,13 @@ function MobileTile({
   );
 }
 
-export default function HeaderStats({ snapshot }: { snapshot: RegistrySnapshot }) {
+export default function HeaderStats({
+  snapshot,
+  interactive = false,
+}: {
+  snapshot: RegistrySnapshot;
+  interactive?: boolean;
+}) {
   const { stats, lastSyncIso, freshness } = snapshot;
   const state = statusLabel(snapshot);
   const stale = freshness.state === 'stale' || snapshot.status === 'Offline';
@@ -201,7 +283,7 @@ export default function HeaderStats({ snapshot }: { snapshot: RegistrySnapshot }
         <div className="flex flex-wrap items-center justify-end gap-1" aria-label="Category counts">
           <span className="type-label mr-0.5 hidden text-[0.54rem] lg:inline">By category</span>
           {CATEGORIES.map((cat) => (
-            <CategoryChip key={cat} cat={cat} count={fmt(stats, cat)} />
+            <CategoryChip key={cat} cat={cat} count={fmt(stats, cat)} interactive={interactive} />
           ))}
         </div>
       </div>
@@ -221,26 +303,12 @@ export default function HeaderStats({ snapshot }: { snapshot: RegistrySnapshot }
         </div>
         <div className="grid grid-cols-6 gap-0.5 sm:gap-1" aria-label="Category counts">
           {CATEGORIES.map((cat) => (
-            <Link
+            <MobileCategoryTile
               key={cat}
-              href={`/?cat=${encodeURIComponent(cat)}`}
-              title={`Browse ${cat} pharmacists (${fmt(stats, cat)})`}
-              aria-label={`Browse ${cat} pharmacists (${fmt(stats, cat)})`}
-              className="flex min-w-0 flex-col items-center gap-0.5 rounded-lg border px-0.5 py-1 no-underline transition-colors hover:bg-[var(--t-surface)] sm:px-1"
-              style={{ background: 'var(--t-card)', borderColor: 'var(--t-border)' }}
-            >
-              <span className="flex max-w-full items-center gap-0.5 whitespace-nowrap text-[0.5rem] font-semibold leading-none tracking-tight text-[var(--t-muted)] sm:text-[0.56rem]">
-                <span
-                  className="h-1.5 w-1.5 shrink-0 rounded-full"
-                  style={{ background: CATEGORY_COLORS[cat] }}
-                  aria-hidden="true"
-                />
-                {cat}
-              </span>
-              <span className="font-display text-[0.64rem] font-bold leading-none tabular-nums text-[var(--t-ink)] sm:text-[0.7rem]">
-                {fmt(stats, cat)}
-              </span>
-            </Link>
+              cat={cat}
+              count={fmt(stats, cat)}
+              interactive={interactive}
+            />
           ))}
         </div>
       </div>

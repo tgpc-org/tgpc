@@ -101,6 +101,7 @@ enrollment beyond the allowlist, and no write path exposed to portal users.
   mobile cards, active-filter chips, refiners popover and exports. Registry
   totals, active/inactive counts, sync age and category counts live in the
   header stats module at every viewport size.
+- **Public vs signed-in navigation:** the header shows only public tabs (Notices, Dispatch List) plus a Sign in action until a portal session is confirmed; Search and category stat links appear only after sign-in so public archive pages never expose options that just bounce to login.
 - **Notices & Dispatch:** shared `PageHeader` (eyebrow + display heading),
   search and segmented year tabs; Notices renders a date/title list card,
   Dispatch a responsive PDF card grid. Both mirror year/search to the URL.
@@ -346,7 +347,7 @@ and production cannot drift.
 | `/dispatch` | public, client-side fetch | Calls the public `/api/dispatch` listing; PDFs stay shareable via `/api/dispatch/<file>` |
 | `/` | portal session, client search | Query, refiners and sort are mirrored to the URL, so links and back/forward restore the same result set |
 | `/admin` | portal session + admin cookie | Usage, internal links, DG contact lookup behind the portal gate and the second admin unlock |
-| `/api/*` | gate then proxies | Better Auth under `/api/auth/*`; public notice/file links plus protected proxies — see §7.3 |
+| `/api/*` | gate then proxies | Better Auth under `/api/auth/*`; public notice, dispatch archive, stats and file links plus protected proxies — see §7.3 |
 
 There is no public profile URL and no sitemap. Records open in the drawer over the
 search page, which keeps the registry out of search engines and bulk crawlers.
@@ -372,13 +373,14 @@ The browser holds **no** Supabase key:
 | `getRecord()` | `/api/record?reg=` | one row, ten safe columns |
 | `getStats()` / `getLastSync()` | `/api/stats` | stats RPC + `metadata.last_sync` |
 
-All four routes require a verified, allowlisted portal session at the Worker
-gate (401 JSON without one). The proxy is still the security boundary, not the
-client: `lim` is clamped to 1..200 server-side, refiners are rebuilt from
-allowlisted enums, text is stripped of PostgREST metacharacters, and the row
-ceiling is a fixed literal. Public exceptions — `/api/notice`,
-`/api/notice`, `/api/dispatch`, `/api/notice-file/*` and direct
-`/api/dispatch/<file>` PDFs — keep their own per-IP limits.
+The search, refine and record routes require a verified, allowlisted portal
+session at the Worker gate (401 JSON without one); `/api/stats` stays public so
+the always-visible header stats work on public archive pages. The proxy is
+still the security boundary, not the client: `lim` is clamped to 1..200
+server-side, refiners are rebuilt from allowlisted enums, text is stripped of
+PostgREST metacharacters, and the row ceiling is a fixed literal. Public
+exceptions — `/api/notice`, `/api/dispatch`, `/api/stats`, `/api/notice-file/*`
+and direct `/api/dispatch/<file>` PDFs — keep their own per-IP limits.
 
 The client distinguishes *empty* from *broken*: lookups return tagged outcomes
 (`ok | invalid | not-found | rate-limited | unavailable`), so "No record found"
@@ -426,7 +428,7 @@ listings and shared file links stay open by design. The security work is about
 | Concern | Control |
 |---|---|
 | Portal access | Better Auth 1.7 (MIT) on D1; HttpOnly `SameSite=Lax` session cookies (Secure on HTTPS), database-backed auth rate limits; `AUTH_ALLOWED_EMAILS` enforced on signup/link and rechecked on every session lookup (fail closed when unset) |
-| Public council archive | Public by design (`/notice`, `/dispatch`, `/api/notice`, `/api/dispatch`, `/api/notice-file/*`, `/api/dispatch/<file>`), still per-IP rate-limited; registry data and admin APIs require a portal session |
+| Public council archive | Public by design (`/notice`, `/dispatch`, `/api/notice`, `/api/dispatch`, `/api/stats`, `/api/notice-file/*`, `/api/dispatch/<file>`), still per-IP rate-limited; registry search/record data and admin APIs require a portal session. Public pages hide Search and search-only category links until sign-in |
 | Database key in the browser | Removed entirely; all reads go through service-key proxies |
 | Abuse of search | Per-IP limiter: 120/min local budget, shared Postgres counter once the local budget is spent; strict endpoints consult the shared counter on **every** call |
 | Credential brute force | Portal: Better Auth DB-backed limits (10 sign-ins/min, 5 sign-ups/min per IP). Admin unlock: 5 attempts/min, constant-time compare, fixed 250 ms delay, shared counter on every attempt |

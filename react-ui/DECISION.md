@@ -146,8 +146,10 @@ data.
   `/api/notice-file/*`, direct `/api/dispatch/<file>` links, `/api/auth/*`
   and static assets; everything else requires a portal session (admin secret
   remains a second layer). `_routes.json` widened to `/*` with static-asset
-  exclusions. Later that day the public dispatch archive was restored as well
-  (`/dispatch` and `/api/dispatch`), keeping registry search and admin gated.
+  exclusions. Later that day the public dispatch archive (`/dispatch`,
+  `/api/dispatch`) and header stats (`/api/stats`) were made public, keeping
+  registry search/record and admin gated; public pages hide Search navigation
+  and category links until sign-in.
 
 ## What would change this
 
