@@ -64,13 +64,13 @@ this free setup).
 so asset/crawler traffic still avoids Worker invocations. Everything else is
 gated or publicly allowlisted in the Worker (`worker/site.ts`):
 
-- **Public:** `/login`, `/notice`, `/notice.json`, `/api/notice`,
-  `/api/notice-file/*`, `/api/dispatch/<file>` direct PDFs, `/api/auth-config`,
-  `/api/auth/*`, static assets.
-- **Protected:** `/`, `/dispatch`, `/admin`, unknown app paths (302 to
-  `/login?next=…`); `/api/search`, `/api/record`, `/api/refine`, `/api/stats`,
-  `/api/health`, `/api/photo/*`, `/api/dispatch` listing, `/api/usage`,
-  `/api/admin*` (401 JSON without a portal session).
+- **Public:** `/login`, `/notice`, `/dispatch`, `/notice.json`, `/api/notice`,
+  `/api/dispatch` listing, `/api/notice-file/*`, `/api/dispatch/<file>` direct
+  PDFs, `/api/auth-config`, `/api/auth/*`, static assets.
+- **Protected:** `/`, `/admin`, unknown app paths (302 to `/login?next=…`);
+  `/api/search`, `/api/record`, `/api/refine`, `/api/stats`, `/api/health`,
+  `/api/photo/*`, `/api/usage`, `/api/admin*` (401 JSON without a portal
+  session).
 
 The existing admin-secret gate (`ADMIN_SECRET`, `tgpc_admin` cookie) remains as
 a second layer behind portal auth.
@@ -111,8 +111,7 @@ previous public-contract deployment.
 - [ ] `/` redirects (302) to `/login?next=%2F` without a session
 - [ ] `/login` renders; sign in with an allowlisted email/password works; wrong password shows "Wrong email or password."
 - [ ] Sign-up with a non-allowlisted email is rejected (403, no account/session)
-- [ ] `/notice` loads publicly; notice PDF links open; `/api/notice` and `/api/notice-file/...` answer without a session
-- [ ] `/api/dispatch/<file>.pdf` direct links answer without a session; `/api/dispatch` listing is 401 without one
+- [ ] `/notice` and `/dispatch` load publicly; their listings (`/api/notice`, `/api/dispatch`) and PDF links answer without a session
 - [ ] `/api/search`, `/api/health`, `/api/stats`, `/api/usage`, `/api/admin/*` return 401 JSON without a session
 - [ ] After sign-in, `/?q=<name>&cat=BPharm` restores results on reload; back/forward restores the earlier page; stats show in header
 - [ ] Drawer photo loads (`/api/photo/<reg>?sig=…`); Print prints the profile only

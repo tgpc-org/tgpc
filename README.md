@@ -9,7 +9,8 @@ scrapes it into a queryable dataset — **91,048 registrations** as of 2026-10-2
 photo, gender, validity and status, and serves it through a fast, mobile-first
 search UI. A record opens in an in-page drawer; the portal has no public
 profile URLs and search/admin access requires an approved portal account
-(public `/notice` pages and shared circular/dispatch file links stay open).
+(public `/notice` and `/dispatch` pages and shared council file links stay
+open).
 
 ## What it does
 
@@ -20,7 +21,7 @@ profile URLs and search/admin access requires an approved portal account
 - **Record drawer** — selecting a result opens the profile (photo, education,
   work experience, DG contact section) over the search page, with print. No
   address-bar URL, no separate page: profiles are deliberately not addressable.
-- **Notices** and **dispatch lists** from the council, with PDF links; `/notice` and direct file links stay public, other portal pages require sign-in.
+- **Notices** and **dispatch lists** from the council, with PDF links; `/notice`, `/dispatch` and shared file links stay public, registry search and admin require sign-in.
 - **Portal access** — free/open-source Better Auth on Cloudflare D1 with an email allowlist (email/password plus optional Google OAuth); `/login` and sign-out in the header.
 - **Health**: `/api/health` reports database latency and data freshness. Check
   it in a browser when you want to know whether the portal is working.

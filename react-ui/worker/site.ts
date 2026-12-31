@@ -13,7 +13,7 @@ import { handle as handleApi } from './router.ts';
 import { getSiteSession, handleAuthRequest } from './lib/siteAuth.ts';
 
 const AUTH_BASE = '/api/auth';
-const PUBLIC_PAGES = new Set(['/login', '/notice']);
+const PUBLIC_PAGES = new Set(['/login', '/notice', '/dispatch']);
 const PUBLIC_ASSETS = [
   '/favicon.ico',
   '/favicon.svg',
@@ -43,8 +43,8 @@ export function isPublicApiPath(path: string, method: string): boolean {
   if (m !== 'GET') return false;
   if (path === '/api/auth-config' || path === '/api/notice') return true;
   if (path.startsWith('/api/notice-file/')) return true;
-  // Direct dispatch PDF links stay usable; the listing itself is gated.
-  if (/^\/api\/dispatch\/[^/]+$/.test(path)) return true;
+  // The dispatch page, its listing and direct PDF links are public archive data.
+  if (path === '/api/dispatch' || /^\/api\/dispatch\/[^/]+$/.test(path)) return true;
   return false;
 }
 

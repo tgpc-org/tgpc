@@ -343,8 +343,8 @@ and production cannot drift.
 |---|---|---|
 | `/login` | public, client form | Better Auth email/password (optional Google); shows a warning if auth is not configured |
 | `/notice` | public, client-side fetch | Notices call the public `/api/notice`; circular files stay shareable via `/api/notice-file/*` |
+| `/dispatch` | public, client-side fetch | Calls the public `/api/dispatch` listing; PDFs stay shareable via `/api/dispatch/<file>` |
 | `/` | portal session, client search | Query, refiners and sort are mirrored to the URL, so links and back/forward restore the same result set |
-| `/dispatch` | portal session, client-side fetch | Calls the session-gated `/api/dispatch` listing; direct `/api/dispatch/<file>` PDF links stay public |
 | `/admin` | portal session + admin cookie | Usage, internal links, DG contact lookup behind the portal gate and the second admin unlock |
 | `/api/*` | gate then proxies | Better Auth under `/api/auth/*`; public notice/file links plus protected proxies — see §7.3 |
 
@@ -377,8 +377,8 @@ gate (401 JSON without one). The proxy is still the security boundary, not the
 client: `lim` is clamped to 1..200 server-side, refiners are rebuilt from
 allowlisted enums, text is stripped of PostgREST metacharacters, and the row
 ceiling is a fixed literal. Public exceptions — `/api/notice`,
-`/api/notice-file/*` and direct `/api/dispatch/<file>` PDFs — keep their own
-per-IP limits.
+`/api/notice`, `/api/dispatch`, `/api/notice-file/*` and direct
+`/api/dispatch/<file>` PDFs — keep their own per-IP limits.
 
 The client distinguishes *empty* from *broken*: lookups return tagged outcomes
 (`ok | invalid | not-found | rate-limited | unavailable`), so "No record found"
@@ -419,13 +419,14 @@ byte-identical to a MISS (`X-Cache` reports which).
 
 ## 8. Security model
 
-The portal surface is gated; public notice pages and shared file links stay
-open by design. The security work is about **not** widening either boundary.
+The portal surface is gated; public notice and dispatch archive pages,
+listings and shared file links stay open by design. The security work is about
+**not** widening either boundary.
 
 | Concern | Control |
 |---|---|
 | Portal access | Better Auth 1.7 (MIT) on D1; HttpOnly `SameSite=Lax` session cookies (Secure on HTTPS), database-backed auth rate limits; `AUTH_ALLOWED_EMAILS` enforced on signup/link and rechecked on every session lookup (fail closed when unset) |
-| Shared notice/dispatch files | Public by design (`/api/notice`, `/api/notice-file/*`, `/api/dispatch/<file>`), still per-IP rate-limited; the `/api/dispatch` listing and all data/admin APIs require a portal session |
+| Public council archive | Public by design (`/notice`, `/dispatch`, `/api/notice`, `/api/dispatch`, `/api/notice-file/*`, `/api/dispatch/<file>`), still per-IP rate-limited; registry data and admin APIs require a portal session |
 | Database key in the browser | Removed entirely; all reads go through service-key proxies |
 | Abuse of search | Per-IP limiter: 120/min local budget, shared Postgres counter once the local budget is spent; strict endpoints consult the shared counter on **every** call |
 | Credential brute force | Portal: Better Auth DB-backed limits (10 sign-ins/min, 5 sign-ups/min per IP). Admin unlock: 5 attempts/min, constant-time compare, fixed 250 ms delay, shared counter on every attempt |
