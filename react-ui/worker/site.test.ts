@@ -151,6 +151,9 @@ describe('site path helpers', () => {
     assert.equal(isPublicApiPath('/api/dispatch', 'HEAD'), true);
     assert.equal(isPublicApiPath('/api/dispatch', 'POST'), false);
     assert.equal(isPublicApiPath('/api/auth-config', 'GET'), true);
+    assert.equal(isPublicApiPath('/api/stats', 'GET'), true);
+    assert.equal(isPublicApiPath('/api/stats', 'HEAD'), true);
+    assert.equal(isPublicApiPath('/api/stats', 'POST'), false);
     assert.equal(isPublicApiPath('/api/search', 'GET'), false);
     assert.equal(isPublicApiPath('/api/health', 'GET'), false);
     assert.equal(isPublicApiPath('/api/admin/links', 'GET'), false);
@@ -221,9 +224,10 @@ describe('site gate', () => {
       configured: true,
       googleEnabled: false,
       signUpEnabled: true,
+      publicStats: true,
     });
 
-    for (const path of ['/api/notice-file/missing.pdf', '/api/dispatch/DL01012025.pdf', '/api/dispatch']) {
+    for (const path of ['/api/notice-file/missing.pdf', '/api/dispatch/DL01012025.pdf', '/api/dispatch', '/api/stats']) {
       const res = await handleSite(req(path), env);
       assert.notEqual(res.status, 401, path);
       assert.notEqual(res.status, 403, path);

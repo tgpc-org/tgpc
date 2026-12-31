@@ -41,7 +41,13 @@ export function isAuthPath(path: string): boolean {
 export function isPublicApiPath(path: string, method: string): boolean {
   const m = method === 'HEAD' ? 'GET' : method;
   if (m !== 'GET') return false;
-  if (path === '/api/auth-config' || path === '/api/notice') return true;
+  if (
+    path === '/api/auth-config' ||
+    path === '/api/notice' ||
+    path === '/api/stats'
+  ) {
+    return true;
+  }
   if (path.startsWith('/api/notice-file/')) return true;
   // The dispatch page, its listing and direct PDF links are public archive data.
   if (path === '/api/dispatch' || /^\/api\/dispatch\/[^/]+$/.test(path)) return true;

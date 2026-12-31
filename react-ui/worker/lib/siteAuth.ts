@@ -59,6 +59,7 @@ export interface AuthConfigSummary {
   googleEnabled: boolean;
   signUpEnabled: boolean;
   configured: boolean;
+  publicStats: boolean;
 }
 
 function googleCredentials(env: Env): { clientId: string; clientSecret: string } | null {
@@ -74,6 +75,9 @@ export function authConfig(env: Env): AuthConfigSummary {
     configured,
     googleEnabled: configured && googleCredentials(env) !== null,
     signUpEnabled: configured && allowedEmails(env).length > 0,
+    // Header stats stay visible on public archive pages, so scripts can tell
+    // whether this deployment serves /api/stats publicly.
+    publicStats: true,
   };
 }
 

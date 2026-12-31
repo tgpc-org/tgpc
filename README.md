@@ -22,7 +22,7 @@ open).
   work experience, DG contact section) over the search page, with print. No
   address-bar URL, no separate page: profiles are deliberately not addressable.
 - **Notices** and **dispatch lists** from the council, with PDF links; `/notice`, `/dispatch` and shared file links stay public, registry search and admin require sign-in.
-- **Portal access** — free/open-source Better Auth on Cloudflare D1 with an email allowlist (email/password plus optional Google OAuth); `/login` and sign-out in the header.
+- **Portal access** — free/open-source Better Auth on Cloudflare D1 with an email allowlist (email/password plus optional Google OAuth); `/login` and sign-out in the header. Public archive pages show only public options (Notices, Dispatch List, Sign in) until signed in.
 - **Health**: `/api/health` reports database latency and data freshness. Check
   it in a browser when you want to know whether the portal is working.
 
