@@ -26,26 +26,42 @@ await build({
     format: 'esm',
     file: join(outDir, '_worker.js'),
     sourcemap: false,
+    // Pages advanced mode needs one `_worker.js` file; Better Auth pulls in
+    // adapter chunks, so inline them instead of emitting sibling files.
+    codeSplitting: false,
   },
   logLevel: 'warn',
 });
 
-// Only /api/* may invoke the Worker. Everything else — pages, assets,
-// notice.json — is served directly by Pages, so an old crawler walking
-// unknown paths costs zero invocations.
+// The gate needs to see app navigations as well as API calls, so every path
+// enters the Worker except immutable static assets and public feeds. Those
+// exclusions keep crawler/asset traffic off the Worker invocation budget.
+// Public notice/dispatch file links are `/api/*`, so they still pass through
+// the gate (which deliberately lets them through without a session).
 const routes = {
   version: 1,
-  include: ['/api/*'],
-  exclude: [],
+  include: ['/*'],
+  exclude: [
+    '/assets/*',
+    '/fonts/*',
+    '/favicon.ico',
+    '/favicon.svg',
+    '/favicon-192.png',
+    '/manifest.json',
+    '/mode-init.js',
+    '/notice.json',
+    '/pdf.svg',
+    '/robots.txt',
+  ],
 };
 writeFileSync(join(outDir, '_routes.json'), `${JSON.stringify(routes, null, '\t')}\n`);
 
 const worker = readFileSync(join(outDir, '_worker.js'), 'utf8');
-if (!worker.includes('/api/')) {
-  throw new Error('worker bundle does not contain the API router');
+if (!worker.includes('/api/') || !worker.includes('/api/auth')) {
+  throw new Error('worker bundle does not contain the site gate and API router');
 }
 if (!existsSync(join(outDir, 'index.html'))) {
   throw new Error('dist/index.html is missing — run vite build before this step');
 }
 
-console.log(`[build-worker] dist/_worker.js ${(worker.length / 1024).toFixed(1)} KB, routes /api/*`);
+console.log(`[build-worker] dist/_worker.js ${(worker.length / 1024).toFixed(1)} KB, routes /* (assets excluded)`);

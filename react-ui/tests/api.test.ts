@@ -6,6 +6,12 @@ import {
   sortByRegistration,
   rankRecords,
   sanitizeLinkGroups,
+  safeNextPath,
+  signInWithEmail,
+  signUpWithEmail,
+  startGoogleSignIn,
+  getAuthSession,
+  getAuthConfig,
 } from '../src/lib/api';
 import type { PharmacistRecord } from '../src/lib/types';
 
@@ -177,5 +183,148 @@ describe('fetchDispatchFiles', () => {
       vi.fn(async () => new Response('slow down', { status: 429, headers: { 'retry-after': '30' } })),
     );
     expect(await fetchDispatchFiles()).toEqual({ kind: 'rate-limited', retryAfterSeconds: 30 });
+  });
+});
+
+describe('safeNextPath', () => {
+  it('keeps same-origin paths and query strings', () => {
+    expect(safeNextPath('/')).toBe('/');
+    expect(safeNextPath('/?q=ramesh&cat=BPharm')).toBe('/?q=ramesh&cat=BPharm');
+    expect(safeNextPath('/notice?year=2026#latest')).toBe('/notice?year=2026#latest');
+  });
+
+  it('rejects external, protocol-relative, backslash and login targets', () => {
+    for (const bad of [
+      undefined,
+      null,
+      '',
+      'https://evil.test/',
+      '//evil.test/',
+      '/\\evil.test',
+      '/login',
+      '/login?next=/',
+      'javascript:alert(1)',
+    ]) {
+      expect(safeNextPath(bad), String(bad)).toBe('/');
+    }
+  });
+});
+
+describe('portal auth API', () => {
+  it('signs in and returns the clean user', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({ user: { id: 'u1', email: 'a@example.com', name: 'A', extra: true } }),
+          { status: 200 },
+        ),
+      ),
+    );
+    expect(await signInWithEmail(' a@example.com ', 'password123')).toEqual({
+      kind: 'ok',
+      user: { id: 'u1', email: 'a@example.com', name: 'A' },
+    });
+  });
+
+  it('maps auth error codes to human messages, rate limits and outages', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(JSON.stringify({ code: 'INVALID_EMAIL_OR_PASSWORD' }), { status: 401 }),
+      ),
+    );
+    expect(await signInWithEmail('a@example.com', 'bad')).toEqual({
+      kind: 'invalid',
+      message: 'Wrong email or password.',
+    });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(JSON.stringify({ code: 'ACCESS_DENIED' }), { status: 403 }),
+      ),
+    );
+    expect(await signUpWithEmail('A', 'a@example.com', 'password123')).toEqual({
+      kind: 'invalid',
+      message: 'This email is not on the access list.',
+    });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('slow', { status: 429, headers: { 'retry-after': '30' } })),
+    );
+    expect(await signInWithEmail('a@example.com', 'x')).toEqual({
+      kind: 'rate-limited',
+      retryAfterSeconds: 30,
+    });
+
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('bad', { status: 502 })));
+    expect(await signInWithEmail('a@example.com', 'x')).toEqual({ kind: 'unavailable' });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new Error('offline');
+      }),
+    );
+    expect(await signInWithEmail('a@example.com', 'x')).toEqual({ kind: 'unavailable' });
+  });
+
+  it('starts Google sign-in only with a safe redirect URL', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ url: 'https://accounts.google.com/o/oauth2' }), { status: 200 })),
+    );
+    expect(await startGoogleSignIn('/dispatch')).toEqual({
+      kind: 'redirect',
+      url: 'https://accounts.google.com/o/oauth2',
+    });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ url: 'javascript:alert(1)' }), { status: 200 })),
+    );
+    expect(await startGoogleSignIn('/')).toEqual({ kind: 'unavailable' });
+  });
+
+  it('reads sessions and config, falling back safely', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify(null), { status: 200 })),
+    );
+    expect(await getAuthSession()).toBeNull();
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(JSON.stringify({ user: { id: 'u1', email: 'a@example.com', name: 'A' } }), {
+          status: 200,
+        }),
+      ),
+    );
+    expect(await getAuthSession()).toEqual({ id: 'u1', email: 'a@example.com', name: 'A' });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({ configured: true, googleEnabled: true, signUpEnabled: true }),
+          { status: 200 },
+        ),
+      ),
+    );
+    expect(await getAuthConfig()).toEqual({
+      configured: true,
+      googleEnabled: true,
+      signUpEnabled: true,
+    });
+
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('nope', { status: 500 })));
+    expect(await getAuthConfig()).toEqual({
+      configured: false,
+      googleEnabled: false,
+      signUpEnabled: false,
+    });
   });
 });

@@ -85,16 +85,17 @@ tgpc/
 │   │   │   ├── Registry.tsx        # Search page (URL-mirrored query state, drawer, exports)
 │   │   │   ├── Notices.tsx         # Council notices (client-searched)
 │   │   │   ├── Dispatch.tsx        # Dispatch PDFs (R2 listing via /api/dispatch)
-│   │   │   └── Admin.tsx           # Password login + session-held admin surfaces
+│   │   │   ├── Login.tsx           # Public portal sign-in (Better Auth + allowlist)
+│   │   │   └── Admin.tsx           # Password login + session-held admin surfaces (behind portal gate)
 │   │   ├── components/             # Header, HeaderStats, SearchPanel, Refiners, ResultsTable,
 │   │   │   │                       # MobileCards, RecordDrawer, ContactDetails, DatePicker,
 │   │   │   │                       # ExportButtons, YearTabs, PageHeader, SearchField, EmptyState
 │   │   │   └── ui/                 # shadcn-style token primitives: Card, Badge, Pill, Button,
 │   │   │                           # Segmented, Popover (Radix), Dialog (Radix), Tooltip
 │   │   └── lib/
-│   │       ├── api.ts              # Typed client for every /api/* endpoint + input sanitization
+│   │       ├── api.ts              # Typed client for every /api/* endpoint, auth calls + input sanitization
 │   │       ├── query.ts            # URL <-> search-state serialization (+ tests/query.test.ts)
-│   │       ├── router.tsx          # History-API router (/, /notice, /dispatch, /admin) + deep links
+│   │       ├── router.tsx          # History-API router (/, /notice, /dispatch, /admin, /login) + deep links
 │   │       ├── colors.ts           # TGPC palette + CATEGORY_COLORS (exempt from brand gate)
 │   │       ├── dates.ts            # Shared MONTHS table + DD-Mon-YYYY parse/format helpers
 │   │       ├── dispatchNames.ts    # Dispatch file-name validation shared with the worker
@@ -103,18 +104,23 @@ tgpc/
 │   │       ├── useStats.ts         # Shared /api/stats snapshot polled once for shell + search
 │   │       ├── searchLimits.ts     # MAX_SEARCH_RESULTS cap + isTruncated() hint
 │   │       └── types.ts            # Shared TS interfaces (public data contract)
-│   ├── worker/                     # The /api/* backend: plain TypeScript, no framework
-│   │   ├── index.ts                # Pages entry: default { fetch } -> router
-│   │   ├── router.ts               # Method/path table for the whole public API
-│   │   ├── env.ts                  # Worker bindings + envVal()/dispatchBucket()
-│   │   ├── http.ts                 # Ctx, request IP, cookie read/write, JSON helper
+│   ├── worker/                     # Site gate + /api/* backend: plain TypeScript, no framework
+│   │   ├── index.ts                # Pages entry: default { fetch } -> site gate
+│   │   ├── site.ts                 # Public/protected request split, /api/auth/*, shell serving
+│   │   ├── router.ts               # Method/path table for the API endpoints
+│   │   ├── env.ts                  # Worker bindings (AUTH_DB, ASSETS, DISPATCH) + envVal()
+│   │   ├── http.ts                 # Ctx, request IP, cookie read/write, JSON + security headers
 │   │   ├── routes/                 # One module per endpoint (search, refine, record, stats,
-│   │   │                           # health, dispatch, dispatchFile, notice, noticeFile,
-│   │   │                           # photo, admin, adminContacts, adminLinks, usage)
-│   │   └── lib/                    # Server-only helpers: auth, rate limits, edge cache,
-│   │       │                       # admin links, contacts, photo tokens, dispatch listing
+│   │   │                           # authConfig, health, dispatch, dispatchFile, notice,
+│   │   │                           # noticeFile, photo, admin, adminContacts, adminLinks, usage)
+│   │   └── lib/                    # Server-only helpers: siteAuth (Better Auth + D1 allowlist),
+│   │       │                       # admin auth, rate limits, edge cache, admin links, contacts,
+│   │       │                       # photo tokens, dispatch listing
 │   │       ├── db/                 # PostgREST row -> public record mapping (+ schema types)
 │   │       └── shared/             # Pure modules shared with the client (dates, record query)
+│   ├── migrations/
+│   │   ├── 0001_auth.sql           # D1 schema for Better Auth (user, session, account, verification, rateLimit)
+│   │   └── README.md               # local/remote D1 apply commands
 │   ├── public/
 │   │   ├── favicon.svg, .ico, -192.png
 │   │   ├── pdf.svg, notice.json, manifest.json, mode-init.js
@@ -128,7 +134,7 @@ tgpc/
 │   │   └── check-budget.mjs        # Gzip ceilings for the built client (budget.json)
 │   ├── playwright.config.ts        # Playwright: desktop + mobile (iPhone-SE), local dev server
 │   ├── playwright.gate.config.ts   # Public gate contract against PROD_URL ?? tgpc.pages.dev
-│   ├── wrangler.toml               # Pages config: dist/ output + R2 DISPATCH binding
+│   ├── wrangler.toml               # Pages config: dist/ output + R2 DISPATCH + D1 AUTH_DB bindings
 │   ├── vite.config.ts              # React + Tailwind plugins, dev proxy for /api/*
 │   └── budget.json                 # Client bundle ceilings (client assets only)
 ├── tests/                          # 306 tests, 17 files (all mocked — no real HTTP/Supabase)
@@ -623,13 +629,14 @@ One such row is normal — a withdrawn or never-completed registration lingering
 
 ### Frontend env vars
 
-The API Worker reads everything from the `env` object Cloudflare passes to
+The Worker reads everything from the `env` object Cloudflare passes to
 `fetch(request, env, context)` — plain strings, plus live objects for bindings
-like the `DISPATCH` R2 bucket. `envVal()` in `react-ui/worker/env.ts` returns
-the first non-empty string among the names it is given and `null` otherwise, so
-every consumer can fail closed on a missing value; `dispatchBucket()` does the
-same null-safety for the bucket. The client reads **no** env at all: it calls
-same-origin `/api/*` and nothing is baked in at build time.
+like the `DISPATCH` R2 bucket, `AUTH_DB` D1 database and `ASSETS` static
+assets. `envVal()` in `react-ui/worker/env.ts` returns the first non-empty
+string among the names it is given and `null` otherwise, so every consumer can
+fail closed on a missing value; `dispatchBucket()` does the same null-safety
+for the bucket. The client reads **no** env at all: it calls same-origin
+`/api/*` and nothing is baked in at build time.
 
 | Variable | Scope | Purpose |
 |---|---|---|
@@ -639,7 +646,13 @@ same-origin `/api/*` and nothing is baked in at build time.
 | `ADMIN_SECRET` (preferred) / `QUOTA_SECRET` | private | Signs the admin session cookie; absent = nobody is authorized |
 | `ADMIN_LINK_PHARMACIST_URL` / `ADMIN_LINK_EMAIL_VERIFY_URL` | private | The two credential-bearing admin links (no token fallbacks exist in code) |
 | `CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_API_TOKEN` | private | R2 usage queries for the quota report |
+| `BETTER_AUTH_SECRET` (32+ chars) | private | Better Auth cookie/token signing secret; absent = portal auth disabled (fail closed) |
+| `BETTER_AUTH_URL` | private/optional | Canonical portal origin for Better Auth; defaults to request origin in local/preview |
+| `AUTH_ALLOWED_EMAILS` | private | Comma/space allowlist of exact addresses or `@domain` / `*@domain`; empty = nobody |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | private/optional | Enables Google OAuth on the login page when both are set |
 | `DISPATCH` (binding) | private | R2 bucket for dispatch PDFs, notice files and photos (`react-ui/wrangler.toml`) |
+| `AUTH_DB` (binding) | private | D1 database `tgpc-auth` for Better Auth sessions/accounts/rate limits (`react-ui/wrangler.toml`) |
+| `ASSETS` (binding) | runtime | Pages static assets, used by the gate to serve the SPA shell for gated pages |
 
 `PUBLIC_SUPABASE_PUBLISHABLE_KEY` is no longer read by the app — the browser
 holds no database key at all. It was removed from the Pages project on
@@ -657,9 +670,12 @@ runs use `react-ui/.dev.vars` (gitignored) with `npx wrangler pages dev dist`.
 ## Frontend (React + Worker — Production)
 
 React 19 + Tailwind CSS v4 + TypeScript, built by Vite into `react-ui/dist`.
-The same Pages project runs the API Worker, bundled from `react-ui/worker/`
-into `dist/_worker.js`; `dist/_routes.json` includes **only** `/api/*`, so a
-static asset request never invokes it.
+The same Pages project runs the Worker bundled from `react-ui/worker/` into
+`dist/_worker.js`. `dist/_routes.json` includes `/*` but excludes static
+assets (`/assets/*`, `/fonts/*`, favicons, `/manifest.json`, `/mode-init.js`,
+`/notice.json`, `/pdf.svg`, `/robots.txt`), so asset traffic still bypasses
+the Worker while every page and API request passes through the portal gate in
+`worker/site.ts`.
 
 ### Stack
 
@@ -667,38 +683,44 @@ static asset request never invokes it.
 |---|---|
 | Framework | React 19 + Vite 8 (client-side only; no SSR) |
 | Styling | Tailwind CSS v4 (`--t-*` tokens in `src/app.css`) |
-| Routing | History API router in `src/lib/router.tsx` (`/`, `/notice`, `/dispatch`, `/admin`) |
-| API | Plain TypeScript Worker (`worker/`) — `dist/_worker.js` via Rolldown |
+| Routing | History API router in `src/lib/router.tsx` (`/`, `/notice`, `/dispatch`, `/admin`, `/login`) |
+| API | Worker (`worker/`) — `dist/_worker.js` via Rolldown; site gate + `/api/*` |
+| Portal auth | Better Auth 1.7 (MIT) in `worker/lib/siteAuth.ts`, D1 binding `AUTH_DB`, email/password + optional Google, email allowlist |
 | Database | Supabase via the Worker (service key server-side; RLS read-only for anon) |
 | Files | Cloudflare R2 through the `DISPATCH` binding (dispatch PDFs, notice files, photos) |
 | Hosting | Cloudflare Pages (root `react-ui/`, output `dist/`) |
 
-Because the shell is static, every deep link is served by `_redirects`
-(`/* /index.html 200`) and the route is resolved in the browser — the query
-state is in the URL, so a reload or a shared link restores the same result set.
+The shell is static, but gated deep links are served by the Worker (`ASSETS`
+binding fetches `/index.html` after the session check). The route is resolved
+in the browser — query state is in the URL, so a reload or shared link restores
+the same result set. Unauthenticated page requests redirect to
+`/login?next=<path>`; unauthenticated protected APIs return 401 JSON.
 
 ### Routes
 
-| Path | Description |
-|---|---|
-| `/` | Search: table (desktop) / cards (mobile), filter chips, result refiners (RPC/name/father/gender/status/valid-till), PDF/CSV export |
-| `/notice` | Notices table with year tabs, search, link badges |
-| `/dispatch` | Dispatch PDF grid with year tabs, search |
-| `/admin` | Operator console (USAGE + INTERNAL LINKS + CONTACTS tabs); the shell renders the login form and every payload comes from session-gated endpoints |
-| `/api/admin` | POST login (rate-limited, constant-time compare) issues an HttpOnly signed-cookie session; DELETE logs out |
+| Path | Access | Description |
+|---|---|---|
+| `/login` | public | Better Auth sign-in/up form; email/password + optional Google; shows config warning when unconfigured |
+| `/notice` | public | Notices table with year tabs, search, link badges; circular files stay shareable |
+| `/` | portal session | Search: table (desktop) / cards (mobile), filter chips, result refiners (RPC/name/father/gender/status/valid-till), PDF/CSV export |
+| `/dispatch` | portal session | Dispatch PDF grid with year tabs, search |
+| `/admin` | portal session + admin cookie | Operator console (USAGE + INTERNAL LINKS + CONTACTS tabs); the shell renders the login form and every payload comes from session-gated endpoints |
+| `/api/auth/*` | public | Better Auth handler: sign-in/up/out, session, optional Google OAuth callback |
+| `/api/auth-config` | public | Capability flags for `/login` (`configured`, `googleEnabled`, `signUpEnabled`); no secrets/user data |
+| `/api/admin` | portal + admin | POST login (rate-limited, constant-time compare) issues an HttpOnly signed-cookie session; DELETE logs out |
 | `/api/admin/contacts` | GET `?reg=` — session-gated DG contact lookup; PII never public |
 | `/api/admin/links` | GET — session-gated internal link groups (credential-bearing URLs come from the Worker env, server-side only) |
-| `/api/usage` | Service quota report; fails closed without `ADMIN_SECRET`/`QUOTA_SECRET`; accepts session cookie or `x-quota-secret` header |
-| `/api/dispatch` | Dispatch PDF listing from the R2 binding (name, size, year); edge-cached 300s; a listing failure serves the last-known snapshot (`stale: true`), else 502/503 |
-| `/api/dispatch/[name]` | Streams a dispatch PDF from R2 (strict `DL…pdf` name validation) under the same per-IP budget as the listing. Bytes are served **untouched** — rewriting `/Title` in place changes the file length without rebuilding the PDF xref table and corrupts downloads for strict readers; `Content-Disposition: inline; filename=…` gives the tab a sane title instead |
-| `/api/search` | Public ranked search proxy → `search_pharmacists` RPC; `lim` clamped to 1..200 server-side; rate-limited per IP (40/min, shared counter) |
-| `/api/refine` | Public refined-search proxy; allowlisted enums + sanitized text, one capped PostgREST query; rate-limited per IP (40/min, shared counter) |
-| `/api/record` | Public single-record proxy (ten safe columns); rate-limited per IP (60/min, shared counter) |
-| `/api/photo/[registration_number]` | Rate-limited photo proxy (edge-cached 24h; misses throttled 30/min and 120/hour per IP, shared counter). The portal never exposes the underlying R2 URL, so the bucket cannot be walked by registration number |
-| `/api/stats` | Public stats + last-sync payload (service key server-side); polled every 60s, not realtime; edge-cached 120s |
-| `/api/health` | Connectivity + staleness health check (Supabase latency, last_sync freshness; 503 when down); rate-limited per IP (30/min on the shared tier — each call costs two PostgREST queries) |
-| `/api/notice` | JSON — notice data from `public/notice.json` (edge-cached 5 minutes) |
-| `/api/notice-file/[name]` | Proxied notice PDF/image (binding-backed; bucket can be private). Rate-limited per IP (60/min, shared counter) |
+| `/api/usage` | Portal session or `x-quota-secret` machine header; service quota report; fails closed without `ADMIN_SECRET`/`QUOTA_SECRET`; accepts admin cookie too |
+| `/api/dispatch` | Portal session required: dispatch PDF listing from the R2 binding (name, size, year); edge-cached 300s; a listing failure serves the last-known snapshot (`stale: true`), else 502/503 |
+| `/api/dispatch/[name]` | **Public direct link** (GET/HEAD): streams a dispatch PDF from R2 (strict `DL…pdf` name validation) under the same per-IP budget as the listing. Bytes are served **untouched** — rewriting `/Title` in place changes the file length without rebuilding the PDF xref table and corrupts downloads for strict readers; `Content-Disposition: inline; filename=…` gives the tab a sane title instead |
+| `/api/search` | Portal session required: ranked search proxy → `search_pharmacists` RPC; `lim` clamped to 1..200 server-side; rate-limited per IP (40/min, shared counter) |
+| `/api/refine` | Portal session required: refined-search proxy; allowlisted enums + sanitized text, one capped PostgREST query; rate-limited per IP (40/min, shared counter) |
+| `/api/record` | Portal session required: single-record proxy (ten safe columns); rate-limited per IP (60/min, shared counter) |
+| `/api/photo/[registration_number]` | Portal session required: rate-limited photo proxy (edge-cached 24h; misses throttled 30/min and 120/hour per IP, shared counter). The portal never exposes the underlying R2 URL, so the bucket cannot be walked by registration number |
+| `/api/stats` | Portal session required: stats + last-sync payload (service key server-side); polled every 60s, not realtime; edge-cached 120s |
+| `/api/health` | Portal session required: connectivity + staleness health check (Supabase latency, last_sync freshness; 503 when down); rate-limited per IP (30/min on the shared tier — each call costs two PostgREST queries) |
+| `/api/notice` | **Public:** JSON — notice data from `public/notice.json` (edge-cached 5 minutes) |
+| `/api/notice-file/[name]` | **Public direct link:** proxied notice PDF/image (binding-backed; bucket can be private). Rate-limited per IP (60/min, shared counter) |
 
 Server-only code lives under `react-ui/worker/` and is physically separate from
 `src/`: the client bundle's entry graph never reaches it, so a credential path
@@ -707,9 +729,9 @@ cannot be pulled into the browser by an accidental import.
 There is deliberately **no public profile route**. Records open in the search
 page's drawer; `/rph/<reg>` and the former `/sitemap.xml` / `/sitemap/[n].xml`
 routes were removed after a crawler mirrored all 78k profile URLs in one sweep
-and consumed 79% of the free daily Functions quota. `_routes.json` includes
-only `/api/*`, so those paths answer a static 404 with **zero** Worker
-invocations; `robots.txt` disallows them as well.
+and consumed 79% of the free daily Functions quota. Those unknown paths now
+redirect to `/login` without a session (and fall back to the registry with
+one); `robots.txt` disallows them as well.
 
 ### Data access (Layer 2)
 
@@ -754,10 +776,11 @@ The 200-row ceiling is enforced in **two** places: the client cap in `searchLimi
   - **CSP** `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:` — no nonce is needed because the build emits no inline script (the theme bootstrap is `public/mode-init.js`, an external same-origin file), and there is no third-party origin at all
   - `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Strict-Transport-Security`, `Permissions-Policy`
   - `Cross-Origin-Opener-Policy: same-origin` + `Cross-Origin-Resource-Policy: same-origin` (cross-origin isolation)
-- **Public portal, gated admin** — there is no server-rendered page to gate: the shell is static and `/admin` simply renders a login form. The gate is the API itself — `/api/admin`, `/api/admin/*` and `/api/usage` require a valid session cookie and answer **403** without one (pinned by `worker/routes/adminLinks.test.ts` and the deployed gate contract in `tests/gate/`). Search, notices, dispatch, stats, photos and health are open but rate-limited per IP inside their own handlers. There is no public profile surface any more — records open in the search page's drawer
+- **Gated portal, public notices/files** — `worker/site.ts` gates every page and protected API behind a verified, allowlisted Better Auth session: unauthenticated pages 302 to `/login?next=…`, APIs return `401 {error:"Unauthorized"}`. Public exceptions are `/login`, `/notice`, `/api/notice`, `/api/notice-file/*`, direct `/api/dispatch/<file>` PDFs and Better Auth's `/api/auth/*`; static assets bypass the Worker via `_routes.json`. The old admin secret gate (`/api/admin`, `/api/admin/*`, `/api/usage`) remains as a second layer (admin cookie or `x-quota-secret`; 403 without it) — pinned by `worker/routes/adminLinks.test.ts`, `worker/site.test.ts` and the deployed gate contract in `tests/gate/`. There is no public profile surface; records open in the search page's drawer
 - **Profile data** — `/api/record` reads Supabase with the service key in-process (`worker/lib/records.ts`); the drawer calls `/api/record?reg=` and there is no profile page to cache
 - **Photos** — served only through `/api/photo/<reg>` (edge-cached 24h). The R2 URL is never exposed, misses are throttled per IP (30/min and 120/hour, shared counter), and cached views bypass both the throttle and the R2 fetch. The route reads the bucket through the `DISPATCH` binding, so the bucket can be made private in the Cloudflare dashboard without breaking the portal
 - **Notices** — PDFs/images served only through `/api/notice-file/<name>` (binding-backed, rate-limited 60/min). `notice.json` points at the proxy, not the bucket. The bucket can be made private
+- **Portal auth** — Better Auth 1.7 (MIT) with D1 backing. Sessions are HttpOnly `SameSite=Lax` cookies (Secure on HTTPS) checked on every protected request; `AUTH_ALLOWED_EMAILS` is enforced at account creation/linking and rechecked on every session lookup, so removing an address revokes live sessions. Password hashing, session rotation and DB-backed auth rate limits come from Better Auth; secrets/bindings are fail-closed.
 - **Admin auth** — HMAC-SHA256 signed, expiring session cookie (`HttpOnly`/`SameSite=Strict: 8h TTL, `Secure` when the request is HTTPS); login uses constant-time comparison + a fixed 250ms delay on every attempt (timing side-channel + brute-force throttling). Rate limiting is **two-tier** (`worker/lib/rateLimit.ts`, env wrapper `rateLimitShared.ts`): a per-isolate window that costs no I/O, plus a shared fixed-window counter in Postgres (`bump_rate_limit` RPC, table `rate_limit`, buckets are SHA-256 hashes so it is not an address log). Credential paths consult the shared counter on **every** attempt — measured 2026-10-21, twelve sequential login attempts spread over isolates produced zero local blocks, so the per-isolate window alone is effectively no protection here. High-frequency read paths consult it only after a local budget is spent, so ordinary search traffic performs no SQL. Endpoints that do real work per request (`/api/health`, `/api/dispatch`, `/api/dispatch/[name]`) use `rateLimitedStrict`, which enforces an explicit budget on the shared counter on **every** call — the per-isolate window is useless against a scraper that never repeats a request inside one isolate (measured 2026-10-22: 130 sequential requests to one endpoint all returned 200). A shared-counter error falls back to the local verdict rather than failing the request. The local map is capped at 5,000 keys. The edge half is **not attachable to this deployment**: the account owns no zones and `tgpc.pages.dev` is Cloudflare-owned, so a Cloudflare Rate Limiting rule needs a custom domain on an owned zone first
 - **Bindings arrive on `env` (F13)** — Pages passes `fetch(request, env, context)`, and the `DISPATCH` binding is a live object on that env, not serialised config. `envVal()` and `dispatchBucket()` (`worker/env.ts`) read it directly and return `null` when absent, so a binding-less deployment still starts, and every consumer degrades to a deliberate 503 rather than an unhandled throw
 - **Admin contacts lookup** — `/api/admin/contacts?reg=` returns base record + DG contact details only to a valid session (same cookie + rate limit); single SQL join via the management API (account PAT), reg allowlisted before interpolation, PII excluded from logs (reg-number audit line only); the `/admin` CONTACTS tab renders it, never cached (`no-store`)
@@ -873,8 +896,8 @@ All tests use mocking (no real HTTP or Supabase calls). The `supabase` module is
 
 **Unit tests:** `react-ui` runs two suites under one command (`npm run test:unit`).
 
-- **Client (Vitest)** — 43 tests across 6 files: `tests/query.test.ts` (URL ↔ search-state roundtrip), `tests/api.test.ts` (every status mapping: 404/400/429 + `Retry-After`/5xx/throw, plus the notices/dispatch fetch outcomes), `tests/exporters.test.ts` (CSV formula-injection guard), `tests/dates.test.ts` (IST formatting), `tests/dispatchNames.test.ts` (file-name validation) and `tests/registrySearch.test.ts` (category-aware server filter routing).
-- **Worker (`node:test`)** — 94 tests across 15 files under `worker/`: signed-cookie session creation/verification and the `isAuthed` fail-closed path (`lib/auth.test.ts`), the two-tier limiter (`lib/rateLimit.test.ts`), the edge cache, the record contract (`lib/db/records.test.ts`, `lib/publicRow.test.ts`), dispatch-name and listing rules, DG contact mapping, IST timestamps, photo-token signing/verification (`lib/photoToken.test.ts`), search-query validation (`routes/search.test.ts`), the dispatch listing's stale fallback (`routes/dispatch.test.ts`), the API router (404/405/HEAD, dynamic segments, security headers — `router.test.ts`), and the session-gated admin links endpoint (`routes/adminLinks.test.ts`).
+- **Client (Vitest)** — 49 tests across 6 files: `tests/query.test.ts` (URL ↔ search-state roundtrip), `tests/api.test.ts` (every status mapping: 404/400/429 + `Retry-After`/5xx/throw, notices/dispatch outcomes, auth error codes, safe post-login redirect), `tests/exporters.test.ts` (CSV formula-injection guard), `tests/dates.test.ts` (IST formatting), `tests/dispatchNames.test.ts` (file-name validation) and `tests/registrySearch.test.ts` (category-aware server filter routing).
+- **Worker (`node:test`)** — 106 tests across 16 files under `worker/`: the site gate and full Better Auth/D1 flow on an in-memory SQLite shim (`site.test.ts` — public exceptions, protected 302/401, allowlist enforcement/revocation, sign-up/sign-in/out, unconfigured 503, quota-secret escape hatch), signed-cookie admin session creation/verification and the `isAuthed` fail-closed path (`lib/auth.test.ts`), the two-tier limiter (`lib/rateLimit.test.ts`), the edge cache, the record contract (`lib/db/records.test.ts`, `lib/publicRow.test.ts`), dispatch-name and listing rules, DG contact mapping, IST timestamps, photo-token signing/verification (`lib/photoToken.test.ts`), search-query validation (`routes/search.test.ts`), the dispatch listing's stale fallback (`routes/dispatch.test.ts`), the API router (404/405/HEAD, dynamic segments, security headers — `router.test.ts`), and the session-gated admin links endpoint (`routes/adminLinks.test.ts`).
 
 The worker tests import the same `.ts` sources the bundle is built from (no
 build step, no framework: Node's built-in runner strips the types), so a route
@@ -893,10 +916,13 @@ resource.
 
 **Gate contract:** `react-ui/tests/gate/gate.spec.ts` runs against a **deployed**
 origin (`npx playwright test --config=playwright.gate.config.ts`, baseURL
-`PROD_URL ?? https://tgpc.pages.dev`) with a fresh context: the public pages and
-data endpoints must answer, and `/api/usage`, `/api/admin/links` and
-`/api/admin/contacts` must answer 403 without a session. CI runs this in the
-`ci.yml` `e2e` job.
+`PROD_URL ?? https://tgpc.pages.dev`) with a fresh unauthenticated context:
+`/`/`/dispatch`/`/admin` redirect to `/login`, `/login` and `/notice` render,
+public notices/file links answer, and protected APIs return 401. It is
+rollout-aware: before `/api/auth-config` exists on the origin it asserts the
+previous open contract so a PR can pass against the currently deployed build,
+then pins the new gate automatically once deployed. CI runs this in `ci.yml`'s
+`e2e` job.
 
 ---
 

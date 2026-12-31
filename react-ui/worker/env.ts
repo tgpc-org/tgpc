@@ -25,6 +25,33 @@ export interface DispatchBucket {
   get(key: string): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null>;
 }
 
+/**
+ * The subset of the Cloudflare D1 binding Better Auth's SQLite dialect uses.
+ *
+ * Kept structural (rather than importing @cloudflare/workers-types) so the
+ * worker tests and the Pages runtime share one plain TypeScript contract.
+ */
+export interface AuthPreparedStatement {
+  bind(...values: unknown[]): AuthPreparedStatement;
+  all<T = Record<string, unknown>>(): Promise<{
+    results: T[];
+    meta: { changes: number; last_row_id: number };
+  }>;
+}
+
+export interface AuthDatabase {
+  prepare(query: string): AuthPreparedStatement;
+  batch<T = unknown>(
+    statements: AuthPreparedStatement[]
+  ): Promise<Array<{ results: T[]; meta: { changes: number; last_row_id: number } }>>;
+  exec(query: string): Promise<unknown>;
+}
+
+/** Cloudflare Pages static-assets binding, available in advanced mode. */
+export interface StaticAssets {
+  fetch(request: Request): Promise<Response>;
+}
+
 /** Secrets and bindings attached to the Pages project (all optional: fail closed). */
 export interface Env {
   ADMIN_SECRET?: string;
@@ -36,7 +63,18 @@ export interface Env {
   ADMIN_LINK_EMAIL_VERIFY_URL?: string;
   CLOUDFLARE_API_TOKEN?: string;
   CLOUDFLARE_ACCOUNT_ID?: string;
+  /** Better Auth signing/encryption secret (32+ chars). */
+  BETTER_AUTH_SECRET?: string;
+  /** Optional canonical origin; defaults to the request origin in local/preview. */
+  BETTER_AUTH_URL?: string;
+  /** Comma/space separated email allowlist; supports @domain and *@domain rules. */
+  AUTH_ALLOWED_EMAILS?: string;
+  /** Optional Google OAuth provider (free, no email delivery needed). */
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  AUTH_DB?: AuthDatabase;
   DISPATCH?: DispatchBucket;
+  ASSETS?: StaticAssets;
   [name: string]: unknown;
 }
 

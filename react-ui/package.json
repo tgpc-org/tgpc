@@ -19,6 +19,7 @@
     "@radix-ui/react-dialog": "^1.3.6",
     "@radix-ui/react-popover": "^1.4.1",
     "@radix-ui/react-slot": "^1.5.4",
+    "better-auth": "^1.7.32",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.9",
     "react": "^19.3.1",
@@ -44,5 +45,8 @@
     "vite": "^8.4.6",
     "vitest": "^5.1.2",
     "wrangler": "^4.177.0"
+  },
+  "overrides": {
+    "ws": "8.23.4"
   }
 }

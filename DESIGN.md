@@ -1,6 +1,6 @@
 # TGPC RPh Index — Design
 
-**Status:** living document · **Last verified:** 2026-11-05
+**Status:** living document · **Last verified:** 2026-12-31
 **Scope:** why the system is shaped the way it is. For file-by-file wiring, see
 [`ARCHITECTURE.md`](./ARCHITECTURE.md). For contribution rules, see
 [`AGENTS.md`](./AGENTS.md).
@@ -40,15 +40,17 @@ The design problem is therefore not "build a search box". It is:
 
 | User | Job | Design consequence |
 |---|---|---|
-| Member of the public | "Is this person a registered pharmacist?" | Search by name or RPC number; record opens in an in-page drawer |
+| Member of the public | "Is this person a registered pharmacist?" | Public notice pages and shared files need no account; portal search requires an approved sign-in |
 | Employer / hospital | "Verify a candidate's registration and validity" | Status, validity date, category, registration date on one screen |
-| Pharmacist | "What does the council hold about me?" | Same profile page; no login, no paywall |
+| Pharmacist | "What does the council hold about me?" | Same profile drawer once signed in with an approved email; no paywall |
 | Researcher / journalist | "How many BPharm registrants are active?" | Category stats, CSV/PDF export of a result set |
 | Operator (single person) | "Is the index fresh and correct?" | Phased CLI, one-command pipeline, `/api/health`, run logs |
 | Council-adjacent reviewers | "What are you publishing?" | Dispatch archive, notices, public-source provenance |
 
-Non-users: nobody authenticates to browse. There is no account system, no
-saved search, and no write path exposed to the public.
+Portal access is allowlist-first: approved emails sign in via Better Auth
+(email/password or optional Google) and everyone else sees only `/login` and
+the public notice pages/shared files. There is no saved search, no self-service
+enrollment beyond the allowlist, and no write path exposed to portal users.
 
 ---
 
@@ -102,10 +104,11 @@ saved search, and no write path exposed to the public.
 - **Notices & Dispatch:** shared `PageHeader` (eyebrow + display heading),
   search and segmented year tabs; Notices renders a date/title list card,
   Dispatch a responsive PDF card grid. Both mirror year/search to the URL.
-- **Drawer & Admin:** profile drawer is a side sheet on desktop and bottom
-  sheet on mobile with a gradient profile header, print action and stacked
-  detail cards; Admin uses a centered login card, segmented section tabs and
-  an accessible password show/hide control.
+- **Drawer, Login & Admin:** profile drawer is a side sheet on desktop and
+  bottom sheet on mobile with a gradient profile header, print action and
+  stacked detail cards; the standalone `/login` page offers email/password
+  (and optional Google) with a password show/hide control; Admin sits behind
+  the portal session and its own unlock card, with segmented section tabs.
 - **Accessibility:** focus-visible rings, ≥44px mobile tap targets, light/dark
   parity enforced by the Playwright + axe gate.
 
@@ -142,8 +145,9 @@ saved search, and no write path exposed to the public.
           ▼               ▼
   ┌──────────────────────────────────────────────────────────────┐
   │ Cloudflare Pages  `react-ui/`                                │
-  │  React shell: /  /notice  /dispatch  /admin                  │
-  │  Worker: /api/{search,refine,record,stats,health,dispatch,…}  │
+  │  React shell: /  /notice  /dispatch  /admin  /login          │
+  │  Worker gate: portal session (Better Auth + D1)              │
+  │  Worker API: /api/{search,refine,record,stats,health,…}      │
   │  edge cache (stats 120s)                                     │
   └───────────────────────────┬──────────────────────────────────┘
                               ▼
@@ -337,17 +341,25 @@ and production cannot drift.
 
 | Route | Rendering | Notes |
 |---|---|---|
-| `/` | client search | Query, refiners and sort are mirrored to the URL, so links and back/forward restore the same result set |
-| `/notice`, `/dispatch` | client-side fetch | Static React pages call `/api/notice` / `/api/dispatch` after load; there is no SSR |
-| `/admin` | gated | Usage, internal links, DG contact lookup |
-| `/api/*` | proxies | See §7.3 |
+| `/login` | public, client form | Better Auth email/password (optional Google); shows a warning if auth is not configured |
+| `/notice` | public, client-side fetch | Notices call the public `/api/notice`; circular files stay shareable via `/api/notice-file/*` |
+| `/` | portal session, client search | Query, refiners and sort are mirrored to the URL, so links and back/forward restore the same result set |
+| `/dispatch` | portal session, client-side fetch | Calls the session-gated `/api/dispatch` listing; direct `/api/dispatch/<file>` PDF links stay public |
+| `/admin` | portal session + admin cookie | Usage, internal links, DG contact lookup behind the portal gate and the second admin unlock |
+| `/api/*` | gate then proxies | Better Auth under `/api/auth/*`; public notice/file links plus protected proxies — see §7.3 |
 
 There is no public profile URL and no sitemap. Records open in the drawer over the
 search page, which keeps the registry out of search engines and bulk crawlers.
-`/rph/*` and `/sitemap*` are excluded from Cloudflare Functions (see
-`vite.config.ts`), so those paths answer a static 404 with zero invocations —
-the mitigation for the 2026-11-28 sweep that consumed 79% of the free daily
-quota.
+Unknown paths such as `/rph/*` and `/sitemap*` pass through the Worker gate:
+unauthenticated requests redirect to `/login?next=…`, authenticated ones fall
+back to the registry. That closes the 2026-11-28 sweep vector (79% of the free
+daily quota) while keeping direct notice/dispatch files usable.
+
+`_routes.json` includes `/*` and excludes static assets (`/assets/*`,
+`/fonts/*`, favicons, `/manifest.json`, `/mode-init.js`, `/notice.json`,
+`/pdf.svg`, `/robots.txt`) so asset traffic still bypasses the Worker. Gated
+deep links are served by the Worker via the `ASSETS` binding after the session
+check.
 
 ### 7.3 Data access ("Layer 2")
 
@@ -360,9 +372,13 @@ The browser holds **no** Supabase key:
 | `getRecord()` | `/api/record?reg=` | one row, ten safe columns |
 | `getStats()` / `getLastSync()` | `/api/stats` | stats RPC + `metadata.last_sync` |
 
-Each proxy is the security boundary, not the client: `lim` is clamped to 1..200
-server-side, refiners are rebuilt from allowlisted enums, text is stripped of
-PostgREST metacharacters, and the row ceiling is a fixed literal.
+All four routes require a verified, allowlisted portal session at the Worker
+gate (401 JSON without one). The proxy is still the security boundary, not the
+client: `lim` is clamped to 1..200 server-side, refiners are rebuilt from
+allowlisted enums, text is stripped of PostgREST metacharacters, and the row
+ceiling is a fixed literal. Public exceptions — `/api/notice`,
+`/api/notice-file/*` and direct `/api/dispatch/<file>` PDFs — keep their own
+per-IP limits.
 
 The client distinguishes *empty* from *broken*: lookups return tagged outcomes
 (`ok | invalid | not-found | rate-limited | unavailable`), so "No record found"
@@ -378,7 +394,8 @@ retry block instead of a false negative.
 | `/api/dispatch` | 300s | Dispatch listing; a last-known snapshot (7d) is the fallback on listing failure |
 
 There is no profile or sitemap cache any more: both routes were removed, and
-`/rph/*` plus `/sitemap*` are excluded from Functions in `vite.config.ts`.
+`/rph/*` plus `/sitemap*` now pass through the site gate (redirect to `/login`
+without a session, registry fallback with one).
 
 Cache keys and security headers travel with the cached response, so a HIT is
 byte-identical to a MISS (`X-Cache` reports which).
@@ -402,13 +419,16 @@ byte-identical to a MISS (`X-Cache` reports which).
 
 ## 8. Security model
 
-The site is public by design; the security work is about **not** widening that.
+The portal surface is gated; public notice pages and shared file links stay
+open by design. The security work is about **not** widening either boundary.
 
 | Concern | Control |
 |---|---|
+| Portal access | Better Auth 1.7 (MIT) on D1; HttpOnly `SameSite=Lax` session cookies (Secure on HTTPS), database-backed auth rate limits; `AUTH_ALLOWED_EMAILS` enforced on signup/link and rechecked on every session lookup (fail closed when unset) |
+| Shared notice/dispatch files | Public by design (`/api/notice`, `/api/notice-file/*`, `/api/dispatch/<file>`), still per-IP rate-limited; the `/api/dispatch` listing and all data/admin APIs require a portal session |
 | Database key in the browser | Removed entirely; all reads go through service-key proxies |
 | Abuse of search | Per-IP limiter: 120/min local budget, shared Postgres counter once the local budget is spent; strict endpoints consult the shared counter on **every** call |
-| Credential brute force | 5 attempts/min, constant-time compare, fixed 250 ms delay, shared counter on every attempt |
+| Credential brute force | Portal: Better Auth DB-backed limits (10 sign-ins/min, 5 sign-ups/min per IP). Admin unlock: 5 attempts/min, constant-time compare, fixed 250 ms delay, shared counter on every attempt |
 | DG PII | Separate table, RLS on, zero policies, no anon grant; private R2 bucket required (pushes refuse to use the public bucket) |
 | SSRF via photos | Photo redirects restricted to the two TGPC hosts; TLS chain + hostname verified; optional SHA-256 pin |
 | XSS | Static same-origin CSP (`default-src 'self'; script-src 'self'`; external same-origin theme script, no nonce needed), `nosniff`, `DENY` framing, HSTS, COOP/CORP |
@@ -562,7 +582,7 @@ Playwright e2e is on-demand, never in the push gate:
 | `eslint` | TS/TSX defects across client, worker and scripts |
 | `check:colors` | off-brand hex values (0 offenders required) |
 | Vitest + `node:test` unit tests | URL state, limits, exporters, auth, rate limiting, record contract |
-| Playwright e2e | search flow, URL roundtrip, mobile layout, a11y, admin gate (on demand) |
+| Playwright e2e | search flow, URL roundtrip, mobile layout, a11y, portal login + admin gate (on demand) |
 | `ruff` | lint + formatting |
 | `mypy` | type errors in `tgpc/` |
 | `pytest` with `--cov-fail-under=75` | behaviour + coverage erosion |
@@ -573,8 +593,10 @@ upload is a broken image on a verification page; an identity mismatch is another
 person's data. Those get tests. Cosmetic internals do not.
 
 Everything external is faked — no test touches the live council, Supabase or R2.
-E2E runs against production for the public surface and against a signed-in
-session (when `E2E_ADMIN_SECRET` exists) for `/admin`.
+E2E runs against the Vite dev server with the live proxy and a signed-in
+portal session (plus the admin unlock for `/admin` checks); the deployed gate
+contract runs with a fresh unauthenticated context and pins the public/protected
+split.
 
 CI (`ci.yml`) has a `changes` job that diffs paths and runs `python`,
 `react-ui` and `e2e` only for what changed; an unusable base or a change to
@@ -617,7 +639,7 @@ endpoint you check when you care.
 | Decision | Alternative rejected | Why |
 |---|---|---|
 | Server proxies with the service key | Ship the anon key to the browser | The browser would then need RLS to be perfect forever; a proxy is one enforcement point and lets input be re-validated |
-| Service-key proxies + per-IP limits | Require login for search | A public registry lookup should not need an account |
+| Portal gate via Better Auth + D1 allowlist | Paid auth SaaS or open portal | Operator needs access control; Better Auth is MIT/free, sessions live in D1, while public `/notice` pages and shared file links stay open |
 | Postgres tables | Serve `rph.json` directly | Need ranked search, category counts, filtering, and 200-row caps without shipping 90k rows |
 | Delta sync | Full re-sync every run | 90k rows/day is waste; the diff is already computed for the report |
 | 90% floor abort | Trust the scrape | One truncated response would otherwise delete most of the register everywhere |
@@ -632,6 +654,10 @@ endpoint you check when you care.
 
 ## 15. Known limits
 
+- **Password reset is not wired** — the free setup has no outbound email
+  provider, so a forgotten password is recovered via optional Google sign-in
+  (same allowlisted address) or by issuing a new account on another allowlisted
+  address. Admin unlock also has no reset flow (rotate `ADMIN_SECRET`).
 - **Seven dispatch PDFs are gone** (`DL17062019`, `DL11072021`, `DL25062023`,
   `DL27062023`, `DL10072023`, `DL18072023`, `DL07102026`): the council links
   them, returns 404, and they were never captured. `DL25062023` is also a council

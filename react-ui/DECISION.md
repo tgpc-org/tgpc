@@ -1,9 +1,10 @@
 # Decision record — how the portal ended up on React + a Worker
 
 Short version: the portal is a single React 19 application with a plain
-TypeScript Worker for `/api/*`, deployed as one Cloudflare Pages project. The
-two decisions that shaped it were **no component kit** and **the API rewritten
-next to the client instead of kept in a separate server framework**.
+TypeScript Worker for the site gate and `/api/*`, deployed as one Cloudflare
+Pages project. The decisions that shaped it were **no component kit**, **the
+API rewritten next to the client instead of kept in a separate server
+framework**, and **portal access via free/open-source Better Auth on D1**.
 
 ## 1. No component kit
 
@@ -44,9 +45,11 @@ rewritten as plain TypeScript under `worker/`:
 | Concern | Where it lives now |
 |---|---|
 | Entry point | `worker/index.ts` — `export default { fetch }` |
+| Site gate (portal session, public files, shell serving) | `worker/site.ts` |
 | Routing (method + path, `/api/dispatch/<name>`, 404/405) | `worker/router.ts` |
 | Bindings and secrets | `worker/env.ts` — `envVal()`, `dispatchBucket()`, fail-closed |
 | Cookies, client IP, JSON responses | `worker/http.ts` |
+| Portal auth | `worker/lib/siteAuth.ts` (Better Auth + D1 + email allowlist) |
 | Handlers | `worker/routes/*.ts`, one per endpoint |
 | Server-only helpers | `worker/lib/*.ts` (auth, rate limits, edge cache, records, contacts) |
 
@@ -62,12 +65,18 @@ rewrite:
   object (it is a real `Request`).
 
 Bundling is one Rolldown call (`scripts/build-worker.mjs`) producing
-`dist/_worker.js`, plus a generated `_routes.json` that includes only `/api/*`.
-Cloudflare Pages advanced mode then treats the static shell and the API as one
-deployment with no adapter in between.
+`dist/_worker.js` (code-split inlined into one file), plus a generated
+`_routes.json` that includes `/*` and excludes static assets. Cloudflare Pages
+advanced mode then treats the shell, the gate and the API as one deployment
+with no adapter in between.
 
 ## 3. Security posture, unchanged by the rewrite
 
+- **Portal access is allowlisted and server-enforced.** Better Auth (MIT) stores
+  sessions/accounts in D1 (`AUTH_DB`); `AUTH_ALLOWED_EMAILS` is checked on
+  account creation/linking and on every session lookup. Protected pages 302 to
+  `/login?next=…`, protected APIs return 401 JSON. Public notice pages and
+  shared notice/dispatch files remain reachable without a session.
 - **The browser holds no database key.** Every read goes through a Worker route
   that queries Supabase with the service key server-side. There is no client
   fallback path to preserve.
@@ -96,10 +105,10 @@ deployment with no adapter in between.
 
 | Layer | Runner | Count | What it pins |
 |---|---|---|---|
-| Client units | Vitest | 43 | URL codec, API status mapping, CSV hardening, dates, dispatch names, category filter routing |
-| Worker units | `node:test` | 94 | session signing/verification + fail-closed auth, rate limits, edge cache, record contract, photo-token signing, admin links gate |
-| E2E | Playwright (desktop + Pixel 5) | on demand | search/URL roundtrip, drawer, notices, dispatch, admin gate, axe a11y light+dark |
-| Gate contract | Playwright vs the deployed origin | in CI | public endpoints open, admin endpoints 403 without a session |
+| Client units | Vitest | 49 | URL codec, API status mapping, auth API/redirect safety, CSV hardening, dates, dispatch names, category filter routing |
+| Worker units | `node:test` | 106 | site gate + Better Auth/D1 flow on SQLite shim, allowlist revocation, public file exceptions, admin session signing + fail-closed auth, rate limits, record contract, photo-token signing |
+| E2E | Playwright (desktop + Pixel 5) | on demand | search/URL roundtrip, drawer, notices, dispatch, gate/login, admin unlock, axe a11y light+dark |
+| Gate contract | Playwright vs the deployed origin | in CI | public pages/notice files open, protected pages redirect, protected APIs 401/403 without a session |
 
 The e2e suite is deliberately not a merge gate: it makes real searches against
 a shared free-tier backend. The gate contract is the CI e2e job because it
@@ -129,6 +138,15 @@ data.
   the results/notice/dispatch/admin panes. Radix Tooltip was swapped for the
   local tooltip after measuring +7.8 KB gz; client at 387.7 / 390 KB gz,
   largest chunk 124.1 KB, CSS 9.1 / 10 KB.
+- **2026-12-31 — free/open-source portal gate:** added Better Auth 1.7.32
+  (MIT) on Cloudflare D1 (`tgpc-auth`, `AUTH_DB`, migration `0001_auth.sql`),
+  email/password + optional Google OAuth, fail-closed `AUTH_ALLOWED_EMAILS`,
+  Worker gate in `worker/site.ts`, `/login` page and sign-out affordance.
+  Public surface narrowed to `/login`, `/notice`, `/api/notice`,
+  `/api/notice-file/*`, direct `/api/dispatch/<file>` links, `/api/auth/*`
+  and static assets; everything else requires a portal session (admin secret
+  remains a second layer). `_routes.json` widened to `/*` with static-asset
+  exclusions.
 
 ## What would change this
 
