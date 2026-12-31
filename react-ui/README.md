@@ -4,10 +4,10 @@ The whole portal: the React 19 client **and** the Worker backend, deployed to
 Cloudflare Pages as one project — `react-ui` is the build root, `dist/` the
 output — at [tgpc.pages.dev](https://tgpc.pages.dev).
 
-Registry search, notices, dispatch lists and the staff admin sit behind a
-Better Auth portal gate (free, open source; Cloudflare D1 session store).
-Public notice pages and shared notice/dispatch file links stay readable without
-an account. The client holds no secrets and reads no build-time env: every call
+Registry search and the staff admin sit behind a Better Auth portal gate
+(free, open source; Cloudflare D1 session store). Public notice and dispatch
+pages, their listings and shared file links remain readable without an
+account. The client holds no secrets and reads no build-time env: every call
 is same-origin `/api/...`, and the Worker resolves Supabase/R2/auth
 credentials from the Pages project per request.
 
@@ -97,8 +97,8 @@ pages served by the Worker.
 
 | Public without a portal session | Protected (302 to `/login?next=…` for pages, 401 JSON for APIs) |
 |---|---|
-| `/login`, `/notice`, `/notice.json`, `/api/notice`, `/api/auth-config` | `/`, `/dispatch`, `/admin`, unknown app routes |
-| `/api/notice-file/*`, `/api/dispatch/<file>` direct files | `/api/search`, `/api/record`, `/api/refine`, `/api/stats`, `/api/health`, `/api/photo/*`, `/api/dispatch` listing |
+| `/login`, `/notice`, `/dispatch`, `/notice.json`, `/api/notice`, `/api/dispatch`, `/api/auth-config` | `/`, `/admin`, unknown app routes |
+| `/api/notice-file/*`, `/api/dispatch/<file>` direct files | `/api/search`, `/api/record`, `/api/refine`, `/api/stats`, `/api/health`, `/api/photo/*` |
 | `/assets/*`, `/fonts/*`, favicons, static files above | `/api/admin*`, `/api/usage` (also accepts `x-quota-secret` for scripts) |
 | `/api/auth/*` (Better Auth sign-in/up/out/callbacks) | |
 

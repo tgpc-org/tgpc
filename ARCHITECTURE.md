@@ -702,8 +702,8 @@ the same result set. Unauthenticated page requests redirect to
 |---|---|---|
 | `/login` | public | Better Auth sign-in/up form; email/password + optional Google; shows config warning when unconfigured |
 | `/notice` | public | Notices table with year tabs, search, link badges; circular files stay shareable |
+| `/dispatch` | public | Dispatch PDF grid with year tabs and search; listing and direct PDFs stay shareable |
 | `/` | portal session | Search: table (desktop) / cards (mobile), filter chips, result refiners (RPC/name/father/gender/status/valid-till), PDF/CSV export |
-| `/dispatch` | portal session | Dispatch PDF grid with year tabs, search |
 | `/admin` | portal session + admin cookie | Operator console (USAGE + INTERNAL LINKS + CONTACTS tabs); the shell renders the login form and every payload comes from session-gated endpoints |
 | `/api/auth/*` | public | Better Auth handler: sign-in/up/out, session, optional Google OAuth callback |
 | `/api/auth-config` | public | Capability flags for `/login` (`configured`, `googleEnabled`, `signUpEnabled`); no secrets/user data |
@@ -711,7 +711,7 @@ the same result set. Unauthenticated page requests redirect to
 | `/api/admin/contacts` | GET `?reg=` — session-gated DG contact lookup; PII never public |
 | `/api/admin/links` | GET — session-gated internal link groups (credential-bearing URLs come from the Worker env, server-side only) |
 | `/api/usage` | Portal session or `x-quota-secret` machine header; service quota report; fails closed without `ADMIN_SECRET`/`QUOTA_SECRET`; accepts admin cookie too |
-| `/api/dispatch` | Portal session required: dispatch PDF listing from the R2 binding (name, size, year); edge-cached 300s; a listing failure serves the last-known snapshot (`stale: true`), else 502/503 |
+| `/api/dispatch` | **Public:** dispatch PDF listing from the R2 binding (name, size, year); edge-cached 300s; a listing failure serves the last-known snapshot (`stale: true`), else 502/503 |
 | `/api/dispatch/[name]` | **Public direct link** (GET/HEAD): streams a dispatch PDF from R2 (strict `DL…pdf` name validation) under the same per-IP budget as the listing. Bytes are served **untouched** — rewriting `/Title` in place changes the file length without rebuilding the PDF xref table and corrupts downloads for strict readers; `Content-Disposition: inline; filename=…` gives the tab a sane title instead |
 | `/api/search` | Portal session required: ranked search proxy → `search_pharmacists` RPC; `lim` clamped to 1..200 server-side; rate-limited per IP (40/min, shared counter) |
 | `/api/refine` | Portal session required: refined-search proxy; allowlisted enums + sanitized text, one capped PostgREST query; rate-limited per IP (40/min, shared counter) |
@@ -776,7 +776,7 @@ The 200-row ceiling is enforced in **two** places: the client cap in `searchLimi
   - **CSP** `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:` — no nonce is needed because the build emits no inline script (the theme bootstrap is `public/mode-init.js`, an external same-origin file), and there is no third-party origin at all
   - `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Strict-Transport-Security`, `Permissions-Policy`
   - `Cross-Origin-Opener-Policy: same-origin` + `Cross-Origin-Resource-Policy: same-origin` (cross-origin isolation)
-- **Gated portal, public notices/files** — `worker/site.ts` gates every page and protected API behind a verified, allowlisted Better Auth session: unauthenticated pages 302 to `/login?next=…`, APIs return `401 {error:"Unauthorized"}`. Public exceptions are `/login`, `/notice`, `/api/notice`, `/api/notice-file/*`, direct `/api/dispatch/<file>` PDFs and Better Auth's `/api/auth/*`; static assets bypass the Worker via `_routes.json`. The old admin secret gate (`/api/admin`, `/api/admin/*`, `/api/usage`) remains as a second layer (admin cookie or `x-quota-secret`; 403 without it) — pinned by `worker/routes/adminLinks.test.ts`, `worker/site.test.ts` and the deployed gate contract in `tests/gate/`. There is no public profile surface; records open in the search page's drawer
+- **Gated portal, public notices/dispatch archive** — `worker/site.ts` gates every page and protected API behind a verified, allowlisted Better Auth session: unauthenticated pages 302 to `/login?next=…`, APIs return `401 {error:"Unauthorized"}`. Public exceptions are `/login`, `/notice`, `/dispatch`, `/api/notice`, `/api/dispatch`, `/api/notice-file/*`, `/api/dispatch/<file>` direct PDFs and Better Auth's `/api/auth/*`; static assets bypass the Worker via `_routes.json`. The old admin secret gate (`/api/admin`, `/api/admin/*`, `/api/usage`) remains as a second layer (admin cookie or `x-quota-secret`; 403 without it) — pinned by `worker/routes/adminLinks.test.ts`, `worker/site.test.ts` and the deployed gate contract in `tests/gate/`. There is no public profile surface; records open in the search page's drawer
 - **Profile data** — `/api/record` reads Supabase with the service key in-process (`worker/lib/records.ts`); the drawer calls `/api/record?reg=` and there is no profile page to cache
 - **Photos** — served only through `/api/photo/<reg>` (edge-cached 24h). The R2 URL is never exposed, misses are throttled per IP (30/min and 120/hour, shared counter), and cached views bypass both the throttle and the R2 fetch. The route reads the bucket through the `DISPATCH` binding, so the bucket can be made private in the Cloudflare dashboard without breaking the portal
 - **Notices** — PDFs/images served only through `/api/notice-file/<name>` (binding-backed, rate-limited 60/min). `notice.json` points at the proxy, not the bucket. The bucket can be made private
@@ -917,8 +917,9 @@ resource.
 **Gate contract:** `react-ui/tests/gate/gate.spec.ts` runs against a **deployed**
 origin (`npx playwright test --config=playwright.gate.config.ts`, baseURL
 `PROD_URL ?? https://tgpc.pages.dev`) with a fresh unauthenticated context:
-`/`/`/dispatch`/`/admin` redirect to `/login`, `/login` and `/notice` render,
-public notices/file links answer, and protected APIs return 401. It is
+`/` and `/admin` redirect to `/login`, `/login`, `/notice` and `/dispatch`
+render, public notices/dispatch listings and file links answer, and protected
+APIs return 401. It is
 rollout-aware: before `/api/auth-config` exists on the origin it asserts the
 previous open contract so a PR can pass against the currently deployed build,
 then pins the new gate automatically once deployed. CI runs this in `ci.yml`'s

@@ -30,13 +30,28 @@ test.describe('site gate (no session)', () => {
     return typeof body?.configured === 'boolean';
   }
 
+  // Rollout-aware: true once the deployment serving /dispatch publicly is live.
+  async function dispatchIsPublic(): Promise<boolean> {
+    const res = await fresh.get('/dispatch', { maxRedirects: 0 });
+    return res.status() === 200;
+  }
+
   test('public pages render without a session', async () => {
     if (await gated()) {
       const root = await fresh.get('/', { maxRedirects: 0 });
       expect(root.status()).toBe(302);
       expect(root.headers()['location']).toMatch(/^\/login\?next=/);
       for (const path of ['/login', '/notice']) {
-        expect((await fresh.get(path)).ok(), path).toBeTruthy();
+        const res = await fresh.get(path, { maxRedirects: 0 });
+        expect(res.status(), path).toBe(200);
+      }
+      const dispatch = await fresh.get('/dispatch', { maxRedirects: 0 });
+      if (dispatch.status() === 200) {
+        expect(dispatch.status()).toBe(200);
+      } else {
+        // Previous gate deployment still holds /dispatch behind login.
+        expect(dispatch.status()).toBe(302);
+        expect(dispatch.headers()['location']).toMatch(/^\/login\?next=/);
       }
       return;
     }
@@ -47,10 +62,19 @@ test.describe('site gate (no session)', () => {
 
   test('public data APIs and direct file links answer without a session', async () => {
     if (await gated()) {
-      // Notices stay public so circular links can be shared directly.
-      const notices = await fresh.get('/api/notice');
-      expect(notices.status()).toBe(200);
-      expect(Array.isArray(await notices.json())).toBeTruthy();
+      // Notices stay public so circular files can be shared; the dispatch
+      // listing becomes public with the archive rollout.
+      const publicApis = (await dispatchIsPublic())
+        ? ['/api/notice', '/api/dispatch']
+        : ['/api/notice'];
+      for (const path of publicApis) {
+        const res = await fresh.get(path);
+        expect(res.status(), path).toBe(200);
+        expect(Array.isArray(await res.json()), path).toBeTruthy();
+      }
+      if (!publicApis.includes('/api/dispatch')) {
+        expect((await fresh.get('/api/dispatch')).status()).toBe(401);
+      }
 
       // Direct attachment/dispatch links reach their route (404 for a missing
       // file), never the 401/403 gate.
@@ -69,7 +93,6 @@ test.describe('site gate (no session)', () => {
         '/api/refine',
         '/api/stats',
         '/api/health',
-        '/api/dispatch',
       ]) {
         const res = await fresh.get(path);
         expect(res.status(), path).toBe(401);

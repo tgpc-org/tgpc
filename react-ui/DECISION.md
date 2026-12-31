@@ -75,8 +75,8 @@ with no adapter in between.
 - **Portal access is allowlisted and server-enforced.** Better Auth (MIT) stores
   sessions/accounts in D1 (`AUTH_DB`); `AUTH_ALLOWED_EMAILS` is checked on
   account creation/linking and on every session lookup. Protected pages 302 to
-  `/login?next=…`, protected APIs return 401 JSON. Public notice pages and
-  shared notice/dispatch files remain reachable without a session.
+  `/login?next=…`, protected APIs return 401 JSON. Public notice/dispatch pages
+  and shared council files remain reachable without a session.
 - **The browser holds no database key.** Every read goes through a Worker route
   that queries Supabase with the service key server-side. There is no client
   fallback path to preserve.
@@ -146,7 +146,8 @@ data.
   `/api/notice-file/*`, direct `/api/dispatch/<file>` links, `/api/auth/*`
   and static assets; everything else requires a portal session (admin secret
   remains a second layer). `_routes.json` widened to `/*` with static-asset
-  exclusions.
+  exclusions. Later that day the public dispatch archive was restored as well
+  (`/dispatch` and `/api/dispatch`), keeping registry search and admin gated.
 
 ## What would change this
 

@@ -147,7 +147,9 @@ describe('site path helpers', () => {
     assert.equal(isPublicApiPath('/api/notice', 'POST'), false);
     assert.equal(isPublicApiPath('/api/notice-file/circular.pdf', 'GET'), true);
     assert.equal(isPublicApiPath('/api/dispatch/DL01012025.pdf', 'GET'), true);
-    assert.equal(isPublicApiPath('/api/dispatch', 'GET'), false);
+    assert.equal(isPublicApiPath('/api/dispatch', 'GET'), true);
+    assert.equal(isPublicApiPath('/api/dispatch', 'HEAD'), true);
+    assert.equal(isPublicApiPath('/api/dispatch', 'POST'), false);
     assert.equal(isPublicApiPath('/api/auth-config', 'GET'), true);
     assert.equal(isPublicApiPath('/api/search', 'GET'), false);
     assert.equal(isPublicApiPath('/api/health', 'GET'), false);
@@ -162,6 +164,7 @@ describe('site path helpers', () => {
     assert.equal(isPublicAssetPath('/index.html'), false);
     assert.equal(isPublicPagePath('/login'), true);
     assert.equal(isPublicPagePath('/notice'), true);
+    assert.equal(isPublicPagePath('/dispatch'), true);
     assert.equal(isPublicPagePath('/'), false);
   });
 
@@ -182,10 +185,10 @@ describe('site gate', () => {
     assert.equal(root.status, 302);
     assert.equal(root.headers.get('location'), '/login?next=%2F');
 
-    const dispatch = await handleSite(req('/dispatch?tab=all'), env);
-    assert.equal(dispatch.status, 302);
-    assert.equal(dispatch.headers.get('location'), '/login?next=%2Fdispatch%3Ftab%3Dall');
-    assert.equal(dispatch.headers.get('x-content-type-options'), 'nosniff');
+    const admin = await handleSite(req('/admin?tab=links'), env);
+    assert.equal(admin.status, 302);
+    assert.equal(admin.headers.get('location'), '/login?next=%2Fadmin%3Ftab%3Dlinks');
+    assert.equal(admin.headers.get('x-content-type-options'), 'nosniff');
   });
 
   it('returns 401 JSON for unauthenticated protected API routes', async () => {
@@ -200,7 +203,7 @@ describe('site gate', () => {
 
   it('keeps public pages, assets, notices and direct file links unauthenticated', async () => {
     const { env, requested } = makeEnv();
-    for (const path of ['/login', '/notice']) {
+    for (const path of ['/login', '/notice', '/dispatch']) {
       const res = await handleSite(req(path), env);
       assert.equal(res.status, 200, path);
       assert.equal(await res.text(), 'asset:/index.html', path);
@@ -220,7 +223,7 @@ describe('site gate', () => {
       signUpEnabled: true,
     });
 
-    for (const path of ['/api/notice-file/missing.pdf', '/api/dispatch/DL01012025.pdf']) {
+    for (const path of ['/api/notice-file/missing.pdf', '/api/dispatch/DL01012025.pdf', '/api/dispatch']) {
       const res = await handleSite(req(path), env);
       assert.notEqual(res.status, 401, path);
       assert.notEqual(res.status, 403, path);
